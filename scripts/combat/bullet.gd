@@ -106,7 +106,9 @@ func _on_body_entered(body: Node) -> void:
 	if not is_active:
 		return
 	if is_player_bullet:
-		if body.has_method("apply_damage"):
+		if body.has_method("apply_ranged_damage"):
+			body.apply_ranged_damage(damage)
+		elif body.has_method("apply_damage"):
 			body.apply_damage(damage, false)
 		_release_self()
 	else:

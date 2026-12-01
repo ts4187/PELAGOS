@@ -31,6 +31,11 @@ const MELEE_ACTIVE_TIME := 0.09      # 90ms active slash window
 const MELEE_COOLDOWN := 0.26         # 260ms total cooldown
 const MELEE_ENERGY_GAIN := 12.0
 const MELEE_HITSTOP_MS := 30
+const MELEE_RADIUS_BASE := 34.0
+const MELEE_OFFSET_BASE := 42.0
+const MELEE_ARC_INNER_BASE := 30.0
+const MELEE_ARC_OUTER_BASE := 34.0
+const MELEE_LONG_WAVE_MULT := 1.25
 const POGO_VELOCITY := -380.0        # 380 px/s upward rebound on downward slash hit
 const POGO_HITSTOP_MS := 30
 const SHOOT_COOLDOWN := 0.22
@@ -43,6 +48,7 @@ const FOCUS_ENERGY_COST := 33.0
 
 var facing: int = 1
 var is_dead: bool = false
+var input_locked: bool = false
 
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
@@ -61,8 +67,40 @@ var _focus_timer: float = 0.0
 var _muzzle_flash_timer: float = 0.0
 var _bob_time: float = 0.0
 var _near_bench: bool = false
+var _bench_room_id: String = ""
 
 @onready var melee_area: Area2D = $MeleeArea
+@onready var melee_shape: CollisionShape2D = $MeleeArea/CollisionShape2D
+
+
+func _ready() -> void:
+	if melee_shape and melee_shape.shape:
+		melee_shape.shape = melee_shape.shape.duplicate()
+	if not GameState.charm_changed.is_connected(_on_charm_changed):
+		GameState.charm_changed.connect(_on_charm_changed)
+	_apply_melee_reach()
+
+
+func _on_charm_changed(charm_id: String, _enabled: bool) -> void:
+	if charm_id == "long_wave":
+		_apply_melee_reach()
+
+
+func get_melee_reach_multiplier() -> float:
+	return MELEE_LONG_WAVE_MULT if bool(GameState.charms.get("long_wave", false)) else 1.0
+
+
+func get_melee_radius() -> float:
+	return MELEE_RADIUS_BASE * get_melee_reach_multiplier()
+
+
+func get_melee_offset() -> float:
+	return MELEE_OFFSET_BASE * get_melee_reach_multiplier()
+
+
+func _apply_melee_reach() -> void:
+	if melee_shape and melee_shape.shape is CircleShape2D:
+		(melee_shape.shape as CircleShape2D).radius = get_melee_radius()
 
 
 func _physics_process(delta: float) -> void:
@@ -72,6 +110,15 @@ func _physics_process(delta: float) -> void:
 
 	_bob_time += delta
 	_tick_timers(delta)
+
+	if input_locked:
+		_focus_timer = 0.0
+		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
+		if not is_on_floor():
+			velocity.y = minf(MAX_FALL_SPEED, velocity.y + GRAVITY * delta)
+		move_and_slide()
+		queue_redraw()
+		return
 
 	var input_x := Input.get_axis("move_left", "move_right")
 	if input_x != 0.0 and _dash_timer <= 0.0:
@@ -98,7 +145,7 @@ func _physics_process(delta: float) -> void:
 
 	# Bench Rest (press Up near bench)
 	if _near_bench and Input.is_action_just_pressed("move_up") and is_on_floor():
-		GameState.rest_at_bench()
+		GameState.rest_at_bench(_bench_room_id)
 		HitFeel.trigger_shake(1.5, 0.08)
 
 	# Wave Dash
@@ -186,7 +233,7 @@ func _start_melee(forced_dir: Vector2 = Vector2.ZERO) -> void:
 	else:
 		_melee_dir = Vector2(facing, 0.0)
 
-	melee_area.position = _melee_dir * 42.0
+	melee_area.position = _melee_dir * get_melee_offset()
 
 
 func _apply_pogo_rebound() -> void:
@@ -254,8 +301,10 @@ func apply_player_damage(amount: int) -> bool:
 	return true
 
 
-func set_near_bench(flag: bool) -> void:
+func set_near_bench(flag: bool, room_id: String = "") -> void:
 	_near_bench = flag
+	if flag:
+		_bench_room_id = room_id
 
 
 func _draw() -> void:
@@ -263,7 +312,7 @@ func _draw() -> void:
 	if _invuln_timer > 0.0 and int(_invuln_timer * 20.0) % 2 == 0 and not is_dead:
 		return
 
-	var body_color := Color.WHITE if _hit_flash_timer > 0.0 else Color(0.06, 0.08, 0.11, 1.0)
+	var body_color := Color.WHITE if _hit_flash_timer > 0.0 else Color(0.031, 0.055, 0.078, 1.0)
 	if is_dead:
 		body_color.a = 0.25
 
@@ -287,28 +336,32 @@ func _draw() -> void:
 	# Warm glowing chest light core (always readable in bullet-hell)
 	if not is_dead:
 		var pulse := 1.0 + sin(_bob_time * 4.5) * 0.15
-		draw_circle(Vector2(0, 2 + bob), 7.5 * pulse, Color(0.60, 0.96, 0.98, 0.25))
-		draw_circle(Vector2(0, 2 + bob), 3.6 * pulse, Color(0.92, 0.99, 1.0, 0.95))
+		draw_circle(Vector2(0, 2 + bob), 12.0 * pulse, Color(0.620, 0.961, 0.973, 0.24))
+		draw_circle(Vector2(0, 2 + bob), 4.0 * pulse, Color(0.910, 1.0, 1.0, 0.98))
 
 	# Wave Dash afterimage glow
 	if _dash_timer > 0.0:
-		draw_line(Vector2(-facing * 48.0, 0), Vector2.ZERO, Color(0.55, 0.95, 0.98, 0.55), 14.0, true)
+		draw_line(Vector2(-facing * 48.0, 0), Vector2.ZERO, Color(0.620, 0.961, 0.973, 0.55), 14.0, true)
 
 	# Focus Heal ring
 	if _focus_timer > 0.0:
 		var p := _focus_timer / FOCUS_DURATION
-		draw_arc(Vector2(0, -2), 26.0 * (1.2 - p * 0.4), 0.0, TAU * p, 24, Color(0.85, 0.98, 1.0, 0.85), 2.5, true)
+		draw_arc(Vector2(0, -2), 26.0 * (1.2 - p * 0.4), 0.0, TAU * p, 24, Color(0.910, 1.0, 1.0, 0.85), 2.5, true)
 
 	# Melee startup anticipation glint (30ms) & active luminous arc (90ms)
+	var reach_mult := get_melee_reach_multiplier()
 	if _melee_startup_timer > 0.0:
-		var glint_pos := _melee_dir * 20.0
+		var glint_pos := _melee_dir * (20.0 * reach_mult)
 		draw_circle(glint_pos, 6.0, Color(0.75, 0.98, 1.0, 0.65))
 		draw_circle(glint_pos, 2.5, Color(1.0, 1.0, 1.0, 0.95))
 	elif _melee_active_timer > 0.0:
-		var arc_center := _melee_dir * 34.0
+		var has_long_wave := bool(GameState.charms.get("long_wave", false))
+		var inner_r := 38.0 if has_long_wave else MELEE_ARC_INNER_BASE
+		var outer_r := 42.5 if has_long_wave else MELEE_ARC_OUTER_BASE
+		var arc_center := _melee_dir * (34.0 * reach_mult)
 		var base_angle := _melee_dir.angle()
-		draw_arc(arc_center, 30.0, base_angle - 1.05, base_angle + 1.05, 18, Color(0.70, 0.98, 1.0, 0.92), 6.0, true)
-		draw_arc(arc_center, 34.0, base_angle - 0.95, base_angle + 0.95, 18, Color(1.0, 1.0, 1.0, 0.95), 2.2, true)
+		draw_arc(arc_center, inner_r, base_angle - 1.05, base_angle + 1.05, 18, Color(0.784, 0.988, 1.0, 0.92), 6.0, true)
+		draw_arc(arc_center, outer_r, base_angle - 0.95, base_angle + 0.95, 18, Color(1.0, 1.0, 1.0, 0.95), 2.2, true)
 
 	# Muzzle flash
 	if _muzzle_flash_timer > 0.0:

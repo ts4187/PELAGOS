@@ -1,0 +1,160 @@
+extends CharacterBody2D
+
+## Chapter 1 Enemy 3: "예고 없는 소모" (Sudden Drain)
+## Airborne ranged floater: HP 36, sine hover, 2.2s cycle -> 0.65s coral aim beam -> 2 pooled bullets (300 px/s).
+
+const MAX_HP := 36.0
+const FIRE_CYCLE := 2.2
+const TELEGRAPH_TIME := 0.65
+const BULLET_SPEED := 300.0
+const ENERGY_REWARD := 12.0
+
+var hp: float = MAX_HP
+var is_dead: bool = false
+var _origin: Vector2 = Vector2.ZERO
+var _anim_time: float = 0.0
+var _cycle_timer: float = 1.4
+var _telegraph_timer: float = 0.0
+var _aim_dir: Vector2 = Vector2.LEFT
+var _hit_flash: float = 0.0
+var _death_ring_t: float = 0.0
+var _shards: Array[Dictionary] = []
+
+@onready var contact_area: Area2D = $ContactArea
+
+
+func _ready() -> void:
+	_origin = global_position
+	hp = MAX_HP
+	contact_area.body_entered.connect(_on_contact_body_entered)
+
+
+func _physics_process(delta: float) -> void:
+	_anim_time += delta
+	_hit_flash = maxf(0.0, _hit_flash - delta)
+	_update_shards(delta)
+
+	if is_dead:
+		_death_ring_t += delta
+		queue_redraw()
+		if _death_ring_t >= 0.30 and _shards.is_empty():
+			queue_free()
+		return
+
+	# Sine-wave hover (±5px, 1.8Hz)
+	global_position.y = _origin.y + sin(_anim_time * TAU * 1.8) * 5.0
+
+	if _telegraph_timer > 0.0:
+		_telegraph_timer -= delta
+		if _telegraph_timer <= 0.0:
+			_fire_volley()
+			_cycle_timer = FIRE_CYCLE
+	else:
+		_cycle_timer -= delta
+		if _cycle_timer <= 0.0:
+			_start_telegraph()
+
+	queue_redraw()
+
+
+func _start_telegraph() -> void:
+	var player := _find_player()
+	if player != null and not player.is_dead:
+		_aim_dir = (player.global_position - global_position).normalized()
+		if _aim_dir == Vector2.ZERO:
+			_aim_dir = Vector2.LEFT
+	else:
+		_aim_dir = Vector2.LEFT
+	_telegraph_timer = TELEGRAPH_TIME
+
+
+func _fire_volley() -> void:
+	var rim := Color(0.980, 0.439, 0.400, 1.0)
+	for offset_angle in [-0.10, 0.10]:
+		var dir := _aim_dir.rotated(offset_angle)
+		BulletPool.spawn(global_position + dir * 14.0, dir * BULLET_SPEED, 1.0, 7.0, rim, false)
+
+
+func _find_player() -> CharacterBody2D:
+	var parent := get_parent()
+	if parent:
+		var p := parent.get_node_or_null("Player")
+		if p is CharacterBody2D:
+			return p
+	return null
+
+
+func _on_contact_body_entered(body: Node) -> void:
+	if is_dead:
+		return
+	if body.has_method("apply_player_damage"):
+		body.apply_player_damage(1)
+
+
+func apply_damage(amount: float, _is_heavy: bool) -> void:
+	if is_dead:
+		return
+	hp = maxf(0.0, hp - amount)
+	_hit_flash = 0.08
+	if hp <= 0.0:
+		_die()
+
+
+func _die() -> void:
+	is_dead = true
+	collision_layer = 0
+	collision_mask = 0
+	_telegraph_timer = 0.0
+	contact_area.set_deferred("monitoring", false)
+	GameState.add_energy(ENERGY_REWARD)
+	HitFeel.trigger_shake(2.0, 0.07)
+	for i in range(10):
+		var angle := randf_range(0.0, TAU)
+		_shards.append({
+			"pos": Vector2.ZERO,
+			"vel": Vector2.from_angle(angle) * randf_range(70.0, 190.0),
+			"life": 0.28,
+			"max_life": 0.28,
+			"len": randf_range(7.0, 14.0),
+		})
+
+
+func _update_shards(delta: float) -> void:
+	for i in range(_shards.size() - 1, -1, -1):
+		var s := _shards[i]
+		s["life"] -= delta
+		s["pos"] += s["vel"] * delta
+		s["vel"] *= 0.90
+		if s["life"] <= 0.0:
+			_shards.remove_at(i)
+
+
+func _draw() -> void:
+	if not is_dead:
+		# 0.65s aim telegraph laser line
+		if _telegraph_timer > 0.0:
+			var end_pt := _aim_dir * 420.0
+			var is_final_flash := _telegraph_timer <= 0.12
+			if is_final_flash:
+				draw_line(Vector2.ZERO, end_pt, Color(1.0, 1.0, 1.0, 0.95), 4.0, true)
+			else:
+				draw_line(Vector2.ZERO, end_pt, Color(0.980, 0.439, 0.400, 0.78), 2.0, true)
+				draw_line(Vector2.ZERO, end_pt, Color(1.0, 1.0, 1.0, 0.85), 1.0, true)
+
+		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.055, 0.078, 1.0)
+		# Floating droplet/ring silhouette (32x32px)
+		draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, body_col, 5.0, true)
+		draw_circle(Vector2(0, -14), 4.0, body_col)
+		# Coral core + pure white center
+		draw_circle(Vector2.ZERO, 4.5, Color(0.980, 0.439, 0.400, 0.95))
+		draw_circle(Vector2.ZERO, 2.0, Color.WHITE)
+	else:
+		# Expanding dissolution ring
+		var p := clampf(_death_ring_t / 0.22, 0.0, 1.0)
+		if p < 1.0:
+			draw_arc(Vector2.ZERO, lerpf(14.0, 38.0, p), 0.0, TAU, 24, Color(0.980, 0.439, 0.400, 0.8 * (1.0 - p)), 2.5, true)
+
+	for s in _shards:
+		var a := clampf(s["life"] / s["max_life"], 0.0, 1.0)
+		var d: Vector2 = s["vel"].normalized()
+		draw_line(s["pos"], s["pos"] - d * s["len"] * a, Color(0.980, 0.439, 0.400, 0.95 * a), 2.2 * a, true)

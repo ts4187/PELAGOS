@@ -1,0 +1,206 @@
+extends CanvasLayer
+
+## Borderless Settings Overlay (shake_scale 0/50/100%, vibration ON/OFF, master volume, fullscreen, resume/title).
+
+signal overlay_closed
+
+@export var show_title_option: bool = true
+
+var is_open: bool = false
+var _selected_idx: int = 0
+var _just_opened: bool = false
+var _rows: Array[Dictionary] = []
+
+@onready var root_control: Control = $Root
+@onready var top_divider: Control = $Root/Column/TopDivider
+@onready var bottom_divider: Control = $Root/Column/BottomDivider
+@onready var list_box: VBoxContainer = $Root/Column/ListBox
+
+const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
+const FONT_SEMIBOLD := preload("res://assets/fonts/Pretendard-SemiBold.otf")
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visible = false
+	root_control.modulate.a = 0.0
+	top_divider.draw.connect(_draw_divider.bind(top_divider))
+	bottom_divider.draw.connect(_draw_divider.bind(bottom_divider))
+	_build_rows()
+
+
+func _build_rows() -> void:
+	for c in list_box.get_children():
+		c.queue_free()
+	_rows.clear()
+
+	var defs := [
+		{"id": "shake", "label": "화면 흔들림 세기"},
+		{"id": "vibration", "label": "패드 진동"},
+		{"id": "volume", "label": "전체 음량"},
+		{"id": "screen", "label": "화면 모드"},
+		{"id": "resume", "label": "계속하기"},
+	]
+	if show_title_option:
+		defs.append({"id": "title", "label": "타이틀로"})
+
+	for d in defs:
+		var hbox := HBoxContainer.new()
+		hbox.custom_minimum_size = Vector2(500, 44)
+		var lbl := Label.new()
+		lbl.text = d["label"]
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_override("font", FONT_REGULAR)
+		lbl.add_theme_font_size_override("font_size", 20)
+		var val := Label.new()
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val.add_theme_font_override("font", FONT_SEMIBOLD)
+		val.add_theme_font_size_override("font_size", 20)
+		hbox.add_child(lbl)
+		hbox.add_child(val)
+		list_box.add_child(hbox)
+		_rows.append({"id": d["id"], "label": lbl, "value": val})
+
+	_refresh_rows()
+
+
+func open_settings() -> void:
+	if is_open:
+		return
+	is_open = true
+	_just_opened = true
+	_selected_idx = 0
+	visible = true
+	_refresh_rows()
+	top_divider.queue_redraw()
+	bottom_divider.queue_redraw()
+	var tween := create_tween()
+	tween.tween_property(root_control, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC)
+
+
+func close_settings() -> void:
+	if not is_open:
+		return
+	is_open = false
+	GameState.save_game()
+	var tween := create_tween()
+	tween.tween_property(root_control, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_CUBIC)
+	tween.finished.connect(func() -> void:
+		visible = false
+		overlay_closed.emit()
+	)
+
+
+func _process(_delta: float) -> void:
+	if not is_open:
+		return
+	if _just_opened:
+		_just_opened = false
+		return
+
+	if Input.is_action_just_pressed("pause"):
+		close_settings()
+		return
+	if Input.is_action_just_pressed("move_up"):
+		_selected_idx = (_selected_idx - 1 + _rows.size()) % _rows.size()
+		_refresh_rows()
+	elif Input.is_action_just_pressed("move_down"):
+		_selected_idx = (_selected_idx + 1) % _rows.size()
+		_refresh_rows()
+	elif Input.is_action_just_pressed("move_left"):
+		_adjust_current(-1)
+	elif Input.is_action_just_pressed("move_right"):
+		_adjust_current(1)
+	elif Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept"):
+		_activate_current()
+
+
+func _adjust_current(dir: int) -> void:
+	var row_id: String = _rows[_selected_idx]["id"]
+	match row_id:
+		"shake":
+			var scales := [0.0, 0.5, 1.0]
+			var idx := 2
+			if is_equal_approx(HitFeel.shake_scale, 0.0):
+				idx = 0
+			elif is_equal_approx(HitFeel.shake_scale, 0.5):
+				idx = 1
+			idx = clampi(idx + dir, 0, 2)
+			HitFeel.shake_scale = scales[idx]
+			HitFeel.shake_scale_changed.emit(HitFeel.shake_scale)
+		"vibration":
+			HitFeel.vibration_enabled = not HitFeel.vibration_enabled
+		"volume":
+			GameState.master_volume = clampf(snappedf(GameState.master_volume + dir * 0.1, 0.1), 0.0, 1.0)
+			var bus := AudioServer.get_bus_index("Master")
+			if bus >= 0:
+				AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(0.001, GameState.master_volume)))
+				AudioServer.set_bus_mute(bus, GameState.master_volume <= 0.001)
+		"screen":
+			var mode := DisplayServer.window_get_mode()
+			if mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			else:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	_refresh_rows()
+
+
+func _activate_current() -> void:
+	var row_id: String = _rows[_selected_idx]["id"]
+	match row_id:
+		"resume":
+			close_settings()
+		"title":
+			is_open = false
+			visible = false
+			overlay_closed.emit()
+			RoomManager.go_to_title()
+		_:
+			_adjust_current(1)
+
+
+func _refresh_rows() -> void:
+	for i in range(_rows.size()):
+		var row := _rows[i]
+		var lbl: Label = row["label"]
+		var val: Label = row["value"]
+		var selected := i == _selected_idx
+
+		match row["id"]:
+			"shake":
+				val.text = "%d%%" % int(round(HitFeel.shake_scale * 100.0))
+			"vibration":
+				val.text = "켬" if HitFeel.vibration_enabled else "끔"
+			"volume":
+				val.text = "%d%%" % int(round(GameState.master_volume * 100.0))
+			"screen":
+				var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+				val.text = "전체 화면" if is_fs else "창 모드"
+			_:
+				val.text = ""
+
+		if selected:
+			lbl.add_theme_color_override("font_color", Color.WHITE)
+			lbl.add_theme_color_override("font_shadow_color", Color(0.620, 0.961, 0.973, 0.65))
+			lbl.add_theme_constant_override("shadow_outline_size", 8)
+			val.add_theme_color_override("font_color", Color(0.620, 0.961, 0.973, 1.0))
+			val.add_theme_color_override("font_shadow_color", Color(0.620, 0.961, 0.973, 0.65))
+			val.add_theme_constant_override("shadow_outline_size", 8)
+		else:
+			lbl.add_theme_color_override("font_color", Color(0.824, 0.910, 0.902, 0.72))
+			lbl.remove_theme_color_override("font_shadow_color")
+			lbl.remove_theme_constant_override("shadow_outline_size")
+			val.add_theme_color_override("font_color", Color(0.824, 0.910, 0.902, 0.65))
+			val.remove_theme_color_override("font_shadow_color")
+			val.remove_theme_constant_override("shadow_outline_size")
+
+
+func _draw_divider(ctrl: Control) -> void:
+	var w := ctrl.size.x
+	var segs := 24
+	for i in range(segs):
+		var t0 := float(i) / float(segs)
+		var t1 := float(i + 1) / float(segs)
+		var mid := (t0 + t1) * 0.5
+		var a := sin(mid * PI) * 0.80
+		ctrl.draw_line(Vector2(w * t0, 0.5), Vector2(w * t1, 0.5), Color(0.910, 1.0, 1.0, a), 1.0, true)

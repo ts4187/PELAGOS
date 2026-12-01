@@ -13,7 +13,7 @@ func _ready() -> void:
 	BulletPool.clear_active()
 	HitFeel.reset_effects()
 	HitFeel.register_camera(camera)
-	GameState.reset_run_stats()
+	GameState.enable_graybox_mode()
 	bench_area.body_entered.connect(_on_bench_entered)
 	bench_area.body_exited.connect(_on_bench_exited)
 

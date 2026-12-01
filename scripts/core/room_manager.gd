@@ -1,0 +1,123 @@
+extends Node
+
+## Manages Chapter 1 room transitions with 0.25s fade, spawn points,
+## BulletPool cleanup, and automatic Camera2D boundary limits.
+
+const ROOM_SCENES := {
+	"ch01_01": "res://scenes/rooms/Ch01Room01Entrance.tscn",
+	"ch01_02": "res://scenes/rooms/Ch01Room02Practice.tscn",
+	"ch01_03": "res://scenes/rooms/Ch01Room03Bench.tscn",
+	"ch01_04": "res://scenes/rooms/Ch01Room04Gap.tscn",
+	"ch01_05": "res://scenes/rooms/Ch01Room05Boss.tscn",
+}
+
+const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
+const FADE_DURATION := 0.25
+
+var pending_spawn_name: String = "DefaultSpawn"
+var _is_transitioning: bool = false
+var _fade_layer: CanvasLayer
+var _fade_rect: ColorRect
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_fade_layer = CanvasLayer.new()
+	_fade_layer.layer = 120
+	add_child(_fade_layer)
+
+	_fade_rect = ColorRect.new()
+	_fade_rect.color = Color(0.031, 0.055, 0.078, 0.0)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade_layer.add_child(_fade_rect)
+
+
+func is_transitioning() -> bool:
+	return _is_transitioning
+
+
+func get_room_scene_path(room_id: String) -> String:
+	return str(ROOM_SCENES.get(room_id, ""))
+
+
+func setup_camera_limits(camera: Camera2D, room_width: int, room_height: int = 720) -> void:
+	if camera == null:
+		return
+	camera.limit_left = 0
+	camera.limit_right = maxi(1280, room_width)
+	camera.limit_top = 0
+	camera.limit_bottom = maxi(720, room_height)
+
+
+func change_room(room_id: String, spawn_name: String = "DefaultSpawn", instant: bool = false) -> void:
+	var scene_path := get_room_scene_path(room_id)
+	if scene_path == "" or _is_transitioning:
+		return
+	_is_transitioning = true
+	pending_spawn_name = spawn_name
+	GameState.current_room_id = room_id
+
+	if not instant:
+		var tween_out := create_tween()
+		tween_out.tween_property(_fade_rect, "color:a", 1.0, FADE_DURATION)
+		await tween_out.finished
+
+	if is_instance_valid(BulletPool):
+		BulletPool.clear_active()
+	if is_instance_valid(HitFeel):
+		HitFeel.reset_effects()
+	GameState.boss_stats_changed.emit("", 0.0, 1.0, false)
+	GameState.state_banner_changed.emit("", "", false)
+
+	get_tree().change_scene_to_file(scene_path)
+	await get_tree().process_frame
+
+	if not instant:
+		var tween_in := create_tween()
+		tween_in.tween_property(_fade_rect, "color:a", 0.0, FADE_DURATION)
+		await tween_in.finished
+	else:
+		_fade_rect.color.a = 0.0
+
+	_is_transitioning = false
+
+
+func respawn_player(instant: bool = false) -> void:
+	GameState.reset_run_stats()
+	var target_room := GameState.respawn_room_id
+	if not ROOM_SCENES.has(target_room):
+		target_room = "ch01_01"
+	var target_spawn := GameState.respawn_spawn_name
+	if target_spawn == "":
+		target_spawn = "DefaultSpawn"
+	await change_room(target_room, target_spawn, instant)
+
+
+func go_to_title(instant: bool = false) -> void:
+	if _is_transitioning:
+		return
+	_is_transitioning = true
+	if not instant:
+		var tween_out := create_tween()
+		tween_out.tween_property(_fade_rect, "color:a", 1.0, FADE_DURATION)
+		await tween_out.finished
+
+	if is_instance_valid(BulletPool):
+		BulletPool.clear_active()
+	if is_instance_valid(HitFeel):
+		HitFeel.reset_effects()
+	GameState.boss_stats_changed.emit("", 0.0, 1.0, false)
+	GameState.state_banner_changed.emit("", "", false)
+
+	get_tree().change_scene_to_file(TITLE_SCENE)
+	await get_tree().process_frame
+
+	if not instant:
+		var tween_in := create_tween()
+		tween_in.tween_property(_fade_rect, "color:a", 0.0, FADE_DURATION)
+		await tween_in.finished
+	else:
+		_fade_rect.color.a = 0.0
+
+	_is_transitioning = false

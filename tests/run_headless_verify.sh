@@ -21,3 +21,4 @@ if [[ ! -d "$ROOT_DIR/.godot/imported" ]]; then
 fi
 
 "$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase1.gd
+"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase2_ch01.gd

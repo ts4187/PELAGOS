@@ -1,0 +1,157 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/rooms/ch01_room_base.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MinimalHud.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/objects/MemoryFragment.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/FatigueShadow.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/HeavyWave.tscn" id="6"]
+
+[sub_resource type="RectangleShape2D" id="1"]
+size = Vector2(580, 140)
+
+[sub_resource type="RectangleShape2D" id="2"]
+size = Vector2(980, 140)
+
+[sub_resource type="RectangleShape2D" id="3"]
+size = Vector2(40, 720)
+
+[sub_resource type="RectangleShape2D" id="4"]
+size = Vector2(22, 64)
+
+[sub_resource type="RectangleShape2D" id="5"]
+size = Vector2(360, 40)
+
+[sub_resource type="RectangleShape2D" id="6"]
+size = Vector2(36, 200)
+
+[node name="Ch01Room02Practice" type="Node2D"]
+script = ExtResource("1")
+room_id = "ch01_02"
+room_width = 1920
+sky_top_color = Color(0.224, 0.373, 0.408, 1)
+sky_mid_color = Color(0.337, 0.498, 0.522, 1)
+sky_horizon_color = Color(0.463, 0.608, 0.643, 1)
+god_ray_count = 2
+god_ray_alpha = 0.18
+left_target_room = "ch01_01"
+left_target_spawn = "FromRight"
+right_target_room = "ch01_03"
+right_target_spawn = "FromLeft"
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="DefaultSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(100, 540)
+
+[node name="FromLeft" type="Marker2D" parent="Spawns"]
+position = Vector2(100, 540)
+
+[node name="FromRight" type="Marker2D" parent="Spawns"]
+position = Vector2(1820, 540)
+
+[node name="SafeSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(500, 540)
+
+[node name="FloorLeft" type="StaticBody2D" parent="."]
+position = Vector2(290, 655)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FloorLeft"]
+shape = SubResource("1")
+
+[node name="FloorRight" type="StaticBody2D" parent="."]
+position = Vector2(1430, 655)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FloorRight"]
+shape = SubResource("2")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+position = Vector2(-20, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+shape = SubResource("3")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+position = Vector2(1940, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+shape = SubResource("3")
+
+[node name="PogoPillar1" type="StaticBody2D" parent="." groups=["pogoable"]]
+position = Vector2(660, 553)
+collision_layer = 4
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PogoPillar1"]
+shape = SubResource("4")
+
+[node name="PogoPillar2" type="StaticBody2D" parent="." groups=["pogoable"]]
+position = Vector2(760, 553)
+collision_layer = 4
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PogoPillar2"]
+shape = SubResource("4")
+
+[node name="PogoPillar3" type="StaticBody2D" parent="." groups=["pogoable"]]
+position = Vector2(860, 553)
+collision_layer = 4
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PogoPillar3"]
+shape = SubResource("4")
+
+[node name="HazardWater" type="Area2D" parent="."]
+position = Vector2(760, 650)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HazardWater"]
+shape = SubResource("5")
+
+[node name="LeftExit" type="Area2D" parent="."]
+position = Vector2(18, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftExit"]
+shape = SubResource("6")
+
+[node name="RightExit" type="Area2D" parent="."]
+position = Vector2(1902, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightExit"]
+shape = SubResource("6")
+
+[node name="FatigueShadow1" parent="." instance=ExtResource("5")]
+position = Vector2(420, 585)
+
+[node name="FatigueShadow2" parent="." instance=ExtResource("5")]
+position = Vector2(1220, 585)
+
+[node name="HeavyWave1" parent="." instance=ExtResource("6")]
+position = Vector2(1520, 585)
+
+[node name="MemoryFragment2" parent="." instance=ExtResource("4")]
+position = Vector2(1040, 550)
+chapter_index = 1
+page_index = 1
+
+[node name="Player" parent="." instance=ExtResource("2")]
+z_index = 5
+position = Vector2(100, 540)
+
+[node name="MinimalHud" parent="." instance=ExtResource("3")]
