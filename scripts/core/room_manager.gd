@@ -9,6 +9,7 @@ const ROOM_SCENES := {
 	"ch01_03": "res://scenes/rooms/Ch01Room03Bench.tscn",
 	"ch01_04": "res://scenes/rooms/Ch01Room04Gap.tscn",
 	"ch01_05": "res://scenes/rooms/Ch01Room05Boss.tscn",
+	"ch03_preview": "res://scenes/rooms/Ch03PreviewRoom.tscn",
 }
 
 const TITLE_SCENE := "res://scenes/ui/TitleScreen.tscn"
@@ -55,8 +56,10 @@ func change_room(room_id: String, spawn_name: String = "DefaultSpawn", instant: 
 	if scene_path == "" or _is_transitioning:
 		return
 	_is_transitioning = true
+	get_tree().paused = false
 	pending_spawn_name = spawn_name
 	GameState.current_room_id = room_id
+	GameState.mark_room_visited(room_id)
 
 	if not instant:
 		var tween_out := create_tween()
@@ -84,6 +87,7 @@ func change_room(room_id: String, spawn_name: String = "DefaultSpawn", instant: 
 
 
 func respawn_player(instant: bool = false) -> void:
+	get_tree().paused = false
 	GameState.reset_run_stats()
 	var target_room := GameState.respawn_room_id
 	if not ROOM_SCENES.has(target_room):
@@ -98,6 +102,7 @@ func go_to_title(instant: bool = false) -> void:
 	if _is_transitioning:
 		return
 	_is_transitioning = true
+	get_tree().paused = false
 	if not instant:
 		var tween_out := create_tween()
 		tween_out.tween_property(_fade_rect, "color:a", 1.0, FADE_DURATION)

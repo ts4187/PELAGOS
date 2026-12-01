@@ -1,10 +1,11 @@
 extends CharacterBody2D
 
-## Hollow Knight-inspired Silhouette Protagonist Controller (Phase 1 Graybox).
+## Hollow Knight-inspired Silhouette Protagonist Controller.
 ## Crisp acceleration, variable jump, coyote time, jump buffer, 4-way melee + pogo,
-## invulnerable Wave Dash, ranged light shot (hybrid), and Focus Heal.
+## invulnerable Wave Dash, ranged light shot (hybrid), Focus Heal, and all 6 Charms.
 
 signal player_died
+signal bench_interact_requested(room_id: String)
 
 # Movement & Jump (tuned for crisp Hollow Knight feel)
 const MOVE_SPEED := 280.0
@@ -30,6 +31,7 @@ const MELEE_STARTUP_TIME := 0.03     # 30ms anticipation before hitbox activates
 const MELEE_ACTIVE_TIME := 0.09      # 90ms active slash window
 const MELEE_COOLDOWN := 0.26         # 260ms total cooldown
 const MELEE_ENERGY_GAIN := 12.0
+const POGO_RHYTHM_BONUS := 6.0       # pogo_rhythm charm: 12 -> 18 on downward pogo
 const MELEE_HITSTOP_MS := 30
 const MELEE_RADIUS_BASE := 34.0
 const MELEE_OFFSET_BASE := 42.0
@@ -41,10 +43,16 @@ const POGO_HITSTOP_MS := 30
 const SHOOT_COOLDOWN := 0.22
 const SHOOT_DAMAGE := 11.0
 const SHOOT_SPEED := 660.0
+const CLEAR_SHOT_MULT := 1.25        # clear_shot charm: speed 660->825, dmg 11->13.75
+const ECHO_SHOT_DURATION := 3.0      # echo_shot charm window after melee hit
+const ECHO_SHOT_MULT := 1.40         # echo_shot charm: next single shot x1.40
 
-# Focus Heal
+# Focus Heal & Invulnerability
 const FOCUS_DURATION := 0.80
+const DEEP_BREATH_DURATION := 0.60   # deep_breath charm: -25% focus time
 const FOCUS_ENERGY_COST := 33.0
+const INVULN_DURATION_BASE := 1.05
+const RIPPLE_SHIELD_BONUS := 0.40    # ripple_shield charm: 1.05s -> 1.45s
 
 var facing: int = 1
 var is_dead: bool = false
@@ -61,6 +69,7 @@ var _melee_dir: Vector2 = Vector2.RIGHT
 var _melee_hit_targets: Array = []
 var _is_pogo_bounce: bool = false
 var _shoot_cd_timer: float = 0.0
+var _echo_shot_timer: float = 0.0
 var _invuln_timer: float = 0.0
 var _hit_flash_timer: float = 0.0
 var _focus_timer: float = 0.0
@@ -87,7 +96,7 @@ func _on_charm_changed(charm_id: String, _enabled: bool) -> void:
 
 
 func get_melee_reach_multiplier() -> float:
-	return MELEE_LONG_WAVE_MULT if bool(GameState.charms.get("long_wave", false)) else 1.0
+	return MELEE_LONG_WAVE_MULT if GameState.is_charm_equipped("long_wave") else 1.0
 
 
 func get_melee_radius() -> float:
@@ -96,6 +105,34 @@ func get_melee_radius() -> float:
 
 func get_melee_offset() -> float:
 	return MELEE_OFFSET_BASE * get_melee_reach_multiplier()
+
+
+func get_shoot_speed() -> float:
+	return SHOOT_SPEED * (CLEAR_SHOT_MULT if GameState.is_charm_equipped("clear_shot") else 1.0)
+
+
+func get_shoot_damage(consume_echo: bool = false) -> float:
+	var dmg := SHOOT_DAMAGE * (CLEAR_SHOT_MULT if GameState.is_charm_equipped("clear_shot") else 1.0)
+	if _echo_shot_timer > 0.0 and GameState.is_charm_equipped("echo_shot"):
+		dmg *= ECHO_SHOT_MULT
+		if consume_echo:
+			_echo_shot_timer = 0.0
+	return dmg
+
+
+func get_focus_duration() -> float:
+	return DEEP_BREATH_DURATION if GameState.is_charm_equipped("deep_breath") else FOCUS_DURATION
+
+
+func get_invuln_duration() -> float:
+	return INVULN_DURATION_BASE + (RIPPLE_SHIELD_BONUS if GameState.is_charm_equipped("ripple_shield") else 0.0)
+
+
+func get_melee_energy_gain(is_pogo: bool) -> float:
+	var gain := MELEE_ENERGY_GAIN
+	if is_pogo and GameState.is_charm_equipped("pogo_rhythm"):
+		gain += POGO_RHYTHM_BONUS
+	return gain
 
 
 func _apply_melee_reach() -> void:
@@ -131,10 +168,11 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer_timer = JUMP_BUFFER_TIME
 
 	# Focus Heal (hold while grounded and standing)
+	var focus_req := get_focus_duration()
 	if Input.is_action_pressed("focus_heal") and is_on_floor() and _dash_timer <= 0.0 and GameState.hp < GameState.max_hp and GameState.energy >= FOCUS_ENERGY_COST:
 		_focus_timer += delta
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
-		if _focus_timer >= FOCUS_DURATION:
+		if _focus_timer >= focus_req:
 			_focus_timer = 0.0
 			if GameState.consume_energy(FOCUS_ENERGY_COST):
 				GameState.heal(1)
@@ -147,6 +185,7 @@ func _physics_process(delta: float) -> void:
 	if _near_bench and Input.is_action_just_pressed("move_up") and is_on_floor():
 		GameState.rest_at_bench(_bench_room_id)
 		HitFeel.trigger_shake(1.5, 0.08)
+		bench_interact_requested.emit(_bench_room_id)
 
 	# Wave Dash
 	if Input.is_action_just_pressed("dash") and GameState.abilities.get("wave_dash", false) and _dash_cd_timer <= 0.0:
@@ -213,6 +252,7 @@ func _tick_timers(delta: float) -> void:
 	elif _melee_active_timer > 0.0:
 		_melee_active_timer = maxf(0.0, _melee_active_timer - delta)
 	_shoot_cd_timer = maxf(0.0, _shoot_cd_timer - delta)
+	_echo_shot_timer = maxf(0.0, _echo_shot_timer - delta)
 	_invuln_timer = maxf(0.0, _invuln_timer - delta)
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
@@ -243,6 +283,12 @@ func _apply_pogo_rebound() -> void:
 	_is_pogo_bounce = true
 
 
+func _on_melee_damage_landed(is_pogo: bool) -> void:
+	GameState.add_energy(get_melee_energy_gain(is_pogo))
+	if GameState.is_charm_equipped("echo_shot"):
+		_echo_shot_timer = ECHO_SHOT_DURATION
+
+
 func _check_melee_hits() -> void:
 	for body in melee_area.get_overlapping_bodies():
 		if body in _melee_hit_targets:
@@ -251,7 +297,7 @@ func _check_melee_hits() -> void:
 			_melee_hit_targets.append(body)
 			var is_pogo := _melee_dir == Vector2.DOWN
 			body.apply_damage(MELEE_DAMAGE, is_pogo)
-			GameState.add_energy(MELEE_ENERGY_GAIN)
+			_on_melee_damage_landed(is_pogo)
 			if is_pogo:
 				_apply_pogo_rebound()
 				HitFeel.trigger_shake(3.0, 0.09, Vector2(0.0, -3.5))
@@ -266,26 +312,31 @@ func _check_melee_hits() -> void:
 			HitFeel.trigger_hitstop(POGO_HITSTOP_MS, 80)
 
 
-func _fire_light_shot() -> void:
+func _fire_light_shot() -> Area2D:
 	_shoot_cd_timer = SHOOT_COOLDOWN
 	_muzzle_flash_timer = 0.06
 	var dir := Vector2(facing, 0.0)
-	BulletPool.spawn(
+	var dmg := get_shoot_damage(true)
+	var spd := get_shoot_speed()
+	var is_echo_boosted := dmg > SHOOT_DAMAGE * CLEAR_SHOT_MULT + 0.1 or (not GameState.is_charm_equipped("clear_shot") and dmg > SHOOT_DAMAGE + 0.1)
+	var rim_col := Color(0.96, 0.92, 0.65, 1.0) if is_echo_boosted else Color(0.55, 0.95, 0.96, 1.0)
+	var bullet := BulletPool.spawn(
 		global_position + dir * 22.0 + Vector2(0.0, -4.0),
-		dir * SHOOT_SPEED,
-		SHOOT_DAMAGE,
-		6.0,
-		Color(0.55, 0.95, 0.96, 1.0),
+		dir * spd,
+		dmg,
+		6.8 if is_echo_boosted else 6.0,
+		rim_col,
 		true
 	)
 	HitFeel.trigger_shake(0.8, 0.035, -dir * 1.5)
+	return bullet
 
 
 func apply_player_damage(amount: int) -> bool:
 	# Wave Dash grants full bullet invulnerability!
 	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0:
 		return false
-	_invuln_timer = 1.05
+	_invuln_timer = get_invuln_duration()
 	_hit_flash_timer = 0.12
 	_focus_timer = 0.0
 	var died := GameState.take_damage(amount)
@@ -293,7 +344,7 @@ func apply_player_damage(amount: int) -> bool:
 		is_dead = true
 		velocity = Vector2.ZERO
 		HitFeel.trigger_player_death()
-		GameState.state_banner_changed.emit("기억의 불빛이 잠시 가라앉았습니다", "R 키를 눌러 다시 시작", true)
+		GameState.state_banner_changed.emit("기억의 불빛이 잠시 가라앉았습니다", "잠시 뒤 기억의 창가로 돌아갑니다 · R 키로 즉시 복귀", true)
 		player_died.emit()
 	else:
 		HitFeel.trigger_player_hit()
@@ -312,7 +363,13 @@ func _draw() -> void:
 	if _invuln_timer > 0.0 and int(_invuln_timer * 20.0) % 2 == 0 and not is_dead:
 		return
 
-	var body_color := Color.WHITE if _hit_flash_timer > 0.0 else Color(0.031, 0.055, 0.078, 1.0)
+	var palette: Dictionary = ChapterTheme.get_palette() if is_instance_valid(ChapterTheme) else {}
+	var silhouette_col: Color = palette.get("silhouette", Color(0.031, 0.055, 0.078, 1.0))
+	var core_col: Color = palette.get("player_core", Color(0.910, 1.0, 1.0, 1.0))
+	var aura_col: Color = core_col
+	aura_col.a = 0.30
+
+	var body_color := Color.WHITE if _hit_flash_timer > 0.0 else silhouette_col
 	if is_dead:
 		body_color.a = 0.25
 
@@ -333,11 +390,15 @@ func _draw() -> void:
 	draw_circle(Vector2(eye_x - 2.2, -14 + bob), 1.8, Color(0.95, 0.98, 1.0, 0.95))
 	draw_circle(Vector2(eye_x + 2.2, -14 + bob), 1.8, Color(0.95, 0.98, 1.0, 0.95))
 
-	# Warm glowing chest light core (always readable in bullet-hell)
+	# Chapter-themed glowing chest light core (always readable in bullet-hell)
 	if not is_dead:
 		var pulse := 1.0 + sin(_bob_time * 4.5) * 0.15
-		draw_circle(Vector2(0, 2 + bob), 12.0 * pulse, Color(0.620, 0.961, 0.973, 0.24))
-		draw_circle(Vector2(0, 2 + bob), 4.0 * pulse, Color(0.910, 1.0, 1.0, 0.98))
+		draw_circle(Vector2(0, 2 + bob), 13.0 * pulse, aura_col)
+		draw_circle(Vector2(0, 2 + bob), 4.2 * pulse, core_col)
+
+	# Echo Shot ready halo
+	if _echo_shot_timer > 0.0 and not is_dead:
+		draw_arc(Vector2(0, -2), 20.0, 0.0, TAU, 20, Color(0.96, 0.92, 0.65, 0.55), 1.6, true)
 
 	# Wave Dash afterimage glow
 	if _dash_timer > 0.0:
@@ -345,7 +406,7 @@ func _draw() -> void:
 
 	# Focus Heal ring
 	if _focus_timer > 0.0:
-		var p := _focus_timer / FOCUS_DURATION
+		var p := _focus_timer / maxf(0.05, get_focus_duration())
 		draw_arc(Vector2(0, -2), 26.0 * (1.2 - p * 0.4), 0.0, TAU * p, 24, Color(0.910, 1.0, 1.0, 0.85), 2.5, true)
 
 	# Melee startup anticipation glint (30ms) & active luminous arc (90ms)
@@ -355,7 +416,7 @@ func _draw() -> void:
 		draw_circle(glint_pos, 6.0, Color(0.75, 0.98, 1.0, 0.65))
 		draw_circle(glint_pos, 2.5, Color(1.0, 1.0, 1.0, 0.95))
 	elif _melee_active_timer > 0.0:
-		var has_long_wave := bool(GameState.charms.get("long_wave", false))
+		var has_long_wave := GameState.is_charm_equipped("long_wave")
 		var inner_r := 38.0 if has_long_wave else MELEE_ARC_INNER_BASE
 		var outer_r := 42.5 if has_long_wave else MELEE_ARC_OUTER_BASE
 		var arc_center := _melee_dir * (34.0 * reach_mult)

@@ -16,9 +16,10 @@ else
   exit 1
 fi
 
-if [[ ! -d "$ROOT_DIR/.godot/imported" ]]; then
+if [[ ! -d "$ROOT_DIR/.godot/imported" || ! -f "$ROOT_DIR/assets/fonts/GowunBatang-Regular.ttf.import" ]]; then
   "$BIN" --headless --import --path "$ROOT_DIR" >/dev/null 2>&1 || true
 fi
 
 "$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase1.gd
 "$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase2_ch01.gd
+"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase3_core.gd

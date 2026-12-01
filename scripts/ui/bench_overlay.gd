@@ -1,0 +1,318 @@
+extends CanvasLayer
+
+## Borderless Bench 3-Tab Menu ("기억의 창가") — PROCESS_MODE_ALWAYS.
+## Tabs: 0 = 부적 (Charms 6x + slot dots), 1 = 기억 앨범 (read season1_ko.json pages), 2 = 쉬어가기 (rest/save).
+
+signal overlay_closed
+
+const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
+const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
+const FONT_SEMIBOLD := preload("res://assets/fonts/Pretendard-SemiBold.otf")
+
+var is_open: bool = false
+var active_tab: int = 0  # 0: Charms, 1: Album, 2: Rest
+var _charm_idx: int = 0
+var _album_idx: int = 0
+var _slot_error_timer: float = 0.0
+var _just_opened: bool = false
+
+@onready var root_ctrl: Control = $Root
+@onready var canvas: Control = $Root/Canvas
+@onready var album_title_lbl: Label = $Root/AlbumTitle
+@onready var album_body_lbl: Label = $Root/AlbumBody
+@onready var detail_name_lbl: Label = $Root/DetailName
+@onready var detail_summary_lbl: Label = $Root/DetailSummary
+@onready var detail_flavor_lbl: Label = $Root/DetailFlavor
+@onready var rest_title_lbl: Label = $Root/RestTitle
+@onready var rest_sub_lbl: Label = $Root/RestSub
+@onready var rest_btn_lbl: Label = $Root/RestClose
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visible = false
+	root_ctrl.modulate.a = 0.0
+	canvas.draw.connect(_on_canvas_draw)
+
+
+func open_bench(room_id: String = "") -> void:
+	if is_open:
+		return
+	if room_id != "":
+		GameState.rest_at_bench(room_id)
+	is_open = true
+	_just_opened = true
+	active_tab = 0
+	_charm_idx = 0
+	_album_idx = 0
+	_slot_error_timer = 0.0
+	visible = true
+	_sync_tab_visibility()
+	canvas.queue_redraw()
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(root_ctrl, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
+
+
+func close_bench() -> void:
+	if not is_open:
+		return
+	is_open = false
+	GameState.save_game()
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(root_ctrl, "modulate:a", 0.0, 0.18).set_trans(Tween.TRANS_SINE)
+	tw.finished.connect(func() -> void:
+		visible = false
+		overlay_closed.emit()
+	)
+
+
+func set_tab(tab_idx: int) -> void:
+	active_tab = clampi(tab_idx, 0, 2)
+	_sync_tab_visibility()
+	canvas.queue_redraw()
+
+
+func _sync_tab_visibility() -> void:
+	var is_charms := active_tab == 0
+	var is_album := active_tab == 1
+	var is_rest := active_tab == 2
+
+	detail_name_lbl.visible = is_charms
+	detail_summary_lbl.visible = is_charms
+	detail_flavor_lbl.visible = is_charms
+
+	album_title_lbl.visible = is_album
+	album_body_lbl.visible = is_album
+
+	rest_title_lbl.visible = is_rest
+	rest_sub_lbl.visible = is_rest
+	rest_btn_lbl.visible = is_rest
+
+	if is_charms:
+		_refresh_charm_detail()
+	elif is_album:
+		_refresh_album_detail()
+
+
+func _refresh_charm_detail() -> void:
+	var cid: String = GameState.CHARM_ORDER[_charm_idx]
+	var def: Dictionary = GameState.CHARM_DEFS.get(cid, {})
+	if GameState.is_charm_unlocked(cid):
+		detail_name_lbl.text = str(def.get("name", cid))
+		detail_summary_lbl.text = "%s  (슬롯 %d)" % [str(def.get("summary", "")), int(def.get("cost", 1))]
+		detail_flavor_lbl.text = str(def.get("flavor", ""))
+	else:
+		detail_name_lbl.text = "미발견 기억 조각"
+		detail_summary_lbl.text = "탐험을 통해 조각을 찾을 수 있습니다"
+		detail_flavor_lbl.text = "아직 수면 아래 잠겨 있는 기억입니다."
+
+
+func _refresh_album_detail() -> void:
+	var page: Dictionary = GameState.get_chapter_page(1, _album_idx)
+	if GameState.is_memory_read(1, _album_idx) and not page.is_empty():
+		album_title_lbl.text = str(page.get("heading", ""))
+		album_body_lbl.text = str(page.get("body", ""))
+	else:
+		album_title_lbl.text = "???"
+		album_body_lbl.text = "아직 읽지 않은 기억입니다. 수영장 곳곳의 빛 파편을 조사해 보세요."
+
+
+func _input(event: InputEvent) -> void:
+	if not is_open or _just_opened:
+		return
+	if event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		close_bench()
+		return
+	if event.is_action_pressed("move_left"):
+		get_viewport().set_input_as_handled()
+		set_tab((active_tab + 2) % 3)
+	elif event.is_action_pressed("move_right"):
+		get_viewport().set_input_as_handled()
+		set_tab((active_tab + 1) % 3)
+	elif event.is_action_pressed("move_up"):
+		get_viewport().set_input_as_handled()
+		if active_tab == 0:
+			_charm_idx = (_charm_idx - 1 + GameState.CHARM_ORDER.size()) % GameState.CHARM_ORDER.size()
+			_refresh_charm_detail()
+			canvas.queue_redraw()
+		elif active_tab == 1:
+			_album_idx = (_album_idx - 1 + 4) % 4
+			_refresh_album_detail()
+			canvas.queue_redraw()
+	elif event.is_action_pressed("move_down"):
+		get_viewport().set_input_as_handled()
+		if active_tab == 0:
+			_charm_idx = (_charm_idx + 1) % GameState.CHARM_ORDER.size()
+			_refresh_charm_detail()
+			canvas.queue_redraw()
+		elif active_tab == 1:
+			_album_idx = (_album_idx + 1) % 4
+			_refresh_album_detail()
+			canvas.queue_redraw()
+	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		if active_tab == 0:
+			var cid: String = GameState.CHARM_ORDER[_charm_idx]
+			if not GameState.toggle_charm(cid):
+				_slot_error_timer = 0.25
+			_refresh_charm_detail()
+			canvas.queue_redraw()
+		elif active_tab == 2:
+			close_bench()
+
+
+func _process(delta: float) -> void:
+	if _just_opened:
+		_just_opened = false
+	if _slot_error_timer > 0.0:
+		_slot_error_timer = maxf(0.0, _slot_error_timer - delta)
+		canvas.queue_redraw()
+
+
+func _on_canvas_draw() -> void:
+	var tab_names: Array[String] = ["부적", "기억 앨범", "쉬어가기"]
+	var tab_xs: Array[float] = [440.0, 640.0, 840.0]
+
+	# Top 3-tab bar
+	for i in range(3):
+		var col := Color.WHITE if i == active_tab else Color(0.824, 0.910, 0.902, 0.52)
+		canvas.draw_string(FONT_SERIF, Vector2(tab_xs[i] - 70.0, 86.0), tab_names[i], HORIZONTAL_ALIGNMENT_CENTER, 140.0, 24, col)
+		if i == active_tab:
+			canvas.draw_line(Vector2(tab_xs[i] - 28.0, 102.0), Vector2(tab_xs[i] + 28.0, 102.0), Color(0.910, 1.0, 1.0, 0.95), 2.0, true)
+
+	# Horizontal 1px light divider (y = 106, width 840)
+	_draw_fade_hline(220.0, 1060.0, 106.0, 0.80)
+
+	if active_tab == 0:
+		_draw_charms_tab()
+	elif active_tab == 1:
+		_draw_album_tab()
+
+
+func _draw_charms_tab() -> void:
+	# Slot notch dots (y = 148)
+	var max_s: int = GameState.max_charm_slots
+	var used_s: int = GameState.get_used_charm_slots()
+	var dot_spacing := 28.0
+	var total_w := float(max_s - 1) * dot_spacing
+	var start_x := 640.0 - total_w * 0.5
+	for i in range(max_s):
+		var cx := start_x + float(i) * dot_spacing
+		var is_err := _slot_error_timer > 0.0
+		if i < used_s:
+			var fill := Color(0.980, 0.439, 0.400, 1.0) if is_err else Color(0.620, 0.961, 0.973, 1.0)
+			canvas.draw_circle(Vector2(cx, 148.0), 7.0, fill)
+		else:
+			var ring := Color(0.980, 0.439, 0.400, 0.9) if is_err else Color(0.824, 0.910, 0.902, 0.45)
+			canvas.draw_arc(Vector2(cx, 148.0), 7.0, 0.0, TAU, 20, ring, 1.5, true)
+	canvas.draw_string(FONT_SEMIBOLD, Vector2(start_x + total_w + 22.0, 153.0), "%d / %d" % [used_s, max_s], HORIZONTAL_ALIGNMENT_LEFT, 80.0, 15, Color(0.910, 1.0, 1.0, 0.92))
+
+	# Center vertical divider (x = 640, y = 200..616)
+	_draw_fade_vline(640.0, 200.0, 616.0, 0.65)
+
+	# Left 6-charm list
+	for i in range(GameState.CHARM_ORDER.size()):
+		var cid: String = GameState.CHARM_ORDER[i]
+		var def: Dictionary = GameState.CHARM_DEFS[cid]
+		var unlocked: bool = GameState.is_charm_unlocked(cid)
+		var equipped: bool = GameState.is_charm_equipped(cid)
+		var selected: bool = i == _charm_idx
+		var row_y := 228.0 + float(i) * 62.0
+
+		if selected:
+			canvas.draw_rect(Rect2(204.0, row_y - 24.0, 412.0, 48.0), Color(0.620, 0.961, 0.973, 0.08))
+			canvas.draw_line(Vector2(204.0, row_y - 14.0), Vector2(204.0, row_y + 14.0), Color(0.620, 0.961, 0.973, 0.95), 3.0, true)
+
+		var icon_col := Color(0.910, 1.0, 1.0, 0.95) if unlocked else Color(0.824, 0.910, 0.902, 0.30)
+		_draw_charm_symbol(cid, Vector2(236.0, row_y), 13.0, 1.8, icon_col)
+
+		var label_text := str(def["name"]) if unlocked else "???"
+		var text_col := Color.WHITE if selected else (Color(0.824, 0.910, 0.902, 0.85) if unlocked else Color(0.824, 0.910, 0.902, 0.35))
+		canvas.draw_string(FONT_SERIF, Vector2(268.0, row_y + 7.0), label_text, HORIZONTAL_ALIGNMENT_LEFT, 240.0, 22, text_col)
+
+		if equipped:
+			canvas.draw_circle(Vector2(258.0, row_y), 3.5, Color(0.620, 0.961, 0.973, 1.0))
+
+		var cost: int = int(def["cost"])
+		for c_idx in range(cost):
+			var dx := 574.0 - float(c_idx) * 12.0
+			var dot_c := Color(0.620, 0.961, 0.973, 0.95) if equipped else Color(0.824, 0.910, 0.902, 0.50)
+			canvas.draw_circle(Vector2(dx, row_y), 3.2, dot_c)
+
+	# Right large 88x88 symbol
+	var sel_id: String = GameState.CHARM_ORDER[_charm_idx]
+	var sel_unlocked: bool = GameState.is_charm_unlocked(sel_id)
+	var big_col := Color(0.910, 1.0, 1.0, 0.96) if sel_unlocked else Color(0.824, 0.910, 0.902, 0.28)
+	_draw_charm_symbol(sel_id, Vector2(880.0, 286.0), 38.0, 2.4, big_col)
+
+
+func _draw_album_tab() -> void:
+	_draw_fade_vline(550.0, 180.0, 616.0, 0.65)
+	for i in range(4):
+		var row_y := 224.0 + float(i) * 64.0
+		var read: bool = GameState.is_memory_read(1, i)
+		var selected: bool = i == _album_idx
+		if selected:
+			canvas.draw_line(Vector2(196.0, row_y - 12.0), Vector2(196.0, row_y + 12.0), Color(0.620, 0.961, 0.973, 0.95), 3.0, true)
+		var page := GameState.get_chapter_page(1, i)
+		var title := str(page.get("heading", "???")) if read else "???"
+		var col := Color.WHITE if selected else (Color(0.824, 0.910, 0.902, 0.80) if read else Color(0.824, 0.910, 0.902, 0.35))
+		canvas.draw_string(FONT_SERIF, Vector2(212.0, row_y + 6.0), "0%d · %s" % [i + 1, title], HORIZONTAL_ALIGNMENT_LEFT, 310.0, 19, col)
+
+
+func _draw_charm_symbol(cid: String, c: Vector2, r: float, w: float, col: Color) -> void:
+	match cid:
+		"long_wave":
+			canvas.draw_arc(c, r, 0.0, TAU, 32, col, w, true)
+			var pts1 := PackedVector2Array([c + Vector2(-0.55 * r, 0.1 * r), c + Vector2(0.05 * r, -0.35 * r), c + Vector2(0.65 * r, 0.05 * r)])
+			var pts2 := PackedVector2Array([c + Vector2(-0.55 * r, 0.4 * r), c + Vector2(0.05 * r, -0.05 * r), c + Vector2(0.65 * r, 0.35 * r)])
+			canvas.draw_polyline(pts1, col, w, true)
+			canvas.draw_polyline(pts2, Color(col.r, col.g, col.b, col.a * 0.65), w * 0.85, true)
+		"pogo_rhythm":
+			canvas.draw_arc(c + Vector2(0.0, 0.35 * r), 0.55 * r, 0.0, TAU, 24, Color(col.r, col.g, col.b, col.a * 0.75), w, true)
+			var v_pts := PackedVector2Array([c + Vector2(-0.38 * r, -0.55 * r), c + Vector2(0.0, 0.10 * r), c + Vector2(0.38 * r, -0.55 * r)])
+			canvas.draw_polyline(v_pts, col, w * 1.1, true)
+		"clear_shot":
+			canvas.draw_circle(c, 0.22 * r, col)
+			for k in range(8):
+				var ang := float(k) * (TAU / 8.0)
+				var length := 0.95 * r if k % 2 == 0 else 0.58 * r
+				canvas.draw_line(c + Vector2.from_angle(ang) * (0.30 * r), c + Vector2.from_angle(ang) * length, col, w, true)
+		"echo_shot":
+			canvas.draw_line(c + Vector2(-0.75 * r, 0.65 * r), c + Vector2(0.75 * r, -0.65 * r), col, w * 1.15, true)
+			var sub_col := Color(col.r, col.g, col.b, col.a * 0.60)
+			canvas.draw_line(c + Vector2(-0.55 * r, 0.22 * r), c + Vector2(0.42 * r, -0.62 * r), sub_col, w * 0.9, true)
+			canvas.draw_line(c + Vector2(-0.42 * r, 0.62 * r), c + Vector2(0.55 * r, -0.22 * r), sub_col, w * 0.9, true)
+		"deep_breath":
+			canvas.draw_circle(c, 0.14 * r, col)
+			canvas.draw_arc(c, 0.42 * r, 0.0, TAU, 24, Color(col.r, col.g, col.b, col.a * 0.95), w, true)
+			canvas.draw_arc(c, 0.72 * r, 0.0, TAU, 28, Color(col.r, col.g, col.b, col.a * 0.70), w, true)
+			canvas.draw_arc(c, 1.00 * r, 0.0, TAU, 32, Color(col.r, col.g, col.b, col.a * 0.45), w, true)
+		"ripple_shield":
+			canvas.draw_circle(c, 0.18 * r, col)
+			var a0 := deg_to_rad(-110.0)
+			var a1 := deg_to_rad(110.0)
+			canvas.draw_arc(c, 0.50 * r, a0, a1, 20, Color(col.r, col.g, col.b, col.a * 0.95), w, true)
+			canvas.draw_arc(c, 0.75 * r, a0, a1, 24, Color(col.r, col.g, col.b, col.a * 0.72), w, true)
+			canvas.draw_arc(c, 1.00 * r, a0, a1, 28, Color(col.r, col.g, col.b, col.a * 0.45), w, true)
+
+
+func _draw_fade_hline(x0: float, x1: float, y: float, max_a: float) -> void:
+	var segs := 28
+	for i in range(segs):
+		var t0 := float(i) / float(segs)
+		var t1 := float(i + 1) / float(segs)
+		var a := sin(((t0 + t1) * 0.5) * PI) * max_a
+		canvas.draw_line(Vector2(lerpf(x0, x1, t0), y), Vector2(lerpf(x0, x1, t1), y), Color(0.910, 1.0, 1.0, a), 1.0, true)
+
+
+func _draw_fade_vline(x: float, y0: float, y1: float, max_a: float) -> void:
+	var segs := 24
+	for i in range(segs):
+		var t0 := float(i) / float(segs)
+		var t1 := float(i + 1) / float(segs)
+		var a := sin(((t0 + t1) * 0.5) * PI) * max_a
+		canvas.draw_line(Vector2(x, lerpf(y0, y1, t0)), Vector2(x, lerpf(y0, y1, t1)), Color(0.910, 1.0, 1.0, a), 1.0, true)

@@ -1,7 +1,7 @@
 extends Node
 
-## Global player progression, abilities, charms, bench save/load, and story data loader.
-## Reads data/story/season1_ko.json read-only without mutating source text.
+## Global player progression, abilities, 6 charms + slot system, 3-slot JSON save/load,
+## visited room tracking, and read-only season1_ko.json story data loader.
 
 signal stats_changed
 signal boss_stats_changed(boss_name: String, hp: float, max_hp: float, active: bool)
@@ -13,14 +13,75 @@ signal memory_overlay_requested(chapter_index: int, page_index: int)
 signal demo_completed_requested
 signal charm_changed(charm_id: String, enabled: bool)
 signal ability_unlocked(ability_id: String)
+signal room_visited(room_id: String)
 
-const SAVE_PATH := "user://memory_lanes_save.json"
+const LEGACY_SAVE_PATH := "user://memory_lanes_save.json"
+const SAVE_SLOT_PREFIX := "user://save_slot_"
+const SAVE_VERSION := 3
+const MAX_SLOTS := 3
+const MAX_CHARM_SLOTS_CAP := 8
 const STORY_KO_PATH := "res://data/story/season1_ko.json"
 
+const CHARM_ORDER: Array[String] = [
+	"long_wave",
+	"pogo_rhythm",
+	"clear_shot",
+	"echo_shot",
+	"deep_breath",
+	"ripple_shield",
+]
+
+const CHARM_DEFS := {
+	"long_wave": {
+		"id": "long_wave",
+		"name": "긴 물결",
+		"cost": 1,
+		"summary": "근접 빛베기 사거리 +25%",
+		"flavor": "팔을 한 번 더 뻗을 때마다 물결이 조금 더 멀리 닿던 오후의 기억.",
+	},
+	"pogo_rhythm": {
+		"id": "pogo_rhythm",
+		"name": "포고의 리듬",
+		"cost": 1,
+		"summary": "하단 포고 명중 시 여력 획득 12 → 18 (+6)",
+		"flavor": "흔들리는 수면 위에서도 박자를 잃지 않고 다시 뛰어오르는 감각.",
+	},
+	"clear_shot": {
+		"id": "clear_shot",
+		"name": "맑은 빛탄",
+		"cost": 2,
+		"summary": "원거리 빛탄 속도 +25% · 피해 +25%",
+		"flavor": "수경 너머로 맑게 갈라지던 아침 햇살처럼 선명한 한 줄기 빛.",
+	},
+	"echo_shot": {
+		"id": "echo_shot",
+		"name": "잔향 사격",
+		"cost": 1,
+		"summary": "근접 명중 후 3초 내 다음 빛탄 1발 피해 ×1.40",
+		"flavor": "물속에 남은 진동이 다음 한 걸음의 빛을 밀어 올려 준다.",
+	},
+	"deep_breath": {
+		"id": "deep_breath",
+		"name": "깊은 숨",
+		"cost": 2,
+		"summary": "여력 집중 회복 시간 0.80초 → 0.60초 (-25%)",
+		"flavor": "잠시 멈춰 숨을 고르는 일도 레인을 끝까지 건너는 방법이다.",
+	},
+	"ripple_shield": {
+		"id": "ripple_shield",
+		"name": "잔물결 방패",
+		"cost": 2,
+		"summary": "피격 후 무적 시간 1.05초 → 1.45초 (+0.40초)",
+		"flavor": "파도에 흔들린 직후, 잠시나마 숨을 돌릴 수 있는 잔잔한 여백.",
+	},
+}
+
+var active_slot: int = 1
 var max_hp: int = 5
 var hp: int = 5
 var max_energy: float = 100.0
 var energy: float = 33.0
+var max_charm_slots: int = 3
 
 var abilities := {
 	"wave_dash": false,    # Unlocked by defeating Chapter 1 Boss in Room 5
@@ -29,8 +90,23 @@ var abilities := {
 	"light_glide": false,  # Unlocked in Zone 6
 }
 
+# Unlocked & equipped charm states (plus legacy `charms` mirror for Phase 2 compatibility)
+var unlocked_charms := {
+	"long_wave": false,
+	"pogo_rhythm": false,
+	"clear_shot": false,
+	"echo_shot": false,
+	"deep_breath": false,
+	"ripple_shield": false,
+}
+var equipped_charms: Array[String] = []
 var charms := {
-	"long_wave": false,    # Unlocked in Chapter 1 Room 4 hidden dash-gate area (+25% melee reach)
+	"long_wave": false,
+	"pogo_rhythm": false,
+	"clear_shot": false,
+	"echo_shot": false,
+	"deep_breath": false,
+	"ripple_shield": false,
 }
 
 var boss_defeated := {
@@ -38,6 +114,7 @@ var boss_defeated := {
 }
 
 var read_memory_pages: Array[String] = []
+var visited_rooms: Array[String] = []
 var respawn_room_id: String = "ch01_01"
 var respawn_spawn_name: String = "DefaultSpawn"
 var current_room_id: String = "ch01_01"
@@ -49,6 +126,7 @@ var story_data: Dictionary = {}
 
 func _ready() -> void:
 	load_story_data()
+	migrate_legacy_save_if_needed()
 
 
 func load_story_data() -> void:
@@ -75,38 +153,124 @@ func get_chapter_page(chapter_index: int, page_index: int) -> Dictionary:
 	return {}
 
 
-func start_new_journey() -> void:
+func get_slot_path(slot: int) -> String:
+	var clamped := clampi(slot, 1, MAX_SLOTS)
+	return "%s%d.json" % [SAVE_SLOT_PREFIX, clamped]
+
+
+func select_slot(slot: int) -> void:
+	active_slot = clampi(slot, 1, MAX_SLOTS)
+
+
+func has_slot_save(slot: int) -> bool:
+	return FileAccess.file_exists(get_slot_path(slot))
+
+
+func has_save() -> bool:
+	for s in range(1, MAX_SLOTS + 1):
+		if has_slot_save(s):
+			return true
+	return false
+
+
+func migrate_legacy_save_if_needed() -> bool:
+	if has_slot_save(1) or not FileAccess.file_exists(LEGACY_SAVE_PATH):
+		return false
+	var text := FileAccess.get_file_as_string(LEGACY_SAVE_PATH)
+	var parsed = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return false
+	var prev_slot := active_slot
+	active_slot = 1
+	_apply_save_dict(parsed)
+	save_game(1)
+	active_slot = prev_slot
+	return true
+
+
+func get_slot_summary(slot: int) -> Dictionary:
+	if not has_slot_save(slot):
+		return {"exists": false, "slot": slot}
+	var text := FileAccess.get_file_as_string(get_slot_path(slot))
+	var parsed = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return {"exists": false, "slot": slot}
+	var saved_abilities: Dictionary = parsed.get("abilities", {})
+	var ability_count := 0
+	for v in saved_abilities.values():
+		if bool(v):
+			ability_count += 1
+	var saved_visited: Array = parsed.get("visited_rooms", [])
+	var saved_pages: Array = parsed.get("read_memory_pages", [])
+	var saved_unlocked: Dictionary = parsed.get("unlocked_charms", {})
+	var charm_count := 0
+	for v in saved_unlocked.values():
+		if bool(v):
+			charm_count += 1
+	var room_id := str(parsed.get("respawn_room_id", "ch01_01"))
+	var zone_name := "3장 · 끝나지 않은 검사" if room_id.begins_with("ch03") else "1장 · 첫 번째 레인"
+	return {
+		"exists": true,
+		"slot": slot,
+		"zone_name": zone_name,
+		"visited_count": saved_visited.size(),
+		"ability_count": ability_count,
+		"memory_count": saved_pages.size(),
+		"charm_count": charm_count,
+		"saved_at": str(parsed.get("saved_at", "")),
+	}
+
+
+func delete_slot(slot: int) -> bool:
+	var path := get_slot_path(slot)
+	if not FileAccess.file_exists(path):
+		return false
+	var err := DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	return err == OK
+
+
+func start_new_journey(slot: int = -1) -> void:
+	if slot >= 1 and slot <= MAX_SLOTS:
+		active_slot = slot
 	max_hp = 5
 	hp = max_hp
 	energy = 33.0
+	max_charm_slots = 3
 	abilities = {
 		"wave_dash": false,
 		"air_leap": false,
 		"pulse_echo": false,
 		"light_glide": false,
 	}
-	charms = {
-		"long_wave": false,
-	}
+	for k in CHARM_ORDER:
+		unlocked_charms[k] = false
+		charms[k] = false
+	equipped_charms.clear()
 	boss_defeated = {
 		"ch_01_wave": false,
 	}
 	read_memory_pages.clear()
+	visited_rooms.clear()
 	respawn_room_id = "ch01_01"
 	respawn_spawn_name = "DefaultSpawn"
 	current_room_id = "ch01_01"
 	chapter_intro_shown = false
 	stats_changed.emit()
-	charm_changed.emit("long_wave", false)
+	for k in CHARM_ORDER:
+		charm_changed.emit(k, false)
 	state_banner_changed.emit("", "", false)
 	boss_stats_changed.emit("", 0.0, 1.0, false)
 
 
 func enable_graybox_mode() -> void:
 	abilities["wave_dash"] = true
-	charms["long_wave"] = false
+	for k in CHARM_ORDER:
+		unlocked_charms[k] = false
+		charms[k] = false
+	equipped_charms.clear()
 	reset_run_stats()
-	charm_changed.emit("long_wave", false)
+	for k in CHARM_ORDER:
+		charm_changed.emit(k, false)
 
 
 func reset_run_stats() -> void:
@@ -147,11 +311,93 @@ func unlock_ability(ability_id: String) -> void:
 	save_game()
 
 
-func unlock_charm(charm_id: String) -> void:
-	charms[charm_id] = true
+func get_charm_cost(charm_id: String) -> int:
+	var def: Dictionary = CHARM_DEFS.get(charm_id, {})
+	return int(def.get("cost", 1))
+
+
+func get_used_charm_slots() -> int:
+	var total := 0
+	for cid in equipped_charms:
+		total += get_charm_cost(cid)
+	return total
+
+
+func is_charm_unlocked(charm_id: String) -> bool:
+	return bool(unlocked_charms.get(charm_id, false))
+
+
+func is_charm_equipped(charm_id: String) -> bool:
+	return charm_id in equipped_charms
+
+
+func _sync_charm_mirror() -> void:
+	for k in CHARM_ORDER:
+		charms[k] = k in equipped_charms
+
+
+func unlock_charm(charm_id: String, auto_equip: bool = true) -> void:
+	if not CHARM_DEFS.has(charm_id):
+		return
+	unlocked_charms[charm_id] = true
+	if auto_equip:
+		equip_charm(charm_id)
+	else:
+		save_game()
+
+
+func equip_charm(charm_id: String) -> bool:
+	if not CHARM_DEFS.has(charm_id):
+		return false
+	if not is_charm_unlocked(charm_id):
+		return false
+	if charm_id in equipped_charms:
+		return true
+	var cost := get_charm_cost(charm_id)
+	if get_used_charm_slots() + cost > max_charm_slots:
+		return false
+	equipped_charms.append(charm_id)
+	_sync_charm_mirror()
 	charm_changed.emit(charm_id, true)
 	stats_changed.emit()
 	save_game()
+	return true
+
+
+func unequip_charm(charm_id: String) -> bool:
+	var idx := equipped_charms.find(charm_id)
+	if idx == -1:
+		return false
+	equipped_charms.remove_at(idx)
+	_sync_charm_mirror()
+	charm_changed.emit(charm_id, false)
+	stats_changed.emit()
+	save_game()
+	return true
+
+
+func toggle_charm(charm_id: String) -> bool:
+	if is_charm_equipped(charm_id):
+		return unequip_charm(charm_id)
+	return equip_charm(charm_id)
+
+
+func unlock_all_charms_for_test() -> void:
+	for k in CHARM_ORDER:
+		unlocked_charms[k] = true
+	stats_changed.emit()
+
+
+func mark_room_visited(room_id: String) -> void:
+	if room_id == "":
+		return
+	if room_id not in visited_rooms:
+		visited_rooms.append(room_id)
+		room_visited.emit(room_id)
+
+
+func is_room_visited(room_id: String) -> bool:
+	return room_id in visited_rooms
 
 
 func mark_boss_defeated(boss_id: String) -> void:
@@ -185,63 +431,109 @@ func rest_at_bench(room_id: String = "", spawn_name: String = "BenchSpawn") -> v
 	save_game()
 
 
-func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
-
-
-func save_game() -> void:
+func save_game(slot: int = -1) -> void:
+	var target_slot := active_slot if slot < 1 else clampi(slot, 1, MAX_SLOTS)
 	var payload := {
-		"version": 2,
+		"version": SAVE_VERSION,
+		"saved_at": Time.get_datetime_string_from_system(),
 		"max_hp": max_hp,
+		"max_charm_slots": max_charm_slots,
 		"abilities": abilities,
-		"charms": charms,
+		"unlocked_charms": unlocked_charms,
+		"equipped_charms": equipped_charms,
 		"boss_defeated": boss_defeated,
 		"read_memory_pages": read_memory_pages,
+		"visited_rooms": visited_rooms,
 		"respawn_room_id": respawn_room_id,
 		"respawn_spawn_name": respawn_spawn_name,
 		"shake_scale": HitFeel.shake_scale if is_instance_valid(HitFeel) else 1.0,
 		"vibration_enabled": HitFeel.vibration_enabled if is_instance_valid(HitFeel) else true,
 		"master_volume": master_volume,
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(get_slot_path(target_slot), FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(payload, "\t"))
 		file.close()
 
 
-func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+func load_game(slot: int = -1) -> bool:
+	var target_slot := active_slot if slot < 1 else clampi(slot, 1, MAX_SLOTS)
+	active_slot = target_slot
+	var path := get_slot_path(target_slot)
+	if not FileAccess.file_exists(path):
 		return false
-	var text := FileAccess.get_file_as_string(SAVE_PATH)
+	var text := FileAccess.get_file_as_string(path)
 	var parsed = JSON.parse_string(text)
 	if not (parsed is Dictionary):
 		return false
+	_apply_save_dict(parsed)
+	return true
+
+
+func _apply_save_dict(parsed: Dictionary) -> void:
 	max_hp = int(parsed.get("max_hp", 5))
 	hp = max_hp
 	energy = 33.0
+	max_charm_slots = clampi(int(parsed.get("max_charm_slots", 3)), 3, MAX_CHARM_SLOTS_CAP)
+
 	var saved_abilities = parsed.get("abilities", {})
 	if saved_abilities is Dictionary:
 		for k in abilities.keys():
-			abilities[k] = bool(saved_abilities.get(k, abilities[k]))
-	var saved_charms = parsed.get("charms", {})
-	if saved_charms is Dictionary:
-		for k in charms.keys():
-			charms[k] = bool(saved_charms.get(k, charms[k]))
+			abilities[k] = bool(saved_abilities.get(k, false))
+
+	for k in CHARM_ORDER:
+		unlocked_charms[k] = false
+	equipped_charms.clear()
+
+	# Support v3 (unlocked_charms + equipped_charms) and legacy v2 (charms dict)
+	if parsed.has("unlocked_charms"):
+		var saved_u = parsed.get("unlocked_charms", {})
+		if saved_u is Dictionary:
+			for k in CHARM_ORDER:
+				unlocked_charms[k] = bool(saved_u.get(k, false))
+		var saved_e = parsed.get("equipped_charms", [])
+		if saved_e is Array:
+			for cid in saved_e:
+				var s := str(cid)
+				if CHARM_DEFS.has(s) and unlocked_charms.get(s, false) and s not in equipped_charms:
+					if get_used_charm_slots() + get_charm_cost(s) <= max_charm_slots:
+						equipped_charms.append(s)
+	elif parsed.has("charms"):
+		var legacy_c = parsed.get("charms", {})
+		if legacy_c is Dictionary:
+			for k in CHARM_ORDER:
+				if bool(legacy_c.get(k, false)):
+					unlocked_charms[k] = true
+					if get_used_charm_slots() + get_charm_cost(k) <= max_charm_slots:
+						equipped_charms.append(k)
+	_sync_charm_mirror()
+
 	var saved_bosses = parsed.get("boss_defeated", {})
 	if saved_bosses is Dictionary:
 		for k in boss_defeated.keys():
-			boss_defeated[k] = bool(saved_bosses.get(k, boss_defeated[k]))
+			boss_defeated[k] = bool(saved_bosses.get(k, false))
+
 	read_memory_pages.clear()
 	var saved_pages = parsed.get("read_memory_pages", [])
 	if saved_pages is Array:
 		for p in saved_pages:
 			read_memory_pages.append(str(p))
+
+	visited_rooms.clear()
+	var saved_visited = parsed.get("visited_rooms", [])
+	if saved_visited is Array:
+		for r in saved_visited:
+			var rid := str(r)
+			if rid != "" and rid not in visited_rooms:
+				visited_rooms.append(rid)
+
 	respawn_room_id = str(parsed.get("respawn_room_id", "ch01_01"))
 	respawn_spawn_name = str(parsed.get("respawn_spawn_name", "DefaultSpawn"))
 	master_volume = clampf(float(parsed.get("master_volume", 1.0)), 0.0, 1.0)
 	if is_instance_valid(HitFeel):
 		HitFeel.shake_scale = float(parsed.get("shake_scale", 1.0))
 		HitFeel.vibration_enabled = bool(parsed.get("vibration_enabled", true))
+
 	stats_changed.emit()
-	charm_changed.emit("long_wave", bool(charms.get("long_wave", false)))
-	return true
+	for k in CHARM_ORDER:
+		charm_changed.emit(k, is_charm_equipped(k))

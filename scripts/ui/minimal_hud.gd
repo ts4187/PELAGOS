@@ -4,6 +4,8 @@ extends CanvasLayer
 ## Supports heartbeat-line HP, energy line, 2-phase razor-thin boss gauge with trailing bar,
 ## chapter intro fade, ability/charm acquisition light-band banner, and demo completion choice.
 
+signal demo_prompt_state_changed(is_open: bool)
+
 const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
 
 var _boss_name: String = ""
@@ -42,6 +44,7 @@ var _demo_selected: int = 0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameState.stats_changed.connect(_refresh)
 	GameState.boss_stats_changed.connect(_on_boss_stats_changed)
 	GameState.boss_phase_changed.connect(_on_boss_phase_changed)
@@ -55,6 +58,35 @@ func _ready() -> void:
 	_set_acq_visible(false)
 	demo_prompt.visible = false
 	_refresh()
+
+
+func is_demo_open() -> bool:
+	return _demo_open
+
+
+func _input(event: InputEvent) -> void:
+	if not _demo_open:
+		return
+	if event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or event.is_action_pressed("move_up") or event.is_action_pressed("move_down"):
+		get_viewport().set_input_as_handled()
+		_demo_selected = 1 - _demo_selected
+		_refresh_demo_options()
+	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_close_demo_prompt(_demo_selected == 1)
+	elif event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		_close_demo_prompt(false)
+
+
+func _close_demo_prompt(go_title: bool) -> void:
+	if not _demo_open:
+		return
+	_demo_open = false
+	demo_prompt.visible = false
+	demo_prompt_state_changed.emit(false)
+	if go_title:
+		RoomManager.go_to_title()
 
 
 func _process(delta: float) -> void:
@@ -83,19 +115,6 @@ func _process(delta: float) -> void:
 			_set_acq_visible(false)
 		_apply_acq_alpha()
 		dirty = true
-
-	if _demo_open:
-		if Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_down"):
-			_demo_selected = 1 - _demo_selected
-			_refresh_demo_options()
-		elif Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept"):
-			_demo_open = false
-			demo_prompt.visible = false
-			if _demo_selected == 1:
-				RoomManager.go_to_title()
-		elif Input.is_action_just_pressed("pause"):
-			_demo_open = false
-			demo_prompt.visible = false
 
 	if dirty:
 		overlay.queue_redraw()
@@ -179,6 +198,7 @@ func _on_demo_completed() -> void:
 	_demo_selected = 0
 	demo_prompt.visible = true
 	_refresh_demo_options()
+	demo_prompt_state_changed.emit(true)
 
 
 func _refresh_demo_options() -> void:

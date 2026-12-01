@@ -75,6 +75,7 @@ func open_settings() -> void:
 	top_divider.queue_redraw()
 	bottom_divider.queue_redraw()
 	var tween := create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_property(root_control, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC)
 
 
@@ -84,6 +85,7 @@ func close_settings() -> void:
 	is_open = false
 	GameState.save_game()
 	var tween := create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_property(root_control, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_CUBIC)
 	tween.finished.connect(func() -> void:
 		visible = false
@@ -91,28 +93,34 @@ func close_settings() -> void:
 	)
 
 
-func _process(_delta: float) -> void:
-	if not is_open:
+func _input(event: InputEvent) -> void:
+	if not is_open or _just_opened:
 		return
-	if _just_opened:
-		_just_opened = false
-		return
-
-	if Input.is_action_just_pressed("pause"):
+	if event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
 		close_settings()
-		return
-	if Input.is_action_just_pressed("move_up"):
+	elif event.is_action_pressed("move_up"):
+		get_viewport().set_input_as_handled()
 		_selected_idx = (_selected_idx - 1 + _rows.size()) % _rows.size()
 		_refresh_rows()
-	elif Input.is_action_just_pressed("move_down"):
+	elif event.is_action_pressed("move_down"):
+		get_viewport().set_input_as_handled()
 		_selected_idx = (_selected_idx + 1) % _rows.size()
 		_refresh_rows()
-	elif Input.is_action_just_pressed("move_left"):
+	elif event.is_action_pressed("move_left"):
+		get_viewport().set_input_as_handled()
 		_adjust_current(-1)
-	elif Input.is_action_just_pressed("move_right"):
+	elif event.is_action_pressed("move_right"):
+		get_viewport().set_input_as_handled()
 		_adjust_current(1)
-	elif Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept"):
+	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
 		_activate_current()
+
+
+func _process(_delta: float) -> void:
+	if _just_opened:
+		_just_opened = false
 
 
 func _adjust_current(dir: int) -> void:

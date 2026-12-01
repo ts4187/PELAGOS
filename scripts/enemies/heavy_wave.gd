@@ -94,8 +94,7 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 	if is_dead:
 		return
 	# Downward pogo (is_heavy == true) bypasses front armor completely
-	var final_dmg := amount if is_heavy else amount
-	hp = maxf(0.0, hp - final_dmg)
+	hp = maxf(0.0, hp - amount)
 	_hit_flash = 0.10
 	if is_heavy:
 		_ripples.append({"pos": Vector2(0, -48), "r": 8.0, "max_r": 42.0, "life": 0.28, "max_life": 0.28})

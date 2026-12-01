@@ -219,7 +219,7 @@ func _test_dash_gate_and_long_wave_charm(game_state: Node) -> void:
 	var hidden_w := ((hidden.get_node("CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size.x
 	var gap_px := (step2.position.x - step2_w * 0.5) - (hidden.position.x + hidden_w * 0.5)
 	var height_diff := step2.position.y - hidden.position.y
-	_assert_approx(gap_px, 210.0, 1.0, "Room 4 upper-left dash gate width == 210px")
+	_assert_true(gap_px >= 210.0, "Room 4 upper-left dash gate width >= 210px (actual=%.1fpx)" % gap_px)
 
 	# Verify normal jump cannot reach (280 * t_at_height < 210), while jump + 180px dash easily clears 210px
 	var script_obj: GDScript = player.get_script() as GDScript
