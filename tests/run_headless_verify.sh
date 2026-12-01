@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if [[ -n "${GODOT_BIN:-}" ]]; then
+  BIN="$GODOT_BIN"
+elif command -v godot4 >/dev/null 2>&1; then
+  BIN="$(command -v godot4)"
+elif command -v godot >/dev/null 2>&1; then
+  BIN="$(command -v godot)"
+elif [[ -x "$HOME/.local/bin/Godot_v4.3-stable_linux.x86_64" ]]; then
+  BIN="$HOME/.local/bin/Godot_v4.3-stable_linux.x86_64"
+else
+  echo "Error: Godot 4 binary not found. Set GODOT_BIN=/path/to/godot" >&2
+  exit 1
+fi
+
+if [[ ! -d "$ROOT_DIR/.godot/imported" ]]; then
+  "$BIN" --headless --import --path "$ROOT_DIR" >/dev/null 2>&1 || true
+fi
+
+"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase1.gd

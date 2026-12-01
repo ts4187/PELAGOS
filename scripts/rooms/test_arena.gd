@@ -10,6 +10,7 @@ extends Node2D
 
 
 func _ready() -> void:
+	BulletPool.clear_active()
 	HitFeel.reset_effects()
 	HitFeel.register_camera(camera)
 	GameState.reset_run_stats()
@@ -21,6 +22,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_shake"):
 		HitFeel.cycle_shake_scale()
 	elif event.is_action_pressed("restart_arena"):
+		BulletPool.clear_active()
 		HitFeel.reset_effects()
 		get_tree().reload_current_scene()
 

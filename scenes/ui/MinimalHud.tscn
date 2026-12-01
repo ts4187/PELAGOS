@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/minimal_hud.gd" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/Pretendard-SemiBold.otf" id="2"]
 
 [node name="MinimalHud" type="CanvasLayer"]
 script = ExtResource("1")
@@ -25,6 +26,7 @@ offset_right = 220.0
 offset_bottom = 32.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.92, 0.97, 0.99, 0.95)
+theme_override_fonts/font = ExtResource("2")
 theme_override_font_sizes/font_size = 16
 text = "끝없이 밀려오는 물결"
 horizontal_alignment = 1
@@ -44,6 +46,7 @@ offset_bottom = -10.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(0.96, 0.98, 1, 0.96)
+theme_override_fonts/font = ExtResource("2")
 theme_override_font_sizes/font_size = 28
 horizontal_alignment = 1
 

@@ -4,8 +4,6 @@ extends StaticBody2D
 ## Giant silhouette wave with 3 bullet-hell patterns, 0.8s translucent light-beam telegraph,
 ## luminous shard + water ripple hit feedback, and slow-mo defeat.
 
-const BULLET_SCENE := preload("res://scenes/combat/Bullet.tscn")
-
 @export var boss_name: String = "끝없이 밀려오는 물결"
 @export var max_hp: float = 420.0
 @export var player_path: NodePath
@@ -100,9 +98,7 @@ func _fire_aimed_volley() -> void:
 
 
 func _spawn_enemy_bullet(pos: Vector2, vel: Vector2, rim_color: Color) -> void:
-	var b := BULLET_SCENE.instantiate()
-	b.setup(pos, vel, 1.0, 8.0, rim_color, false)
-	get_tree().current_scene.add_child(b)
+	BulletPool.spawn(pos, vel, 1.0, 8.0, rim_color, false)
 
 
 func apply_damage(amount: float, is_heavy: bool) -> void:

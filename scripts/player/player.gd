@@ -6,8 +6,6 @@ extends CharacterBody2D
 
 signal player_died
 
-const BULLET_SCENE := preload("res://scenes/combat/Bullet.tscn")
-
 # Movement & Jump (tuned for crisp Hollow Knight feel)
 const MOVE_SPEED := 280.0
 const GROUND_ACCEL := 7000.0
@@ -28,10 +26,13 @@ const DASH_COOLDOWN := 0.45
 
 # Hybrid Combat: Melee (high DPS + energy gain + pogo) & Ranged Light Shot
 const MELEE_DAMAGE := 24.0
-const MELEE_COOLDOWN := 0.26
-const MELEE_ACTIVE_TIME := 0.09
+const MELEE_STARTUP_TIME := 0.03     # 30ms anticipation before hitbox activates
+const MELEE_ACTIVE_TIME := 0.09      # 90ms active slash window
+const MELEE_COOLDOWN := 0.26         # 260ms total cooldown
 const MELEE_ENERGY_GAIN := 12.0
-const POGO_VELOCITY := -480.0        # Crisp upward rebound on downward slash hit
+const MELEE_HITSTOP_MS := 30
+const POGO_VELOCITY := -380.0        # 380 px/s upward rebound on downward slash hit
+const POGO_HITSTOP_MS := 30
 const SHOOT_COOLDOWN := 0.22
 const SHOOT_DAMAGE := 11.0
 const SHOOT_SPEED := 660.0
@@ -48,9 +49,11 @@ var _jump_buffer_timer: float = 0.0
 var _dash_timer: float = 0.0
 var _dash_cd_timer: float = 0.0
 var _melee_cd_timer: float = 0.0
+var _melee_startup_timer: float = 0.0
 var _melee_active_timer: float = 0.0
 var _melee_dir: Vector2 = Vector2.RIGHT
 var _melee_hit_targets: Array = []
+var _is_pogo_bounce: bool = false
 var _shoot_cd_timer: float = 0.0
 var _invuln_timer: float = 0.0
 var _hit_flash_timer: float = 0.0
@@ -121,14 +124,18 @@ func _physics_process(delta: float) -> void:
 		if not is_on_floor():
 			velocity.y = minf(MAX_FALL_SPEED, velocity.y + GRAVITY * delta)
 
+		if is_on_floor() or velocity.y >= 0.0:
+			_is_pogo_bounce = false
+
 		# Execute buffered jump
 		if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
 			velocity.y = JUMP_VELOCITY
 			_coyote_timer = 0.0
 			_jump_buffer_timer = 0.0
+			_is_pogo_bounce = false
 
-		# Variable jump cut
-		if Input.is_action_just_released("jump") and velocity.y < 0.0:
+		# Variable jump cut (does not cut pogo rebounds)
+		if Input.is_action_just_released("jump") and velocity.y < 0.0 and not _is_pogo_bounce:
 			velocity.y *= JUMP_CUT_MULTIPLIER
 
 	# Melee Slash (4-directional + downward pogo)
@@ -152,19 +159,27 @@ func _tick_timers(delta: float) -> void:
 	_dash_timer = maxf(0.0, _dash_timer - delta)
 	_dash_cd_timer = maxf(0.0, _dash_cd_timer - delta)
 	_melee_cd_timer = maxf(0.0, _melee_cd_timer - delta)
-	_melee_active_timer = maxf(0.0, _melee_active_timer - delta)
+	if _melee_startup_timer > 0.0:
+		_melee_startup_timer = maxf(0.0, _melee_startup_timer - delta)
+		if _melee_startup_timer <= 0.0:
+			_melee_active_timer = MELEE_ACTIVE_TIME
+	elif _melee_active_timer > 0.0:
+		_melee_active_timer = maxf(0.0, _melee_active_timer - delta)
 	_shoot_cd_timer = maxf(0.0, _shoot_cd_timer - delta)
 	_invuln_timer = maxf(0.0, _invuln_timer - delta)
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
 
 
-func _start_melee() -> void:
+func _start_melee(forced_dir: Vector2 = Vector2.ZERO) -> void:
 	_melee_cd_timer = MELEE_COOLDOWN
-	_melee_active_timer = MELEE_ACTIVE_TIME
+	_melee_startup_timer = MELEE_STARTUP_TIME
+	_melee_active_timer = 0.0
 	_melee_hit_targets.clear()
 
-	if not is_on_floor() and Input.is_action_pressed("move_down"):
+	if forced_dir != Vector2.ZERO:
+		_melee_dir = forced_dir.normalized()
+	elif not is_on_floor() and Input.is_action_pressed("move_down"):
 		_melee_dir = Vector2.DOWN
 	elif Input.is_action_pressed("move_up"):
 		_melee_dir = Vector2.UP
@@ -172,6 +187,13 @@ func _start_melee() -> void:
 		_melee_dir = Vector2(facing, 0.0)
 
 	melee_area.position = _melee_dir * 42.0
+
+
+func _apply_pogo_rebound() -> void:
+	velocity.y = POGO_VELOCITY
+	_dash_cd_timer = 0.0
+	_coyote_timer = 0.0
+	_is_pogo_bounce = true
 
 
 func _check_melee_hits() -> void:
@@ -184,28 +206,24 @@ func _check_melee_hits() -> void:
 			body.apply_damage(MELEE_DAMAGE, is_pogo)
 			GameState.add_energy(MELEE_ENERGY_GAIN)
 			if is_pogo:
-				velocity.y = POGO_VELOCITY
-				_dash_cd_timer = 0.0
+				_apply_pogo_rebound()
 				HitFeel.trigger_shake(3.0, 0.09, Vector2(0.0, -3.5))
-				HitFeel.trigger_hitstop(40, 90)
 			else:
 				velocity.x -= _melee_dir.x * 110.0
 				HitFeel.trigger_shake(2.5, 0.06, -_melee_dir * 2.5)
-				HitFeel.trigger_hitstop(35, 90)
+				HitFeel.trigger_hitstop(MELEE_HITSTOP_MS, 90)
 		elif _melee_dir == Vector2.DOWN and body.is_in_group("pogoable"):
 			_melee_hit_targets.append(body)
-			velocity.y = POGO_VELOCITY
-			_dash_cd_timer = 0.0
+			_apply_pogo_rebound()
 			HitFeel.trigger_shake(2.0, 0.06, Vector2(0.0, -2.5))
-			HitFeel.trigger_hitstop(30, 80)
+			HitFeel.trigger_hitstop(POGO_HITSTOP_MS, 80)
 
 
 func _fire_light_shot() -> void:
 	_shoot_cd_timer = SHOOT_COOLDOWN
 	_muzzle_flash_timer = 0.06
-	var bullet := BULLET_SCENE.instantiate()
 	var dir := Vector2(facing, 0.0)
-	bullet.setup(
+	BulletPool.spawn(
 		global_position + dir * 22.0 + Vector2(0.0, -4.0),
 		dir * SHOOT_SPEED,
 		SHOOT_DAMAGE,
@@ -213,7 +231,6 @@ func _fire_light_shot() -> void:
 		Color(0.55, 0.95, 0.96, 1.0),
 		true
 	)
-	get_tree().current_scene.add_child(bullet)
 	HitFeel.trigger_shake(0.8, 0.035, -dir * 1.5)
 
 
@@ -282,8 +299,12 @@ func _draw() -> void:
 		var p := _focus_timer / FOCUS_DURATION
 		draw_arc(Vector2(0, -2), 26.0 * (1.2 - p * 0.4), 0.0, TAU * p, 24, Color(0.85, 0.98, 1.0, 0.85), 2.5, true)
 
-	# Melee luminous arc
-	if _melee_active_timer > 0.0:
+	# Melee startup anticipation glint (30ms) & active luminous arc (90ms)
+	if _melee_startup_timer > 0.0:
+		var glint_pos := _melee_dir * 20.0
+		draw_circle(glint_pos, 6.0, Color(0.75, 0.98, 1.0, 0.65))
+		draw_circle(glint_pos, 2.5, Color(1.0, 1.0, 1.0, 0.95))
+	elif _melee_active_timer > 0.0:
 		var arc_center := _melee_dir * 34.0
 		var base_angle := _melee_dir.angle()
 		draw_arc(arc_center, 30.0, base_angle - 1.05, base_angle + 1.05, 18, Color(0.70, 0.98, 1.0, 0.92), 6.0, true)
