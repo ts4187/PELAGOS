@@ -77,7 +77,7 @@ collision_mask = 0
 shape = SubResource("2")
 
 [node name="PlatformBase" type="StaticBody2D" parent="."]
-position = Vector2(640, 1020)
+position = Vector2(640, 1025)
 collision_layer = 1
 collision_mask = 0
 
@@ -86,7 +86,7 @@ shape = SubResource("3")
 one_way_collision = true
 
 [node name="PlatformMid" type="StaticBody2D" parent="."]
-position = Vector2(440, 880)
+position = Vector2(440, 905)
 collision_layer = 1
 collision_mask = 0
 
@@ -95,7 +95,7 @@ shape = SubResource("3")
 one_way_collision = true
 
 [node name="PlatformAirLeapReward" type="StaticBody2D" parent="."]
-position = Vector2(210, 660)
+position = Vector2(210, 685)
 collision_layer = 1
 collision_mask = 0
 
@@ -145,7 +145,7 @@ collision_mask = 2
 shape = SubResource("5")
 
 [node name="PogoRhythmCharm" parent="." instance=ExtResource("4")]
-position = Vector2(210, 622)
+position = Vector2(210, 647)
 fragment_type = 5
 item_id = "pogo_rhythm"
 prompt_text = "포고의 리듬"

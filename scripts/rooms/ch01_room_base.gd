@@ -32,6 +32,7 @@ const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 @export var right_target_spawn: String = "FromLeft"
 @export var secret_target_room: String = ""
 @export var secret_target_spawn: String = "FromLeft"
+@export var secret_wall_id: String = ""
 
 var _world_env: WorldEnvironment
 var _parallax_bg: ParallaxBackground
@@ -308,6 +309,8 @@ func _connect_room_triggers() -> void:
 	if secret_exit != null and secret_target_room != "":
 		secret_exit.body_entered.connect(func(body: Node) -> void:
 			if body == player:
+				if secret_wall_id != "" and not GameState.is_wall_broken(secret_wall_id):
+					return
 				RoomManager.change_room(secret_target_room, secret_target_spawn)
 		)
 

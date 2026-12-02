@@ -45,10 +45,12 @@ func _fire_ecg_barrage() -> void:
 	var magenta: Color = pal.get("bullet_primary", Color("FF2E97"))
 	var cyan: Color = pal.get("bullet_secondary", Color("4DF4FF"))
 	HitFeel.trigger_shake(4.0, 0.14)
+	var cam_right := camera.global_position.x + 570.0 if is_instance_valid(camera) else float(room_width) - 70.0
+	var spawn_x := clampf(cam_right, 640.0, float(room_width) - 70.0)
 	for i in range(4):
 		var y := 482.0 + float(i) * 26.0
 		var rim := magenta if i % 2 == 0 else cyan
-		BulletPool.spawn(Vector2(1210.0 - float(i) * 24.0, y), Vector2(-420.0, 0.0), 1.0, 8.0, rim, false)
+		BulletPool.spawn(Vector2(spawn_x - float(i) * 24.0, y), Vector2(-420.0, 0.0), 1.0, 8.0, rim, false)
 
 
 func _sample_ecg_offset(phase: float) -> float:

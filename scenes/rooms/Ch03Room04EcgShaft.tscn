@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/rooms/ch03_preview_room.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
@@ -22,6 +22,9 @@ size = Vector2(36, 200)
 [sub_resource type="RectangleShape2D" id="5"]
 size = Vector2(56, 120)
 
+[sub_resource type="RectangleShape2D" id="6"]
+size = Vector2(260, 12)
+
 [node name="Ch03Room04EcgShaft" type="Node2D"]
 script = ExtResource("1")
 room_id = "ch03_04"
@@ -38,6 +41,7 @@ right_target_room = "ch03_06"
 right_target_spawn = "FromLeft"
 secret_target_room = "ch03_05"
 secret_target_spawn = "FromLeft"
+secret_wall_id = "ch03_04_secret_wall"
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(640, 360)
@@ -54,7 +58,7 @@ position = Vector2(120, 540)
 position = Vector2(1800, 540)
 
 [node name="FromSecret" type="Marker2D" parent="Spawns"]
-position = Vector2(460, 540)
+position = Vector2(260, 360)
 
 [node name="Floor" type="StaticBody2D" parent="."]
 position = Vector2(960, 655)
@@ -80,8 +84,17 @@ collision_mask = 0
 [node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
 shape = SubResource("2")
 
+[node name="PlatformSecretLedge" type="StaticBody2D" parent="."]
+position = Vector2(210, 405)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformSecretLedge"]
+shape = SubResource("6")
+one_way_collision = true
+
 [node name="Platform1" type="StaticBody2D" parent="."]
-position = Vector2(720, 420)
+position = Vector2(520, 465)
 collision_layer = 1
 collision_mask = 0
 
@@ -99,11 +112,11 @@ shape = SubResource("3")
 one_way_collision = true
 
 [node name="BreakableWall" parent="." instance=ExtResource("5")]
-position = Vector2(360, 513)
+position = Vector2(180, 327)
 wall_id = "ch03_04_secret_wall"
 
 [node name="SecretExit" type="Area2D" parent="."]
-position = Vector2(290, 520)
+position = Vector2(110, 340)
 collision_layer = 0
 collision_mask = 2
 

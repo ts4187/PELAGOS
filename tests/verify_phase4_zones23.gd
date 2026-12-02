@@ -104,6 +104,17 @@ func _test_all_16_rooms_and_map(game_state: Node, room_manager: Node) -> void:
 			await physics_frame
 			if rid == "ch02_04":
 				_assert_true(inst.room_height == 1280, "ch02_04 vertical belfry room_height == 1280")
+				var p_base := inst.get_node("PlatformBase") as StaticBody2D
+				var p_mid := inst.get_node("PlatformMid") as StaticBody2D
+				_assert_true((p_base.position.y - p_mid.position.y) <= 125.0, "P2-2 Fix: ch02_04 PlatformBase->PlatformMid step <= 125px (actual=%.1fpx)" % (p_base.position.y - p_mid.position.y))
+			elif rid == "ch02_05":
+				var ledge := inst.get_node_or_null("PlatformExitLedge") as StaticBody2D
+				var r_exit := inst.get_node_or_null("RightExit") as Area2D
+				_assert_true(ledge != null and r_exit != null, "P1 Fix: ch02_05 has elevated PlatformExitLedge and RightExit")
+				if ledge:
+					var ledge_top_y := ledge.position.y - 6.0
+					var rise_from_floor := 585.0 - ledge_top_y
+					_assert_approx(rise_from_floor, 230.0, 2.0, "P1 Fix: ch02_05 right window ledge is 230px above floor (gated by Air Leap)")
 			inst.queue_free()
 			await process_frame
 
@@ -159,7 +170,24 @@ func _test_breakable_wall_and_rewards(game_state: Node) -> void:
 	await physics_frame
 
 	var wall := r04.get_node_or_null("BreakableWall")
-	_assert_true(wall != null, "Ch03Room04EcgShaft has BreakableWall")
+	var secret_exit := r04.get_node_or_null("SecretExit") as Area2D
+	_assert_true(wall != null and secret_exit != null, "Ch03Room04EcgShaft has BreakableWall and SecretExit")
+	_assert_true(secret_exit.position.x < wall.position.x and wall.position.y < 420.0, "P0 Fix: SecretExit is behind BreakableWall on upper-left ledge, leaving ground corridor clear")
+	_assert_true(r04.secret_wall_id == "ch03_04_secret_wall", "P0 Fix: SecretExit guarded by secret_wall_id == ch03_04_secret_wall")
+
+	# P2-1: ECG barrage spawns relative to camera/room_width in 1920px room
+	var bullet_pool := root.get_node("BulletPool")
+	bullet_pool.clear_active()
+	r04.camera.global_position.x = 1280.0
+	r04._fire_ecg_barrage()
+	var spawned_right := false
+	for b in bullet_pool._active:
+		if b.global_position.x > 1600.0:
+			spawned_right = true
+			break
+	_assert_true(spawned_right, "P2-1 Fix: ECG barrage spawns near right edge of 1920px room (>1600px)")
+	bullet_pool.clear_active()
+
 	r04.player.global_position = wall.global_position + Vector2(180.0, 0.0)
 	await physics_frame
 	_assert_true(wall.is_glowing, "BreakableWall glows within 260px when pulse_echo unlocked")
