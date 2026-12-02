@@ -30,14 +30,14 @@ func _create_bullet() -> Area2D:
 	return bullet
 
 
-func spawn(pos: Vector2, vel: Vector2, dmg: float, rad: float, color: Color, from_player: bool, max_lifetime: float = 4.0) -> Area2D:
+func spawn(pos: Vector2, vel: Vector2, dmg: float, rad: float, color: Color, from_player: bool, max_lifetime: float = 4.0, echo_boosted: bool = false) -> Area2D:
 	var bullet: Area2D
 	if _pool.is_empty():
 		bullet = _create_bullet()
 	else:
 		bullet = _pool.pop_back()
 
-	bullet.activate(pos, vel, dmg, rad, color, from_player, max_lifetime)
+	bullet.activate(pos, vel, dmg, rad, color, from_player, max_lifetime, echo_boosted)
 	_active.append(bullet)
 	return bullet
 

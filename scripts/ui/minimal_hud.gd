@@ -7,13 +7,28 @@ extends CanvasLayer
 signal demo_prompt_state_changed(is_open: bool)
 
 const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
+const ECG_SHADER := preload("res://scripts/ui/ecg_pulse.gdshader")
+const TOP_HUD_MAX_Y := 52.0
+const BOSS_BAR_WIDTH := 460.0
+const BOSS_TRAIL_DELAY := 0.35
+const HP_PIP_ORIGIN := Vector2(28.0, 10.0)
+const HP_PIP_SIZE := Vector2(18.0, 24.0)
+const HP_PIP_GAP := 8.0
 
 var _boss_name: String = ""
 var _boss_hp: float = 0.0
 var _boss_trail_hp: float = 0.0
+var _boss_trail_wait: float = 0.0
 var _boss_max_hp: float = 1.0
 var _boss_active: bool = false
 var _boss_phase: int = 1
+var _boss_phase_flash: float = 0.0
+
+var _anim_time: float = 0.0
+var _last_hp: int = 5
+var _pip_heal_progress: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0]
+var _shatter_sparks: Array[Dictionary] = []
+var _ecg_material: ShaderMaterial = null
 
 var _vignette_alpha: float = 0.0
 var _vignette_decay: float = 2.5
@@ -31,6 +46,7 @@ var _demo_open: bool = false
 var _demo_selected: int = 0
 
 @onready var overlay: Control = $Overlay
+@onready var ecg_bar: ColorRect = $Overlay/EcgBar
 @onready var boss_label: Label = $Overlay/BossLabel
 @onready var banner_title: Label = $Overlay/BannerTitle
 @onready var banner_sub: Label = $Overlay/BannerSub
@@ -45,6 +61,9 @@ var _demo_selected: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_last_hp = GameState.hp
+	_sync_pip_array(GameState.max_hp)
+	_setup_ecg_shader()
 	GameState.stats_changed.connect(_refresh)
 	GameState.boss_stats_changed.connect(_on_boss_stats_changed)
 	GameState.boss_phase_changed.connect(_on_boss_phase_changed)
@@ -58,6 +77,32 @@ func _ready() -> void:
 	_set_acq_visible(false)
 	demo_prompt.visible = false
 	_refresh()
+
+
+func _setup_ecg_shader() -> void:
+	if ecg_bar == null:
+		return
+	_ecg_material = ShaderMaterial.new()
+	_ecg_material.shader = ECG_SHADER
+	ecg_bar.material = _ecg_material
+	_update_ecg_uniforms()
+
+
+func _sync_pip_array(count: int) -> void:
+	var target := maxi(1, count)
+	while _pip_heal_progress.size() < target:
+		_pip_heal_progress.append(1.0)
+	if _pip_heal_progress.size() > target:
+		_pip_heal_progress.resize(target)
+
+
+func get_top_hud_bottom() -> float:
+	var ecg_bottom := ecg_bar.offset_bottom if ecg_bar else 51.0
+	return maxf(HP_PIP_ORIGIN.y + HP_PIP_SIZE.y, maxf(ecg_bottom, 48.0))
+
+
+func get_hp_pip_count() -> int:
+	return maxi(1, GameState.max_hp)
 
 
 func is_demo_open() -> bool:
@@ -90,14 +135,35 @@ func _close_demo_prompt(go_title: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	var dirty := false
+	_anim_time += delta
+	_update_ecg_uniforms()
+
 	if _vignette_alpha > 0.0:
 		_vignette_alpha = maxf(0.0, _vignette_alpha - _vignette_decay * delta)
-		dirty = true
 
-	if _boss_active and absf(_boss_trail_hp - _boss_hp) > 0.5:
-		_boss_trail_hp = move_toward(_boss_trail_hp, _boss_hp, _boss_max_hp * 1.4 * delta)
-		dirty = true
+	if _boss_phase_flash > 0.0:
+		_boss_phase_flash = maxf(0.0, _boss_phase_flash - delta * 2.2)
+
+	if _boss_active and _boss_trail_hp > _boss_hp + 0.5:
+		if _boss_trail_wait > 0.0:
+			_boss_trail_wait = maxf(0.0, _boss_trail_wait - delta)
+		else:
+			_boss_trail_hp = move_toward(_boss_trail_hp, _boss_hp, _boss_max_hp * 1.35 * delta)
+	elif _boss_active and _boss_trail_hp < _boss_hp:
+		_boss_trail_hp = _boss_hp
+
+	# Update heal fill tweens (0.25s bottom-to-top)
+	for i in range(_pip_heal_progress.size()):
+		if _pip_heal_progress[i] < 1.0:
+			_pip_heal_progress[i] = minf(1.0, _pip_heal_progress[i] + delta / 0.25)
+
+	# Update shatter sparks
+	for i in range(_shatter_sparks.size() - 1, -1, -1):
+		var sp: Dictionary = _shatter_sparks[i]
+		sp["age"] = float(sp["age"]) + delta
+		sp["pos"] = (sp["pos"] as Vector2) + (sp["vel"] as Vector2) * delta
+		if float(sp["age"]) >= float(sp["life"]):
+			_shatter_sparks.remove_at(i)
 
 	if _acq_active:
 		_acq_timer += delta
@@ -114,10 +180,23 @@ func _process(delta: float) -> void:
 			_acq_alpha = 0.0
 			_set_acq_visible(false)
 		_apply_acq_alpha()
-		dirty = true
 
-	if dirty:
-		overlay.queue_redraw()
+	overlay.queue_redraw()
+
+
+func _update_ecg_uniforms() -> void:
+	if _ecg_material == null:
+		return
+	var energy_ratio := clampf(GameState.energy / maxf(1.0, GameState.max_energy), 0.0, 1.0)
+	var low_hp := GameState.hp <= 2
+	var can_focus := GameState.energy >= 33.0
+	_ecg_material.set_shader_parameter("progress", energy_ratio)
+	_ecg_material.set_shader_parameter("speed", 2.6 if low_hp else 1.25)
+	_ecg_material.set_shader_parameter("amp", 0.44 if low_hp else 0.32)
+	var col := Color(0.980, 0.439, 0.400, 0.96) if low_hp else Color(0.620, 0.961, 0.973, 0.96)
+	_ecg_material.set_shader_parameter("line_color", col)
+	var glow := (0.55 + 0.45 * sin(_anim_time * 6.0)) if can_focus else 0.0
+	_ecg_material.set_shader_parameter("pulse_glow", glow)
 
 
 func _on_boss_stats_changed(b_name: String, hp: float, max_hp: float, active: bool) -> void:
@@ -125,7 +204,10 @@ func _on_boss_stats_changed(b_name: String, hp: float, max_hp: float, active: bo
 	_boss_max_hp = maxf(1.0, max_hp)
 	if not _boss_active and active:
 		_boss_trail_hp = hp
+		_boss_trail_wait = 0.0
 		_boss_phase = 1
+	elif active and hp < _boss_hp - 0.1:
+		_boss_trail_wait = BOSS_TRAIL_DELAY
 	_boss_hp = hp
 	_boss_active = active
 	boss_label.text = b_name if active else ""
@@ -135,6 +217,8 @@ func _on_boss_stats_changed(b_name: String, hp: float, max_hp: float, active: bo
 
 func _on_boss_phase_changed(new_phase: int) -> void:
 	_boss_phase = new_phase
+	if new_phase >= 2:
+		_boss_phase_flash = 1.0
 	overlay.queue_redraw()
 
 
@@ -225,7 +309,37 @@ func _on_shake_changed(scale: float) -> void:
 	_update_hint(scale)
 
 
+func _spawn_pip_shatter(pip_idx: int) -> void:
+	var center := _get_pip_center(pip_idx)
+	for k in range(6):
+		var ang := float(k) * (TAU / 6.0) + 0.3
+		var spd := 48.0 + float(k % 3) * 24.0
+		_shatter_sparks.append({
+			"pos": center,
+			"vel": Vector2.from_angle(ang) * spd,
+			"age": 0.0,
+			"life": 0.26,
+			"col": Color(0.980, 0.439, 0.400, 1.0),
+		})
+
+
+func _get_pip_center(pip_idx: int) -> Vector2:
+	var x := HP_PIP_ORIGIN.x + float(pip_idx) * (HP_PIP_SIZE.x + HP_PIP_GAP) + HP_PIP_SIZE.x * 0.5
+	var y := HP_PIP_ORIGIN.y + HP_PIP_SIZE.y * 0.5
+	return Vector2(x, y)
+
+
 func _refresh() -> void:
+	_sync_pip_array(GameState.max_hp)
+	var cur_hp: int = GameState.hp
+	if cur_hp < _last_hp:
+		for i in range(maxi(0, cur_hp), mini(_last_hp, GameState.max_hp)):
+			_spawn_pip_shatter(i)
+	elif cur_hp > _last_hp:
+		for i in range(maxi(0, _last_hp), mini(cur_hp, GameState.max_hp)):
+			_pip_heal_progress[i] = 0.0
+	_last_hp = cur_hp
+	_update_ecg_uniforms()
 	_update_hint(HitFeel.shake_scale)
 	overlay.queue_redraw()
 
@@ -236,51 +350,122 @@ func _update_hint(scale: float) -> void:
 	controls_hint.text = "이동: A/D · 점프: Space/Z · 근접/포고: X/J · 빛탄: C/K · %s회복: F 홀드 · 설정: ESC · 흔들림(F1): %d%%" % [dash_hint, pct]
 
 
+func _build_droplet_polygon(center: Vector2, half_w: float, half_h: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		center + Vector2(0.0, -half_h),
+		center + Vector2(half_w * 0.65, -half_h * 0.22),
+		center + Vector2(half_w, half_h * 0.34),
+		center + Vector2(half_w * 0.62, half_h * 0.86),
+		center + Vector2(0.0, half_h),
+		center + Vector2(-half_w * 0.62, half_h * 0.86),
+		center + Vector2(-half_w, half_h * 0.34),
+		center + Vector2(-half_w * 0.65, -half_h * 0.22),
+	])
+
+
+func _draw_hp_droplets() -> void:
+	var max_hp := maxi(1, GameState.max_hp)
+	var hp := clampi(GameState.hp, 0, max_hp)
+	var critical := hp <= 1
+	var fill_col := Color(0.980, 0.439, 0.400, 0.96) if critical else Color(0.620, 0.961, 0.973, 0.96)
+
+	for i in range(max_hp):
+		var c := _get_pip_center(i)
+		var filled := i < hp
+		var breathe := 1.0 + (sin(_anim_time * (7.5 if critical else 3.2) + float(i) * 0.55) * (0.09 if critical else 0.04))
+		var hw := HP_PIP_SIZE.x * 0.46 * (breathe if filled else 1.0)
+		var hh := HP_PIP_SIZE.y * 0.48 * (breathe if filled else 1.0)
+		var poly := _build_droplet_polygon(c, hw, hh)
+
+		if filled:
+			var fill_p: float = _pip_heal_progress[i] if i < _pip_heal_progress.size() else 1.0
+			# Soft outer glow
+			var glow := fill_col
+			glow.a = 0.24
+			overlay.draw_circle(c + Vector2(0.0, 2.0), hw * 1.45, glow)
+			# Droplet fill (scaled vertically on heal fill-up)
+			if fill_p < 0.99:
+				var empty_ring := Color(0.824, 0.910, 0.902, 0.28)
+				overlay.draw_polyline(poly + PackedVector2Array([poly[0]]), empty_ring, 1.3, true)
+				var scaled_poly := _build_droplet_polygon(c + Vector2(0.0, hh * (1.0 - fill_p)), hw * fill_p, hh * fill_p)
+				overlay.draw_colored_polygon(scaled_poly, fill_col)
+			else:
+				overlay.draw_colored_polygon(poly, fill_col)
+				# Luminous white inner highlight
+				overlay.draw_circle(c + Vector2(-1.5, 1.5), hw * 0.36, Color(1.0, 1.0, 1.0, 0.85))
+		else:
+			# Cracked hollow droplet silhouette
+			var dim_col := Color(0.75, 0.86, 0.90, 0.26)
+			overlay.draw_polyline(poly + PackedVector2Array([poly[0]]), dim_col, 1.2, true)
+			overlay.draw_line(c + Vector2(-3.0, -2.5), c + Vector2(1.0, 1.0), dim_col, 1.1, true)
+			overlay.draw_line(c + Vector2(1.0, 1.0), c + Vector2(-1.5, 4.5), dim_col, 1.1, true)
+
+	# Shatter sparks on HP loss
+	for sp in _shatter_sparks:
+		var a := 1.0 - clampf(float(sp["age"]) / maxf(0.01, float(sp["life"])), 0.0, 1.0)
+		var col: Color = sp["col"]
+		col.a = a
+		overlay.draw_circle(sp["pos"] as Vector2, 2.4 * a + 0.8, col)
+
+
+func _draw_boss_filigree_bar(vp: Vector2) -> void:
+	var bw := BOSS_BAR_WIDTH
+	var bx := (vp.x - bw) * 0.5
+	var by := 42.0
+	var br := clampf(_boss_hp / _boss_max_hp, 0.0, 1.0)
+	var tr := clampf(_boss_trail_hp / _boss_max_hp, 0.0, 1.0)
+	var gauge_col := Color(0.980, 0.439, 0.400, 0.95) if _boss_phase >= 2 else Color(0.620, 0.961, 0.973, 0.95)
+	var filigree_col := Color(0.910, 1.0, 1.0, 0.72)
+
+	# 1px S-wave filigree ends (>= 16px each side)
+	var left_filigree := PackedVector2Array([
+		Vector2(bx - 22.0, by + 3.0),
+		Vector2(bx - 14.0, by - 3.0),
+		Vector2(bx - 6.0, by + 2.0),
+		Vector2(bx, by),
+	])
+	var right_filigree := PackedVector2Array([
+		Vector2(bx + bw, by),
+		Vector2(bx + bw + 6.0, by - 2.0),
+		Vector2(bx + bw + 14.0, by + 3.0),
+		Vector2(bx + bw + 22.0, by - 3.0),
+	])
+	overlay.draw_polyline(left_filigree, filigree_col, 1.2, true)
+	overlay.draw_polyline(right_filigree, filigree_col, 1.2, true)
+
+	# Track + 0.35s delayed white trail + active HP line (4px razor-thin)
+	overlay.draw_line(Vector2(bx, by), Vector2(bx + bw, by), Color(0.031, 0.055, 0.078, 0.45), 4.0, true)
+	if tr > br:
+		overlay.draw_line(Vector2(bx, by), Vector2(bx + bw * tr, by), Color(1.0, 1.0, 1.0, 0.65), 4.0, true)
+	if br > 0.0:
+		overlay.draw_line(Vector2(bx, by), Vector2(bx + bw * br, by), gauge_col, 4.0, true)
+
+	# 50% Phase Diamond Tick
+	var mid_x := bx + bw * 0.5
+	var tick_r := 4.5 + _boss_phase_flash * 3.0
+	var diamond := PackedVector2Array([
+		Vector2(mid_x, by - tick_r),
+		Vector2(mid_x + tick_r, by),
+		Vector2(mid_x, by + tick_r),
+		Vector2(mid_x - tick_r, by),
+	])
+	if _boss_phase >= 2:
+		var phase_col := Color(0.980, 0.439, 0.400, 1.0).lerp(Color.WHITE, _boss_phase_flash)
+		overlay.draw_colored_polygon(diamond, phase_col)
+	else:
+		overlay.draw_colored_polygon(diamond, Color(0.031, 0.055, 0.078, 0.85))
+		overlay.draw_polyline(diamond + PackedVector2Array([diamond[0]]), filigree_col, 1.2, true)
+
+
 func _on_overlay_draw() -> void:
 	var vp := overlay.get_viewport_rect().size
 
-	# 1. Borderless Heartbeat-line HP Gauge (Top-left, <= 52px high)
-	var hp_ratio := clampf(float(GameState.hp) / float(maxi(1, GameState.max_hp)), 0.0, 1.0)
-	var hp_col := Color(0.980, 0.439, 0.400, 0.95) if hp_ratio <= 0.30 else Color(0.620, 0.961, 0.973, 0.95)
-	var start_x := 28.0
-	var bar_y := 28.0
-	var bar_w := 176.0
+	# 1. Borderless 5 Luminous HP Droplet Pips (Top-left, y=10..34; ECG bar below at y=40..51 <= 52px)
+	_draw_hp_droplets()
 
-	var pulse_pts := PackedVector2Array([
-		Vector2(start_x, bar_y),
-		Vector2(start_x + 16, bar_y),
-		Vector2(start_x + 22, bar_y - 12),
-		Vector2(start_x + 29, bar_y + 13),
-		Vector2(start_x + 36, bar_y - 6),
-		Vector2(start_x + 42, bar_y),
-	])
-	overlay.draw_polyline(pulse_pts, hp_col, 2.0, true)
-
-	var track_x := start_x + 44.0
-	overlay.draw_line(Vector2(track_x, bar_y), Vector2(track_x + bar_w, bar_y), Color(0.031, 0.055, 0.078, 0.38), 3.0, true)
-	if hp_ratio > 0.0:
-		overlay.draw_line(Vector2(track_x, bar_y), Vector2(track_x + bar_w * hp_ratio, bar_y), hp_col, 3.2, true)
-
-	# Energy (Focus) thin sub-line (y = 44)
-	var energy_ratio := clampf(GameState.energy / maxf(1.0, GameState.max_energy), 0.0, 1.0)
-	var energy_y := 44.0
-	overlay.draw_line(Vector2(track_x, energy_y), Vector2(track_x + 160.0, energy_y), Color(0.031, 0.055, 0.078, 0.28), 3.0, true)
-	if energy_ratio > 0.0:
-		overlay.draw_line(Vector2(track_x, energy_y), Vector2(track_x + 160.0 * energy_ratio, energy_y), Color(0.910, 1.0, 1.0, 0.90), 3.0, true)
-
-	# 2. Razor-thin Centered Boss Gauge (no box, Phase 2 turns coral)
+	# 2. Razor-thin Centered Boss Gauge (460px, filigree ends, 0.35s delay bar, 50% diamond tick)
 	if _boss_active:
-		var bw := 440.0
-		var bx := (vp.x - bw) * 0.5
-		var by := 40.0
-		var br := clampf(_boss_hp / _boss_max_hp, 0.0, 1.0)
-		var tr := clampf(_boss_trail_hp / _boss_max_hp, 0.0, 1.0)
-		var gauge_col := Color(0.980, 0.439, 0.400, 0.95) if _boss_phase >= 2 else Color(0.620, 0.961, 0.973, 0.95)
-		overlay.draw_line(Vector2(bx, by), Vector2(bx + bw, by), Color(0.031, 0.055, 0.078, 0.45), 4.0, true)
-		if tr > br:
-			overlay.draw_line(Vector2(bx, by), Vector2(bx + bw * tr, by), Color(1.0, 1.0, 1.0, 0.60), 4.0, true)
-		if br > 0.0:
-			overlay.draw_line(Vector2(bx, by), Vector2(bx + bw * br, by), gauge_col, 4.0, true)
+		_draw_boss_filigree_bar(vp)
 
 	# 3. Acquisition Light-band Banner (y = 210..356)
 	if _acq_active and _acq_alpha > 0.01:

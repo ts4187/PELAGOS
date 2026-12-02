@@ -9,12 +9,19 @@ const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
 const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
 const FONT_SEMIBOLD := preload("res://assets/fonts/Pretendard-SemiBold.otf")
 
+const LOCKED_BADGE_TINT := Color(0.15, 0.22, 0.26, 0.35)
+const LIST_BADGE_SIZE := 40.0
+const DETAIL_BADGE_SIZE := 96.0
+
 var is_open: bool = false
 var active_tab: int = 0  # 0: Charms, 1: Album, 2: Rest
 var _charm_idx: int = 0
 var _album_idx: int = 0
 var _slot_error_timer: float = 0.0
 var _just_opened: bool = false
+var _equip_pop_scale: float = 1.0
+var _charm_textures: Dictionary = {}
+var _soft_halo_tex: Texture2D = null
 
 @onready var root_ctrl: Control = $Root
 @onready var canvas: Control = $Root/Canvas
@@ -32,7 +39,26 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	root_ctrl.modulate.a = 0.0
+	_load_charm_textures()
 	canvas.draw.connect(_on_canvas_draw)
+
+
+func _load_charm_textures() -> void:
+	_charm_textures.clear()
+	for cid in GameState.CHARM_ORDER:
+		var path := "res://assets/ui/charms/%s.png" % cid
+		var tex := load(path) as Texture2D
+		if tex != null:
+			_charm_textures[cid] = tex
+	_soft_halo_tex = load("res://assets/vfx/soft_particle.png") as Texture2D
+
+
+func get_loaded_charm_badge_count() -> int:
+	return _charm_textures.size()
+
+
+func has_charm_badge(charm_id: String) -> bool:
+	return _charm_textures.has(charm_id) and _charm_textures[charm_id] != null
 
 
 func open_bench(room_id: String = "") -> void:
@@ -46,6 +72,7 @@ func open_bench(room_id: String = "") -> void:
 	_charm_idx = 0
 	_album_idx = 0
 	_slot_error_timer = 0.0
+	_equip_pop_scale = 1.0
 	visible = true
 	_sync_tab_visibility()
 	canvas.queue_redraw()
@@ -136,6 +163,13 @@ func _refresh_album_detail() -> void:
 		album_body_lbl.text = "아직 읽지 않은 기억입니다. 구역 곳곳의 빛 파편을 조사해 보세요."
 
 
+func _trigger_equip_pop() -> void:
+	_equip_pop_scale = 1.18
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(self, "_equip_pop_scale", 1.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _input(event: InputEvent) -> void:
 	if not is_open or _just_opened:
 		return
@@ -177,6 +211,8 @@ func _input(event: InputEvent) -> void:
 			var cid: String = GameState.CHARM_ORDER[_charm_idx]
 			if not GameState.toggle_charm(cid):
 				_slot_error_timer = 0.25
+			else:
+				_trigger_equip_pop()
 			_refresh_charm_detail()
 			canvas.queue_redraw()
 		elif active_tab == 2:
@@ -186,8 +222,13 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if _just_opened:
 		_just_opened = false
+	var dirty := false
 	if _slot_error_timer > 0.0:
 		_slot_error_timer = maxf(0.0, _slot_error_timer - delta)
+		dirty = true
+	if absf(_equip_pop_scale - 1.0) > 0.002:
+		dirty = true
+	if dirty:
 		canvas.queue_redraw()
 
 
@@ -211,6 +252,25 @@ func _on_canvas_draw() -> void:
 		_draw_album_tab()
 
 
+func _draw_charm_badge(cid: String, center: Vector2, size_px: float, unlocked: bool, equipped: bool) -> void:
+	var half := size_px * 0.5
+	if equipped:
+		if _soft_halo_tex != null:
+			var halo_size := size_px * 1.45
+			var halo_rect := Rect2(center - Vector2(halo_size, halo_size) * 0.5, Vector2(halo_size, halo_size))
+			canvas.draw_texture_rect(_soft_halo_tex, halo_rect, false, Color(0.620, 0.961, 0.973, 0.34))
+		canvas.draw_arc(center, half + 3.0, 0.0, TAU, 32, Color(0.620, 0.961, 0.973, 0.92), 2.0, true)
+
+	var tex: Texture2D = _charm_textures.get(cid, null)
+	if tex != null:
+		var rect := Rect2(center - Vector2(half, half), Vector2(size_px, size_px))
+		var tint := Color.WHITE if unlocked else LOCKED_BADGE_TINT
+		canvas.draw_texture_rect(tex, rect, false, tint)
+	else:
+		var fallback_col := Color(0.910, 1.0, 1.0, 0.95) if unlocked else LOCKED_BADGE_TINT
+		_draw_charm_symbol(cid, center, half * 0.78, 2.0, fallback_col)
+
+
 func _draw_charms_tab() -> void:
 	# Slot notch dots (y = 148)
 	var max_s: int = GameState.max_charm_slots
@@ -232,7 +292,7 @@ func _draw_charms_tab() -> void:
 	# Center vertical divider (x = 640, y = 200..616)
 	_draw_fade_vline(640.0, 200.0, 616.0, 0.65)
 
-	# Left 6-charm list
+	# Left 6-charm list (40x40 illustrated PNG badges)
 	for i in range(GameState.CHARM_ORDER.size()):
 		var cid: String = GameState.CHARM_ORDER[i]
 		var def: Dictionary = GameState.CHARM_DEFS[cid]
@@ -245,15 +305,11 @@ func _draw_charms_tab() -> void:
 			canvas.draw_rect(Rect2(204.0, row_y - 24.0, 412.0, 48.0), Color(0.620, 0.961, 0.973, 0.08))
 			canvas.draw_line(Vector2(204.0, row_y - 14.0), Vector2(204.0, row_y + 14.0), Color(0.620, 0.961, 0.973, 0.95), 3.0, true)
 
-		var icon_col := Color(0.910, 1.0, 1.0, 0.95) if unlocked else Color(0.824, 0.910, 0.902, 0.30)
-		_draw_charm_symbol(cid, Vector2(236.0, row_y), 13.0, 1.8, icon_col)
+		_draw_charm_badge(cid, Vector2(236.0, row_y), LIST_BADGE_SIZE, unlocked, equipped)
 
 		var label_text := str(def["name"]) if unlocked else "???"
 		var text_col := Color.WHITE if selected else (Color(0.824, 0.910, 0.902, 0.85) if unlocked else Color(0.824, 0.910, 0.902, 0.35))
-		canvas.draw_string(FONT_SERIF, Vector2(268.0, row_y + 7.0), label_text, HORIZONTAL_ALIGNMENT_LEFT, 240.0, 22, text_col)
-
-		if equipped:
-			canvas.draw_circle(Vector2(258.0, row_y), 3.5, Color(0.620, 0.961, 0.973, 1.0))
+		canvas.draw_string(FONT_SERIF, Vector2(272.0, row_y + 7.0), label_text, HORIZONTAL_ALIGNMENT_LEFT, 240.0, 22, text_col)
 
 		var cost: int = int(def["cost"])
 		for c_idx in range(cost):
@@ -261,11 +317,11 @@ func _draw_charms_tab() -> void:
 			var dot_c := Color(0.620, 0.961, 0.973, 0.95) if equipped else Color(0.824, 0.910, 0.902, 0.50)
 			canvas.draw_circle(Vector2(dx, row_y), 3.2, dot_c)
 
-	# Right large 88x88 symbol
+	# Right large 96x96 illustrated PNG badge
 	var sel_id: String = GameState.CHARM_ORDER[_charm_idx]
 	var sel_unlocked: bool = GameState.is_charm_unlocked(sel_id)
-	var big_col := Color(0.910, 1.0, 1.0, 0.96) if sel_unlocked else Color(0.824, 0.910, 0.902, 0.28)
-	_draw_charm_symbol(sel_id, Vector2(880.0, 286.0), 38.0, 2.4, big_col)
+	var sel_equipped: bool = GameState.is_charm_equipped(sel_id)
+	_draw_charm_badge(sel_id, Vector2(880.0, 282.0), DETAIL_BADGE_SIZE * _equip_pop_scale, sel_unlocked, sel_equipped)
 
 
 func _draw_album_tab() -> void:

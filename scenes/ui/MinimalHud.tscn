@@ -18,16 +18,25 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="EcgBar" type="ColorRect" parent="Overlay"]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 40.0
+offset_right = 204.0
+offset_bottom = 51.0
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
+
 [node name="BossLabel" type="Label" parent="Overlay"]
 visible = false
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -220.0
-offset_top = 10.0
-offset_right = 220.0
-offset_bottom = 36.0
+offset_left = -230.0
+offset_top = 8.0
+offset_right = 230.0
+offset_bottom = 34.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.949, 0.98, 0.973, 0.95)
 theme_override_fonts/font = ExtResource("2")
