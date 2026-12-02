@@ -109,14 +109,31 @@ func _refresh_charm_detail() -> void:
 		detail_flavor_lbl.text = "아직 수면 아래 잠겨 있는 기억입니다."
 
 
+func _get_album_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for ch in [1, 2, 3]:
+		var ch_dict: Dictionary = GameState.get_chapter(ch)
+		var pages: Array = ch_dict.get("pages", [])
+		for pi in range(pages.size()):
+			entries.append({"chapter": ch, "page": pi})
+	return entries
+
+
 func _refresh_album_detail() -> void:
-	var page: Dictionary = GameState.get_chapter_page(1, _album_idx)
-	if GameState.is_memory_read(1, _album_idx) and not page.is_empty():
+	var entries := _get_album_entries()
+	if entries.is_empty():
+		return
+	_album_idx = clampi(_album_idx, 0, entries.size() - 1)
+	var entry: Dictionary = entries[_album_idx]
+	var ch: int = int(entry["chapter"])
+	var pi: int = int(entry["page"])
+	var page: Dictionary = GameState.get_chapter_page(ch, pi)
+	if GameState.is_memory_read(ch, pi) and not page.is_empty():
 		album_title_lbl.text = str(page.get("heading", ""))
 		album_body_lbl.text = str(page.get("body", ""))
 	else:
 		album_title_lbl.text = "???"
-		album_body_lbl.text = "아직 읽지 않은 기억입니다. 수영장 곳곳의 빛 파편을 조사해 보세요."
+		album_body_lbl.text = "아직 읽지 않은 기억입니다. 구역 곳곳의 빛 파편을 조사해 보세요."
 
 
 func _input(event: InputEvent) -> void:
@@ -139,7 +156,8 @@ func _input(event: InputEvent) -> void:
 			_refresh_charm_detail()
 			canvas.queue_redraw()
 		elif active_tab == 1:
-			_album_idx = (_album_idx - 1 + 4) % 4
+			var count := maxi(1, _get_album_entries().size())
+			_album_idx = (_album_idx - 1 + count) % count
 			_refresh_album_detail()
 			canvas.queue_redraw()
 	elif event.is_action_pressed("move_down"):
@@ -149,7 +167,8 @@ func _input(event: InputEvent) -> void:
 			_refresh_charm_detail()
 			canvas.queue_redraw()
 		elif active_tab == 1:
-			_album_idx = (_album_idx + 1) % 4
+			var count := maxi(1, _get_album_entries().size())
+			_album_idx = (_album_idx + 1) % count
 			_refresh_album_detail()
 			canvas.queue_redraw()
 	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
@@ -251,16 +270,20 @@ func _draw_charms_tab() -> void:
 
 func _draw_album_tab() -> void:
 	_draw_fade_vline(550.0, 180.0, 616.0, 0.65)
-	for i in range(4):
-		var row_y := 224.0 + float(i) * 64.0
-		var read: bool = GameState.is_memory_read(1, i)
+	var entries := _get_album_entries()
+	for i in range(entries.size()):
+		var entry: Dictionary = entries[i]
+		var ch: int = int(entry["chapter"])
+		var pi: int = int(entry["page"])
+		var row_y := 196.0 + float(i) * 50.0
+		var read: bool = GameState.is_memory_read(ch, pi)
 		var selected: bool = i == _album_idx
 		if selected:
-			canvas.draw_line(Vector2(196.0, row_y - 12.0), Vector2(196.0, row_y + 12.0), Color(0.620, 0.961, 0.973, 0.95), 3.0, true)
-		var page := GameState.get_chapter_page(1, i)
+			canvas.draw_line(Vector2(196.0, row_y - 10.0), Vector2(196.0, row_y + 10.0), Color(0.620, 0.961, 0.973, 0.95), 3.0, true)
+		var page := GameState.get_chapter_page(ch, pi)
 		var title := str(page.get("heading", "???")) if read else "???"
 		var col := Color.WHITE if selected else (Color(0.824, 0.910, 0.902, 0.80) if read else Color(0.824, 0.910, 0.902, 0.35))
-		canvas.draw_string(FONT_SERIF, Vector2(212.0, row_y + 6.0), "0%d · %s" % [i + 1, title], HORIZONTAL_ALIGNMENT_LEFT, 310.0, 19, col)
+		canvas.draw_string(FONT_SERIF, Vector2(212.0, row_y + 6.0), "%d-%d · %s" % [ch, pi + 1, title], HORIZONTAL_ALIGNMENT_LEFT, 310.0, 17, col)
 
 
 func _draw_charm_symbol(cid: String, c: Vector2, r: float, w: float, col: Color) -> void:

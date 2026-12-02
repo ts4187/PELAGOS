@@ -9,6 +9,17 @@ const ROOM_SCENES := {
 	"ch01_03": "res://scenes/rooms/Ch01Room03Bench.tscn",
 	"ch01_04": "res://scenes/rooms/Ch01Room04Gap.tscn",
 	"ch01_05": "res://scenes/rooms/Ch01Room05Boss.tscn",
+	"ch02_01": "res://scenes/rooms/Ch02Room01Corridor.tscn",
+	"ch02_02": "res://scenes/rooms/Ch02Room02ClockHall.tscn",
+	"ch02_03": "res://scenes/rooms/Ch02Room03Bench.tscn",
+	"ch02_04": "res://scenes/rooms/Ch02Room04Belfry.tscn",
+	"ch02_05": "res://scenes/rooms/Ch02Room05Boss.tscn",
+	"ch03_01": "res://scenes/rooms/Ch03Room01Waiting.tscn",
+	"ch03_02": "res://scenes/rooms/Ch03Room02MistCorridor.tscn",
+	"ch03_03": "res://scenes/rooms/Ch03Room03Bench.tscn",
+	"ch03_04": "res://scenes/rooms/Ch03Room04EcgShaft.tscn",
+	"ch03_05": "res://scenes/rooms/Ch03Room05HiddenArchive.tscn",
+	"ch03_06": "res://scenes/rooms/Ch03Room06Boss.tscn",
 	"ch03_preview": "res://scenes/rooms/Ch03PreviewRoom.tscn",
 }
 

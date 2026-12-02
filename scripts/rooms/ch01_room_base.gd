@@ -1,9 +1,11 @@
 extends Node2D
 
-## Base controller for all Chapter 1 & Preview rooms.
-## Handles WorldEnvironment 2D Glow, multi-layer parallax backdrop (P2-2),
-## actor-capturing BackBufferCopy WaterReflection (P2-1), unified modal pause (P1-1/P1-2),
-## Memory/Settings/Bench/Map overlays, room exits, and boss room lock/unlock.
+## Base controller for all Chapter 1, 2, and 3 rooms (Zones 1-3, 16 rooms + Ch03PreviewRoom).
+## - P1-1 Fix: Moves opaque SkyGradient into ParallaxBackground (layer=-10, motion_scale=0)
+##   so all 4 parallax layers render visibly without being covered by Node2D._draw().
+## - Supports horizontal & vertical (belfry) camera limits, BackBufferCopy WaterReflection,
+##   chapter-specific lanes (Ch1 water, Ch2 clock ticks, Ch3 ECG), unified modal pause,
+##   and generalized boss rooms (ch_01_wave / ch_02_clock / ch_03_signal).
 
 const MEMORY_OVERLAY_SCENE := preload("res://scenes/ui/MemoryOverlay.tscn")
 const SETTINGS_OVERLAY_SCENE := preload("res://scenes/ui/SettingsOverlay.tscn")
@@ -15,17 +17,21 @@ const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 @export var room_id: String = "ch01_01"
 @export var chapter_number: int = 1
 @export var room_width: int = 1280
+@export var room_height: int = 720
 @export var sky_top_color: Color = Color(0.224, 0.373, 0.408, 1.0)
 @export var sky_mid_color: Color = Color(0.337, 0.498, 0.522, 1.0)
 @export var sky_horizon_color: Color = Color(0.592, 0.769, 0.757, 1.0)
 @export var god_ray_count: int = 3
 @export var god_ray_alpha: float = 0.20
 @export var is_boss_room: bool = false
+@export var boss_id: String = "ch_01_wave"
 @export var show_chapter_intro: bool = false
 @export var left_target_room: String = ""
 @export var left_target_spawn: String = "FromRight"
 @export var right_target_room: String = ""
 @export var right_target_spawn: String = "FromLeft"
+@export var secret_target_room: String = ""
+@export var secret_target_spawn: String = "FromLeft"
 
 var _world_env: WorldEnvironment
 var _parallax_bg: ParallaxBackground
@@ -40,6 +46,7 @@ var _bench_prompt_alpha: float = 0.0
 var _respawn_timer: float = 0.0
 var _barrier_active: bool = false
 var _right_exit_locked: bool = false
+var _lane_time: float = 0.0
 
 @onready var camera: Camera2D = $Camera2D
 @onready var player: CharacterBody2D = $Player
@@ -68,9 +75,13 @@ func _ready() -> void:
 
 	if show_chapter_intro and not GameState.chapter_intro_shown:
 		GameState.chapter_intro_shown = true
-		var ch1 := GameState.get_chapter(1)
-		if not ch1.is_empty():
-			GameState.chapter_intro_requested.emit(str(ch1.get("title", "")), str(ch1.get("beat", "")))
+		var ch := GameState.get_chapter(chapter_number)
+		if not ch.is_empty():
+			GameState.chapter_intro_requested.emit(str(ch.get("title", "")), str(ch.get("beat", "")))
+
+
+func _get_floor_y() -> float:
+	return float(room_height) - 135.0
 
 
 func _setup_world_environment() -> void:
@@ -99,13 +110,15 @@ func _setup_world_environment() -> void:
 
 
 func _setup_parallax_layers() -> void:
-	# Multi-layer ParallaxBackground (P2-2): FarArchWindows(0.15), SunGodRays(0.22), MidPoolStructure(0.45), WaterMist(0.65)
+	# P1-1 Fix: SkyGradient is the bottom-most ParallaxLayer inside ParallaxBackground (layer=-10)
+	# so FarArchWindows(0.15), SunGodRays(0.22), MidPoolStructure(0.45), WaterMist(0.65) are 100% visible.
 	_parallax_bg = ParallaxBackground.new()
 	_parallax_bg.name = "ParallaxBackground"
 	_parallax_bg.layer = -10
 	add_child(_parallax_bg)
 
 	var layer_specs: Array[Dictionary] = [
+		{"name": "SkyGradient", "scale": Vector2.ZERO, "kind": "sky"},
 		{"name": "FarArchWindows", "scale": Vector2(0.15, 0.05), "kind": "windows"},
 		{"name": "SunGodRays", "scale": Vector2(0.22, 0.08), "kind": "rays"},
 		{"name": "MidPoolStructure", "scale": Vector2(0.45, 0.15), "kind": "mid"},
@@ -126,10 +139,27 @@ func _setup_parallax_layers() -> void:
 
 func _draw_parallax_kind(node: Node2D, kind: String) -> void:
 	var w := float(room_width)
+	var h := float(room_height)
+	var floor_y := _get_floor_y()
 	var step := w / float(maxi(1, god_ray_count + 1))
+
 	match kind:
+		"sky":
+			node.draw_rect(Rect2(0.0, 0.0, 1280.0, 720.0), sky_top_color)
+			node.draw_rect(Rect2(0.0, 190.0, 1280.0, 240.0), Color(sky_mid_color.r, sky_mid_color.g, sky_mid_color.b, 0.72))
+			node.draw_rect(Rect2(0.0, 390.0, 1280.0, 330.0), Color(sky_horizon_color.r, sky_horizon_color.g, sky_horizon_color.b, 0.52))
 		"windows":
-			if chapter_number == 3:
+			if chapter_number == 2:
+				# Large stopped clock disc (diameter 360px, hands frozen at 11:55) + corridor windows
+				var clock_c := Vector2(w * 0.45, floor_y - 250.0)
+				node.draw_circle(clock_c, 180.0, Color(0.082, 0.125, 0.188, 0.65))
+				node.draw_arc(clock_c, 180.0, 0.0, TAU, 48, Color(0.549, 0.784, 0.961, 0.25), 2.0, true)
+				node.draw_line(clock_c, clock_c + Vector2(-24.0, -110.0), Color(0.549, 0.784, 0.961, 0.32), 4.0, true)
+				node.draw_line(clock_c, clock_c + Vector2(-80.0, -60.0), Color(0.961, 0.651, 0.290, 0.30), 3.0, true)
+				for i in range(god_ray_count):
+					var wx := step * float(i + 1) - 48.0
+					node.draw_rect(Rect2(wx, floor_y - 450.0, 72.0, 240.0), Color(0.863, 0.933, 1.0, 0.12))
+			elif chapter_number == 3:
 				# 3 Hospital windows (164x258px at x = 300 / 640 / 980, y = 136)
 				for wx in [218.0, 558.0, 898.0]:
 					node.draw_rect(Rect2(wx, 136.0, 164.0, 258.0), Color(0.427, 0.443, 0.580, 0.36))
@@ -140,34 +170,46 @@ func _draw_parallax_kind(node: Node2D, kind: String) -> void:
 					var wx := step * float(i + 1) - 60.0
 					node.draw_rect(Rect2(wx, 85.0, 96.0, 260.0), Color(0.973, 0.965, 0.882, 0.18))
 		"rays":
-			if chapter_number != 3:
+			if chapter_number == 1:
 				for i in range(god_ray_count):
 					var wx := step * float(i + 1) - 60.0
 					var ray := PackedVector2Array([
 						Vector2(wx, 345.0),
 						Vector2(wx + 96.0, 345.0),
-						Vector2(wx + 290.0, 585.0),
-						Vector2(wx + 165.0, 585.0),
+						Vector2(wx + 290.0, floor_y),
+						Vector2(wx + 165.0, floor_y),
 					])
 					node.draw_colored_polygon(ray, Color(0.973, 0.965, 0.882, god_ray_alpha))
+			elif chapter_number == 2 and god_ray_alpha > 0.01:
+				for i in range(god_ray_count):
+					var wx := step * float(i + 1) - 48.0
+					var ray := PackedVector2Array([
+						Vector2(wx, floor_y - 210.0),
+						Vector2(wx + 72.0, floor_y - 210.0),
+						Vector2(wx + 170.0, floor_y),
+						Vector2(wx + 60.0, floor_y),
+					])
+					node.draw_colored_polygon(ray, Color(0.863, 0.933, 1.0, god_ray_alpha))
 		"mid":
 			var pal: Dictionary = ChapterTheme.get_palette(chapter_number) if is_instance_valid(ChapterTheme) else {}
 			var mid_col: Color = pal.get("silhouette_mid", Color(0.082, 0.161, 0.188, 1.0))
-			mid_col.a = 0.45
+			mid_col.a = 0.55
 			var px := 120.0
 			while px < w:
-				node.draw_rect(Rect2(px, 380.0, 22.0, 205.0), mid_col)
+				node.draw_rect(Rect2(px, floor_y - 220.0, 22.0, 220.0), mid_col)
 				px += 340.0
-			node.draw_rect(Rect2(0.0, 442.0, w, 10.0), mid_col)
+			node.draw_rect(Rect2(0.0, floor_y - 140.0, w, 10.0), mid_col)
 		"mist":
 			var pal: Dictionary = ChapterTheme.get_palette(chapter_number) if is_instance_valid(ChapterTheme) else {}
 			var fog_col: Color = pal.get("fog", Color(0.592, 0.769, 0.757, 1.0))
-			fog_col.a = 0.24 if chapter_number == 3 else 0.15
-			node.draw_rect(Rect2(0.0, 460.0, w, 125.0), fog_col)
+			fog_col.a = 0.28 if chapter_number == 3 else (0.24 if chapter_number == 2 else 0.15)
+			node.draw_rect(Rect2(0.0, floor_y - 135.0, w, 135.0), fog_col)
+			if h > 720.0:
+				node.draw_rect(Rect2(0.0, 0.0, w, floor_y - 135.0), Color(fog_col.r, fog_col.g, fog_col.b, fog_col.a * 0.35))
 
 
 func _setup_water_reflection() -> void:
-	# BackBufferCopy + WaterReflection at z_index = 6..7 so Actors (z_index = 5) reflect in floor water (P2-1)
+	var floor_y := _get_floor_y()
 	var bbc := BackBufferCopy.new()
 	bbc.name = "WaterBackBufferCopy"
 	bbc.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -181,7 +223,7 @@ func _setup_water_reflection() -> void:
 	var reflection := ColorRect.new()
 	reflection.name = "WaterReflection"
 	reflection.z_index = 7
-	reflection.position = Vector2(0.0, 585.0)
+	reflection.position = Vector2(0.0, floor_y)
 	reflection.size = Vector2(float(room_width), 135.0)
 	reflection.color = Color(water_tint.r, water_tint.g, water_tint.b, 0.55)
 	var mat := ShaderMaterial.new()
@@ -241,8 +283,10 @@ func _place_player_at_spawn() -> void:
 
 func _setup_camera() -> void:
 	HitFeel.register_camera(camera)
-	RoomManager.setup_camera_limits(camera, room_width, 720)
-	camera.global_position = Vector2(clampf(player.global_position.x, 640.0, maxf(640.0, float(room_width) - 640.0)), 360.0)
+	RoomManager.setup_camera_limits(camera, room_width, room_height)
+	var cx := clampf(player.global_position.x, 640.0, maxf(640.0, float(room_width) - 640.0))
+	var cy := clampf(player.global_position.y, 360.0, maxf(360.0, float(room_height) - 360.0))
+	camera.global_position = Vector2(cx, cy)
 
 
 func _connect_room_triggers() -> void:
@@ -258,6 +302,13 @@ func _connect_room_triggers() -> void:
 		right_exit.body_entered.connect(func(body: Node) -> void:
 			if body == player and not _right_exit_locked:
 				RoomManager.change_room(right_target_room, right_target_spawn)
+		)
+
+	var secret_exit := get_node_or_null("SecretExit") as Area2D
+	if secret_exit != null and secret_target_room != "":
+		secret_exit.body_entered.connect(func(body: Node) -> void:
+			if body == player:
+				RoomManager.change_room(secret_target_room, secret_target_spawn)
 		)
 
 	var bench_area := get_node_or_null("BenchArea") as Area2D
@@ -289,30 +340,53 @@ func _connect_room_triggers() -> void:
 		)
 
 
+func _find_boss_node() -> Node:
+	for bname in ["WaveBoss", "ClockBoss", "SignalBoss"]:
+		var b := get_node_or_null(bname)
+		if b != null:
+			return b
+	return null
+
+
+func _get_boss_reward_ability() -> Dictionary:
+	match boss_id:
+		"ch_02_clock":
+			return {"key": "air_leap", "type": 3, "p2_glow": 0.86}
+		"ch_03_signal":
+			return {"key": "pulse_echo", "type": 4, "p2_glow": 0.96}
+		_:
+			return {"key": "wave_dash", "type": 1, "p2_glow": 0.78}
+
+
 func _setup_boss_room_if_needed() -> void:
 	if not is_boss_room:
 		return
-	var boss := get_node_or_null("WaveBoss")
+	var boss := _find_boss_node()
 	var barrier := get_node_or_null("LeftBarrier") as StaticBody2D
-	if GameState.is_boss_defeated("ch_01_wave"):
+	var reward := _get_boss_reward_ability()
+	var ability_key: String = str(reward["key"])
+	var orb_type: int = int(reward["type"])
+	var p2_glow: float = float(reward["p2_glow"])
+
+	if GameState.is_boss_defeated(boss_id):
 		if boss:
 			boss.queue_free()
 		_set_barrier_active(barrier, false)
 		_right_exit_locked = false
-		if not bool(GameState.abilities.get("wave_dash", false)):
-			_spawn_wave_dash_orb(Vector2(920.0, 540.0))
+		if not bool(GameState.abilities.get(ability_key, false)):
+			_spawn_ability_orb(Vector2(920.0, _get_floor_y() - 45.0), orb_type)
 	else:
 		_set_barrier_active(barrier, true)
 		_right_exit_locked = true
 		if boss:
 			boss.phase_changed.connect(func(new_phase: int) -> void:
 				if _world_env and _world_env.environment and new_phase >= 2:
-					_world_env.environment.glow_intensity = 0.78
+					_world_env.environment.glow_intensity = p2_glow
 			)
 			boss.boss_defeated.connect(func(_pos: Vector2) -> void:
 				_set_barrier_active(barrier, false)
 				_right_exit_locked = false
-				_spawn_wave_dash_orb(Vector2(920.0, 540.0))
+				_spawn_ability_orb(Vector2(920.0, _get_floor_y() - 45.0), orb_type)
 			)
 
 
@@ -324,9 +398,9 @@ func _set_barrier_active(barrier: StaticBody2D, active: bool) -> void:
 	barrier.visible = active
 
 
-func _spawn_wave_dash_orb(pos: Vector2) -> void:
+func _spawn_ability_orb(pos: Vector2, frag_type: int) -> void:
 	var orb := FRAGMENT_SCENE.instantiate()
-	orb.fragment_type = 1  # ABILITY_WAVE_DASH
+	orb.fragment_type = frag_type
 	orb.global_position = pos
 	add_child(orb)
 
@@ -362,10 +436,12 @@ func _on_player_died() -> void:
 
 
 func _process(delta: float) -> void:
+	_lane_time += delta
 	if is_instance_valid(player) and is_instance_valid(camera):
 		var target_x := clampf(player.global_position.x, 640.0, maxf(640.0, float(room_width) - 640.0))
+		var target_y := clampf(player.global_position.y, 360.0, maxf(360.0, float(room_height) - 360.0))
 		camera.global_position.x = lerpf(camera.global_position.x, target_x, minf(1.0, delta * 9.0))
-		camera.global_position.y = 360.0
+		camera.global_position.y = lerpf(camera.global_position.y, target_y, minf(1.0, delta * 9.0))
 
 	if _bench_prompt != null:
 		var target_a := 1.0 if _near_bench else 0.0
@@ -399,57 +475,61 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var w := float(room_width)
+	var floor_y := _get_floor_y()
 	var pal: Dictionary = ChapterTheme.get_palette(chapter_number) if is_instance_valid(ChapterTheme) else {}
 	var lane_core: Color = pal.get("lane_core", Color(0.620, 0.961, 0.973, 1.0))
 	var lane_glow: Color = pal.get("lane_glow", Color(0.518, 0.773, 0.749, 1.0))
 	var sil_col: Color = pal.get("silhouette", Color(0.031, 0.055, 0.078, 1.0))
 
-	# Sky / atmosphere gradient
-	draw_rect(Rect2(0, 0, w, 720), sky_top_color)
-	draw_rect(Rect2(0, 190, w, 240), Color(sky_mid_color.r, sky_mid_color.g, sky_mid_color.b, 0.72))
-	draw_rect(Rect2(0, 390, w, 195), Color(sky_horizon_color.r, sky_horizon_color.g, sky_horizon_color.b, 0.52))
+	# Deep floor/water base below floor_y (no opaque sky rect here — SkyGradient lives in ParallaxBackground!)
+	draw_rect(Rect2(0.0, floor_y, w, 135.0), Color(sil_col.r, sil_col.g, sil_col.b, 0.94))
 
-	# Deep water zone below y = 585
-	draw_rect(Rect2(0, 585, w, 135), Color(sil_col.r, sil_col.g, sil_col.b, 0.94))
+	# Chapter-specific luminous lane at floor_y
+	if chapter_number == 2:
+		# Broken clock tick lane (48px major ticks / 16px minor ticks, 0.6Hz blink)
+		var pulse := 0.55 + 0.45 * (0.5 + 0.5 * sin(_lane_time * TAU * 0.6))
+		draw_line(Vector2(0.0, floor_y), Vector2(w, floor_y), Color(lane_core.r, lane_core.g, lane_core.b, 0.85 * pulse), 2.4, true)
+		var tx := 0.0
+		while tx <= w:
+			var is_major := int(tx) % 48 == 0
+			var th := 16.0 if is_major else 8.0
+			draw_line(Vector2(tx, floor_y - th * 0.5), Vector2(tx, floor_y + th * 0.5), Color(lane_core.r, lane_core.g, lane_core.b, 0.75 * pulse), 1.6, true)
+			tx += 16.0
+	else:
+		draw_line(Vector2(0.0, floor_y), Vector2(w, floor_y), Color(lane_core.r, lane_core.g, lane_core.b, 0.96), 2.8, true)
+		draw_line(Vector2(0.0, floor_y + 2.0), Vector2(w, floor_y + 2.0), Color(lane_glow.r, lane_glow.g, lane_glow.b, 0.35), 9.0, true)
 
-	# Luminous horizontal lane line (y = 585)
-	draw_line(Vector2(0, 585), Vector2(w, 585), Color(lane_core.r, lane_core.g, lane_core.b, 0.96), 2.8, true)
-	draw_line(Vector2(0, 587), Vector2(w, 587), Color(lane_glow.r, lane_glow.g, lane_glow.b, 0.35), 9.0, true)
-
-	# Draw solid platforms, pogo pillars, and bench visually
+	# Draw solid platforms, walls, pogo pillars, and bench visually
 	for child in get_children():
-		if child is StaticBody2D and child.name.begins_with("Platform"):
+		if child is StaticBody2D and (child.name.begins_with("Platform") or child.name.begins_with("WallBlock")):
 			var plat := child as StaticBody2D
 			var cs := plat.get_node_or_null("CollisionShape2D") as CollisionShape2D
 			if cs and cs.shape is RectangleShape2D:
 				var sz := (cs.shape as RectangleShape2D).size
 				var tl: Vector2 = plat.position - sz * 0.5
 				draw_rect(Rect2(tl, sz), Color(sil_col.r, sil_col.g, sil_col.b, 0.96))
-				draw_line(tl, tl + Vector2(sz.x, 0), Color(lane_core.r, lane_core.g, lane_core.b, 0.85), 2.0, true)
+				draw_line(tl, tl + Vector2(sz.x, 0.0), Color(lane_core.r, lane_core.g, lane_core.b, 0.85), 2.0, true)
 		elif child is StaticBody2D and child.is_in_group("pogoable"):
 			var p: Vector2 = (child as StaticBody2D).position
 			var tri := PackedVector2Array([
-				Vector2(p.x - 11, p.y + 32),
-				Vector2(p.x, p.y - 32),
-				Vector2(p.x + 11, p.y + 32),
+				Vector2(p.x - 11.0, p.y + 32.0),
+				Vector2(p.x, p.y - 32.0),
+				Vector2(p.x + 11.0, p.y + 32.0),
 			])
 			draw_colored_polygon(tri, Color(0.980, 0.439, 0.400, 0.92))
 			draw_polyline(tri, Color(1.0, 1.0, 1.0, 0.7), 1.4, true)
 		elif child is Area2D and child.name == "BenchArea":
 			var bp: Vector2 = (child as Area2D).position
-			draw_rect(Rect2(bp.x - 32, bp.y, 64, 6), Color(0.92, 0.88, 0.72, 0.92))
-			draw_line(Vector2(bp.x - 24, bp.y + 6), Vector2(bp.x - 24, 585), Color(0.75, 0.80, 0.85, 0.85), 3.0)
-			draw_line(Vector2(bp.x + 24, bp.y + 6), Vector2(bp.x + 24, 585), Color(0.75, 0.80, 0.85, 0.85), 3.0)
-			draw_circle(Vector2(bp.x, bp.y - 20), 16.0, Color(0.973, 0.965, 0.882, 0.20))
+			draw_rect(Rect2(bp.x - 32.0, bp.y, 64.0, 6.0), Color(0.92, 0.88, 0.72, 0.92))
+			draw_line(Vector2(bp.x - 24.0, bp.y + 6.0), Vector2(bp.x - 24.0, floor_y), Color(0.75, 0.80, 0.85, 0.85), 3.0)
+			draw_line(Vector2(bp.x + 24.0, bp.y + 6.0), Vector2(bp.x + 24.0, floor_y), Color(0.75, 0.80, 0.85, 0.85), 3.0)
+			draw_circle(Vector2(bp.x, bp.y - 20.0), 16.0, Color(0.973, 0.965, 0.882, 0.20))
 
-	# Boss room left luminous barrier when locked
 	if _barrier_active:
-		draw_rect(Rect2(0, 0, 22, 585), Color(lane_core.r, lane_core.g, lane_core.b, 0.24))
-		draw_line(Vector2(22, 0), Vector2(22, 585), Color(0.910, 1.0, 1.0, 0.92), 3.0, true)
+		draw_rect(Rect2(0.0, 0.0, 22.0, floor_y), Color(lane_core.r, lane_core.g, lane_core.b, 0.24))
+		draw_line(Vector2(22.0, 0.0), Vector2(22.0, floor_y), Color(0.910, 1.0, 1.0, 0.92), 3.0, true)
 
-	# Exit light pillars hint
 	if left_target_room != "" and not _barrier_active:
-		draw_rect(Rect2(0, 420, 18, 165), Color(lane_core.r, lane_core.g, lane_core.b, 0.14))
+		draw_rect(Rect2(0.0, floor_y - 165.0, 18.0, 165.0), Color(lane_core.r, lane_core.g, lane_core.b, 0.16))
 	if right_target_room != "" and not _right_exit_locked:
-		var exit_col := Color(1.0, 0.180, 0.592, 0.22) if right_target_room == "ch03_preview" else Color(lane_core.r, lane_core.g, lane_core.b, 0.14)
-		draw_rect(Rect2(w - 18, 420, 18, 165), exit_col)
+		draw_rect(Rect2(w - 18.0, floor_y - 165.0, 18.0, 165.0), Color(lane_core.r, lane_core.g, lane_core.b, 0.16))

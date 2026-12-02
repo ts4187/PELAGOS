@@ -25,6 +25,12 @@ const DASH_SPEED := 1200.0           # 180px over 0.15s
 const DASH_DURATION := 0.15
 const DASH_COOLDOWN := 0.45
 
+# Air Leap (double jump, Zone 2) & Pulse Echo (wall slide + wall jump, Zone 3)
+const AIR_LEAP_VELOCITY := -590.0
+const MAX_WALL_SLIDE_SPEED := 140.0
+const WALL_JUMP_VELOCITY := Vector2(320.0, -600.0)
+const WALL_JUMP_LOCK_TIME := 0.12
+
 # Hybrid Combat: Melee (high DPS + energy gain + pogo) & Ranged Light Shot
 const MELEE_DAMAGE := 24.0
 const MELEE_STARTUP_TIME := 0.03     # 30ms anticipation before hitbox activates
@@ -60,6 +66,12 @@ var input_locked: bool = false
 
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
+var _air_leaps_left: int = 1
+var _air_leap_vfx_timer: float = 0.0
+var _wall_jump_lock_timer: float = 0.0
+var _is_wall_sliding: bool = false
+var _wall_jump_vfx_timer: float = 0.0
+var _wall_jump_vfx_dir: float = 1.0
 var _dash_timer: float = 0.0
 var _dash_cd_timer: float = 0.0
 var _melee_cd_timer: float = 0.0
@@ -158,12 +170,14 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var input_x := Input.get_axis("move_left", "move_right")
-	if input_x != 0.0 and _dash_timer <= 0.0:
+	if input_x != 0.0 and _dash_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
 		facing = 1 if input_x > 0.0 else -1
 
-	# Jump buffer & coyote time
+	# Jump buffer, coyote time, and air leap reset on floor
 	if is_on_floor():
 		_coyote_timer = COYOTE_TIME
+		_air_leaps_left = 1
+		_is_wall_sliding = false
 	if Input.is_action_just_pressed("jump"):
 		_jump_buffer_timer = JUMP_BUFFER_TIME
 
@@ -196,9 +210,10 @@ func _physics_process(delta: float) -> void:
 
 	if _dash_timer > 0.0:
 		velocity.y = 0.0
+		_is_wall_sliding = false
 	else:
-		# Horizontal movement
-		if _focus_timer <= 0.0:
+		# Horizontal movement (locked briefly during wall jump)
+		if _focus_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
 			var accel := GROUND_ACCEL if is_on_floor() else AIR_ACCEL
 			var decel := GROUND_DECEL if is_on_floor() else AIR_DECEL
 			if input_x != 0.0:
@@ -206,19 +221,34 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.x = move_toward(velocity.x, 0.0, decel * delta)
 
-		# Gravity
+		# Gravity & Pulse Echo Wall Slide
+		var wall_n := get_wall_normal()
+		var pressing_into_wall := input_x != 0.0 and signf(input_x) == -signf(wall_n.x)
+		_is_wall_sliding = (
+			not is_on_floor()
+			and is_on_wall()
+			and bool(GameState.abilities.get("pulse_echo", false))
+			and (pressing_into_wall or velocity.y > 0.0)
+		)
 		if not is_on_floor():
-			velocity.y = minf(MAX_FALL_SPEED, velocity.y + GRAVITY * delta)
+			var fall_cap := MAX_WALL_SLIDE_SPEED if _is_wall_sliding else MAX_FALL_SPEED
+			velocity.y = minf(fall_cap, velocity.y + GRAVITY * delta)
 
 		if is_on_floor() or velocity.y >= 0.0:
 			_is_pogo_bounce = false
 
-		# Execute buffered jump
-		if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
-			velocity.y = JUMP_VELOCITY
-			_coyote_timer = 0.0
-			_jump_buffer_timer = 0.0
-			_is_pogo_bounce = false
+		# Execute buffered jump: Ground/Coyote -> Wall Jump (pulse_echo) -> Air Leap (air_leap)
+		if _jump_buffer_timer > 0.0:
+			if _coyote_timer > 0.0:
+				velocity.y = JUMP_VELOCITY
+				_coyote_timer = 0.0
+				_jump_buffer_timer = 0.0
+				_is_pogo_bounce = false
+			elif (_is_wall_sliding or (not is_on_floor() and is_on_wall())) and bool(GameState.abilities.get("pulse_echo", false)):
+				var nx := wall_n.x if absf(wall_n.x) > 0.1 else float(-facing)
+				try_wall_jump(nx)
+			elif try_air_leap():
+				pass
 
 		# Variable jump cut (does not cut pogo rebounds)
 		if Input.is_action_just_released("jump") and velocity.y < 0.0 and not _is_pogo_bounce:
@@ -239,9 +269,40 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+func try_air_leap() -> bool:
+	if not bool(GameState.abilities.get("air_leap", false)) or _air_leaps_left <= 0:
+		return false
+	_air_leaps_left -= 1
+	velocity.y = AIR_LEAP_VELOCITY
+	_jump_buffer_timer = 0.0
+	_is_pogo_bounce = false
+	_air_leap_vfx_timer = 0.28
+	HitFeel.trigger_shake(1.2, 0.05)
+	return true
+
+
+func try_wall_jump(wall_normal_x: float) -> bool:
+	if not bool(GameState.abilities.get("pulse_echo", false)):
+		return false
+	var dir_x := 1.0 if wall_normal_x >= 0.0 else -1.0
+	velocity = Vector2(dir_x * WALL_JUMP_VELOCITY.x, WALL_JUMP_VELOCITY.y)
+	facing = int(dir_x)
+	_wall_jump_lock_timer = WALL_JUMP_LOCK_TIME
+	_jump_buffer_timer = 0.0
+	_is_wall_sliding = false
+	_is_pogo_bounce = false
+	_wall_jump_vfx_timer = 0.26
+	_wall_jump_vfx_dir = dir_x
+	HitFeel.trigger_shake(1.5, 0.06, Vector2(dir_x * 2.0, -1.5))
+	return true
+
+
 func _tick_timers(delta: float) -> void:
 	_coyote_timer = maxf(0.0, _coyote_timer - delta)
 	_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
+	_air_leap_vfx_timer = maxf(0.0, _air_leap_vfx_timer - delta)
+	_wall_jump_lock_timer = maxf(0.0, _wall_jump_lock_timer - delta)
+	_wall_jump_vfx_timer = maxf(0.0, _wall_jump_vfx_timer - delta)
 	_dash_timer = maxf(0.0, _dash_timer - delta)
 	_dash_cd_timer = maxf(0.0, _dash_cd_timer - delta)
 	_melee_cd_timer = maxf(0.0, _melee_cd_timer - delta)
@@ -279,6 +340,7 @@ func _start_melee(forced_dir: Vector2 = Vector2.ZERO) -> void:
 func _apply_pogo_rebound() -> void:
 	velocity.y = POGO_VELOCITY
 	_dash_cd_timer = 0.0
+	_air_leaps_left = 1
 	_coyote_timer = 0.0
 	_is_pogo_bounce = true
 
@@ -403,6 +465,21 @@ func _draw() -> void:
 	# Wave Dash afterimage glow
 	if _dash_timer > 0.0:
 		draw_line(Vector2(-facing * 48.0, 0), Vector2.ZERO, Color(0.620, 0.961, 0.973, 0.55), 14.0, true)
+
+	# Air Leap expanding foot light ring
+	if _air_leap_vfx_timer > 0.0:
+		var ap := 1.0 - (_air_leap_vfx_timer / 0.28)
+		var ring_r := lerpf(8.0, 32.0, ap)
+		draw_arc(Vector2(0, 18), ring_r, 0.0, TAU, 24, Color(0.549, 0.784, 0.961, 0.90 * (1.0 - ap)), lerpf(2.2, 0.6, ap), true)
+
+	# Pulse Echo wall-jump echo arc & wall-slide spark
+	if _wall_jump_vfx_timer > 0.0:
+		var wp := 1.0 - (_wall_jump_vfx_timer / 0.26)
+		var wr := lerpf(12.0, 48.0, wp)
+		var base_a := 0.0 if _wall_jump_vfx_dir > 0.0 else PI
+		draw_arc(Vector2(-_wall_jump_vfx_dir * 12.0, 0), wr, base_a - 1.2, base_a + 1.2, 18, Color(0.612, 0.969, 1.0, 0.88 * (1.0 - wp)), 2.2, true)
+	if _is_wall_sliding:
+		draw_circle(Vector2(-facing * 11.0, -4.0), 3.0, Color(0.612, 0.969, 1.0, 0.85))
 
 	# Focus Heal ring
 	if _focus_timer > 0.0:

@@ -1,0 +1,171 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/rooms/ch01_room_base.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MinimalHud.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/objects/MemoryFragment.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/UrgentThought.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/SuddenDrain.tscn" id="6"]
+
+[sub_resource type="RectangleShape2D" id="1"]
+size = Vector2(1400, 140)
+
+[sub_resource type="RectangleShape2D" id="2"]
+size = Vector2(40, 1280)
+
+[sub_resource type="RectangleShape2D" id="3"]
+size = Vector2(200, 12)
+
+[sub_resource type="RectangleShape2D" id="4"]
+size = Vector2(24, 520)
+
+[sub_resource type="RectangleShape2D" id="5"]
+size = Vector2(36, 200)
+
+[node name="Ch02Room04Belfry" type="Node2D"]
+script = ExtResource("1")
+room_id = "ch02_04"
+chapter_number = 2
+room_width = 1400
+room_height = 1280
+sky_top_color = Color(0.071, 0.11, 0.169, 1)
+sky_mid_color = Color(0.133, 0.196, 0.278, 1)
+sky_horizon_color = Color(0.18, 0.255, 0.337, 1)
+god_ray_count = 2
+god_ray_alpha = 0.08
+left_target_room = "ch02_03"
+left_target_spawn = "FromRight"
+right_target_room = "ch02_05"
+right_target_spawn = "FromLeft"
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 920)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="DefaultSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(120, 1100)
+
+[node name="FromLeft" type="Marker2D" parent="Spawns"]
+position = Vector2(120, 1100)
+
+[node name="FromRight" type="Marker2D" parent="Spawns"]
+position = Vector2(1280, 1100)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(700, 1215)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("1")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+position = Vector2(-20, 640)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+shape = SubResource("2")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+position = Vector2(1420, 640)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+shape = SubResource("2")
+
+[node name="PlatformBase" type="StaticBody2D" parent="."]
+position = Vector2(640, 1020)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformBase"]
+shape = SubResource("3")
+one_way_collision = true
+
+[node name="PlatformMid" type="StaticBody2D" parent="."]
+position = Vector2(440, 880)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformMid"]
+shape = SubResource("3")
+one_way_collision = true
+
+[node name="PlatformAirLeapReward" type="StaticBody2D" parent="."]
+position = Vector2(210, 660)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformAirLeapReward"]
+shape = SubResource("3")
+one_way_collision = true
+
+[node name="WallBlockLeft" type="StaticBody2D" parent="."]
+position = Vector2(560, 500)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="WallBlockLeft"]
+shape = SubResource("4")
+
+[node name="WallBlockRight" type="StaticBody2D" parent="."]
+position = Vector2(820, 500)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="WallBlockRight"]
+shape = SubResource("4")
+
+[node name="PlatformTopReward" type="StaticBody2D" parent="."]
+position = Vector2(690, 220)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformTopReward"]
+shape = SubResource("3")
+one_way_collision = true
+
+[node name="LeftExit" type="Area2D" parent="."]
+position = Vector2(18, 1045)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftExit"]
+shape = SubResource("5")
+
+[node name="RightExit" type="Area2D" parent="."]
+position = Vector2(1382, 1045)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightExit"]
+shape = SubResource("5")
+
+[node name="PogoRhythmCharm" parent="." instance=ExtResource("4")]
+position = Vector2(210, 622)
+fragment_type = 5
+item_id = "pogo_rhythm"
+prompt_text = "포고의 리듬"
+
+[node name="DeepBreathCharm" parent="." instance=ExtResource("4")]
+position = Vector2(690, 182)
+fragment_type = 5
+item_id = "deep_breath"
+prompt_text = "깊은 숨"
+
+[node name="UrgentThought1" parent="." instance=ExtResource("5")]
+position = Vector2(960, 1060)
+chapter_index = 2
+
+[node name="SuddenDrain1" parent="." instance=ExtResource("6")]
+position = Vector2(980, 840)
+chapter_index = 2
+
+[node name="Player" parent="." instance=ExtResource("2")]
+z_index = 5
+position = Vector2(120, 1100)
+
+[node name="MinimalHud" parent="." instance=ExtResource("3")]

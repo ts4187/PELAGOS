@@ -1,0 +1,123 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/rooms/ch01_room_base.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MinimalHud.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/objects/MemoryFragment.tscn" id="4"]
+[ext_resource type="FontFile" path="res://assets/fonts/Pretendard-SemiBold.otf" id="5"]
+
+[sub_resource type="RectangleShape2D" id="1"]
+size = Vector2(1280, 140)
+
+[sub_resource type="RectangleShape2D" id="2"]
+size = Vector2(40, 720)
+
+[sub_resource type="RectangleShape2D" id="3"]
+size = Vector2(96, 56)
+
+[sub_resource type="RectangleShape2D" id="4"]
+size = Vector2(36, 200)
+
+[node name="Ch02Room03Bench" type="Node2D"]
+script = ExtResource("1")
+room_id = "ch02_03"
+chapter_number = 2
+room_width = 1280
+sky_top_color = Color(0.085, 0.13, 0.195, 1)
+sky_mid_color = Color(0.145, 0.215, 0.305, 1)
+sky_horizon_color = Color(0.21, 0.295, 0.385, 1)
+god_ray_count = 1
+god_ray_alpha = 0.20
+left_target_room = "ch02_02"
+left_target_spawn = "FromRight"
+right_target_room = "ch02_04"
+right_target_spawn = "FromLeft"
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="DefaultSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(120, 540)
+
+[node name="FromLeft" type="Marker2D" parent="Spawns"]
+position = Vector2(120, 540)
+
+[node name="BenchSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(640, 540)
+
+[node name="FromRight" type="Marker2D" parent="Spawns"]
+position = Vector2(1160, 540)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(640, 655)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("1")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+position = Vector2(-20, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+shape = SubResource("2")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+position = Vector2(1300, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+shape = SubResource("2")
+
+[node name="BenchArea" type="Area2D" parent="."]
+z_index = 2
+position = Vector2(640, 560)
+collision_layer = 32
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BenchArea"]
+shape = SubResource("3")
+
+[node name="PromptLabel" type="Label" parent="BenchArea"]
+offset_left = -80.0
+offset_top = -48.0
+offset_right = 80.0
+offset_bottom = -24.0
+theme_override_colors/font_color = Color(0.91, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.031, 0.055, 0.078, 0.7)
+theme_override_fonts/font = ExtResource("5")
+theme_override_font_sizes/font_size = 14
+text = "W / ↑  쉬어가기"
+horizontal_alignment = 1
+
+[node name="LeftExit" type="Area2D" parent="."]
+position = Vector2(18, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftExit"]
+shape = SubResource("4")
+
+[node name="RightExit" type="Area2D" parent="."]
+position = Vector2(1262, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightExit"]
+shape = SubResource("4")
+
+[node name="MemoryFragmentCh2P1" parent="." instance=ExtResource("4")]
+position = Vector2(920, 550)
+chapter_index = 2
+page_index = 1
+
+[node name="Player" parent="." instance=ExtResource("2")]
+z_index = 5
+position = Vector2(120, 540)
+
+[node name="MinimalHud" parent="." instance=ExtResource("3")]

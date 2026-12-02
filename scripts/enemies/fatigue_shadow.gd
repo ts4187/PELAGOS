@@ -16,6 +16,7 @@ const ENERGY_REWARD := 10.0
 enum State { PATROL, TELEGRAPH, RUSH, RECOVER }
 
 @export var patrol_span: float = 140.0
+@export var chapter_index: int = 1
 
 var hp: float = MAX_HP
 var is_dead: bool = false
@@ -34,7 +35,8 @@ var _shards: Array[Dictionary] = []
 
 func _ready() -> void:
 	_origin_x = global_position.x
-	hp = MAX_HP
+	var mult := 1.0 if chapter_index <= 1 else (1.15 if chapter_index == 2 else 1.30)
+	hp = MAX_HP * mult
 	contact_area.body_entered.connect(_on_contact_body_entered)
 
 

@@ -33,9 +33,10 @@ sky_horizon_color = Color(0.306, 0.451, 0.475, 1)
 god_ray_count = 2
 god_ray_alpha = 0.16
 is_boss_room = true
+boss_id = "ch_01_wave"
 left_target_room = "ch01_04"
 left_target_spawn = "FromRight"
-right_target_room = "ch03_preview"
+right_target_room = "ch02_01"
 right_target_spawn = "FromLeft"
 
 [node name="Camera2D" type="Camera2D" parent="."]

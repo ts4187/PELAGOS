@@ -1,7 +1,8 @@
 extends Node
 
 ## Global player progression, abilities, 6 charms + slot system, 3-slot JSON save/load,
-## visited room tracking, and read-only season1_ko.json story data loader.
+## separated user://settings.json (P2-1), broken walls, slot expansions, visited rooms,
+## and read-only season1_ko.json story data loader.
 
 signal stats_changed
 signal boss_stats_changed(boss_name: String, hp: float, max_hp: float, active: bool)
@@ -17,7 +18,8 @@ signal room_visited(room_id: String)
 
 const LEGACY_SAVE_PATH := "user://memory_lanes_save.json"
 const SAVE_SLOT_PREFIX := "user://save_slot_"
-const SAVE_VERSION := 3
+const SETTINGS_PATH := "user://settings.json"
+const SAVE_VERSION := 4
 const MAX_SLOTS := 3
 const MAX_CHARM_SLOTS_CAP := 8
 const STORY_KO_PATH := "res://data/story/season1_ko.json"
@@ -84,13 +86,12 @@ var energy: float = 33.0
 var max_charm_slots: int = 3
 
 var abilities := {
-	"wave_dash": false,    # Unlocked by defeating Chapter 1 Boss in Room 5
-	"air_leap": false,     # Unlocked in Zone 2
-	"pulse_echo": false,   # Unlocked in Zone 3
+	"wave_dash": false,    # Unlocked in Zone 1 Boss
+	"air_leap": false,     # Unlocked in Zone 2 Boss
+	"pulse_echo": false,   # Unlocked in Zone 3 Boss
 	"light_glide": false,  # Unlocked in Zone 6
 }
 
-# Unlocked & equipped charm states (plus legacy `charms` mirror for Phase 2 compatibility)
 var unlocked_charms := {
 	"long_wave": false,
 	"pogo_rhythm": false,
@@ -111,10 +112,14 @@ var charms := {
 
 var boss_defeated := {
 	"ch_01_wave": false,
+	"ch_02_clock": false,
+	"ch_03_signal": false,
 }
 
 var read_memory_pages: Array[String] = []
 var visited_rooms: Array[String] = []
+var broken_walls: Array[String] = []
+var slot_expansions: Array[String] = []
 var respawn_room_id: String = "ch01_01"
 var respawn_spawn_name: String = "DefaultSpawn"
 var current_room_id: String = "ch01_01"
@@ -126,6 +131,7 @@ var story_data: Dictionary = {}
 
 func _ready() -> void:
 	load_story_data()
+	load_settings()
 	migrate_legacy_save_if_needed()
 
 
@@ -151,6 +157,32 @@ func get_chapter_page(chapter_index: int, page_index: int) -> Dictionary:
 	if page_index >= 0 and page_index < pages.size():
 		return pages[page_index]
 	return {}
+
+
+func save_settings() -> void:
+	var payload := {
+		"shake_scale": HitFeel.shake_scale if is_instance_valid(HitFeel) else 1.0,
+		"vibration_enabled": HitFeel.vibration_enabled if is_instance_valid(HitFeel) else true,
+		"master_volume": master_volume,
+	}
+	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(payload, "\t"))
+		file.close()
+
+
+func load_settings() -> bool:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return false
+	var text := FileAccess.get_file_as_string(SETTINGS_PATH)
+	var parsed = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return false
+	master_volume = clampf(float(parsed.get("master_volume", 1.0)), 0.0, 1.0)
+	if is_instance_valid(HitFeel):
+		HitFeel.shake_scale = float(parsed.get("shake_scale", 1.0))
+		HitFeel.vibration_enabled = bool(parsed.get("vibration_enabled", true))
+	return true
 
 
 func get_slot_path(slot: int) -> String:
@@ -208,7 +240,11 @@ func get_slot_summary(slot: int) -> Dictionary:
 		if bool(v):
 			charm_count += 1
 	var room_id := str(parsed.get("respawn_room_id", "ch01_01"))
-	var zone_name := "3장 · 끝나지 않은 검사" if room_id.begins_with("ch03") else "1장 · 첫 번째 레인"
+	var zone_name := "1장 · 첫 번째 레인"
+	if room_id.begins_with("ch02"):
+		zone_name = "2장 · 멈춘 시계"
+	elif room_id.begins_with("ch03"):
+		zone_name = "3장 · 끝나지 않은 검사"
 	return {
 		"exists": true,
 		"slot": slot,
@@ -248,9 +284,13 @@ func start_new_journey(slot: int = -1) -> void:
 	equipped_charms.clear()
 	boss_defeated = {
 		"ch_01_wave": false,
+		"ch_02_clock": false,
+		"ch_03_signal": false,
 	}
 	read_memory_pages.clear()
 	visited_rooms.clear()
+	broken_walls.clear()
+	slot_expansions.clear()
 	respawn_room_id = "ch01_01"
 	respawn_spawn_name = "DefaultSpawn"
 	current_room_id = "ch01_01"
@@ -382,10 +422,37 @@ func toggle_charm(charm_id: String) -> bool:
 	return equip_charm(charm_id)
 
 
+func expand_charm_slots(expansion_id: String, amount: int = 1) -> bool:
+	if expansion_id != "" and expansion_id in slot_expansions:
+		return false
+	if expansion_id != "":
+		slot_expansions.append(expansion_id)
+	max_charm_slots = mini(MAX_CHARM_SLOTS_CAP, max_charm_slots + maxi(1, amount))
+	stats_changed.emit()
+	save_game()
+	return true
+
+
+func is_slot_expansion_collected(expansion_id: String) -> bool:
+	return expansion_id in slot_expansions
+
+
 func unlock_all_charms_for_test() -> void:
 	for k in CHARM_ORDER:
 		unlocked_charms[k] = true
 	stats_changed.emit()
+
+
+func mark_wall_broken(wall_id: String) -> void:
+	if wall_id == "":
+		return
+	if wall_id not in broken_walls:
+		broken_walls.append(wall_id)
+		save_game()
+
+
+func is_wall_broken(wall_id: String) -> bool:
+	return wall_id in broken_walls
 
 
 func mark_room_visited(room_id: String) -> void:
@@ -444,11 +511,10 @@ func save_game(slot: int = -1) -> void:
 		"boss_defeated": boss_defeated,
 		"read_memory_pages": read_memory_pages,
 		"visited_rooms": visited_rooms,
+		"broken_walls": broken_walls,
+		"slot_expansions": slot_expansions,
 		"respawn_room_id": respawn_room_id,
 		"respawn_spawn_name": respawn_spawn_name,
-		"shake_scale": HitFeel.shake_scale if is_instance_valid(HitFeel) else 1.0,
-		"vibration_enabled": HitFeel.vibration_enabled if is_instance_valid(HitFeel) else true,
-		"master_volume": master_volume,
 	}
 	var file := FileAccess.open(get_slot_path(target_slot), FileAccess.WRITE)
 	if file:
@@ -485,7 +551,6 @@ func _apply_save_dict(parsed: Dictionary) -> void:
 		unlocked_charms[k] = false
 	equipped_charms.clear()
 
-	# Support v3 (unlocked_charms + equipped_charms) and legacy v2 (charms dict)
 	if parsed.has("unlocked_charms"):
 		var saved_u = parsed.get("unlocked_charms", {})
 		if saved_u is Dictionary:
@@ -527,12 +592,24 @@ func _apply_save_dict(parsed: Dictionary) -> void:
 			if rid != "" and rid not in visited_rooms:
 				visited_rooms.append(rid)
 
+	broken_walls.clear()
+	var saved_walls = parsed.get("broken_walls", [])
+	if saved_walls is Array:
+		for w in saved_walls:
+			var wid := str(w)
+			if wid != "" and wid not in broken_walls:
+				broken_walls.append(wid)
+
+	slot_expansions.clear()
+	var saved_exp = parsed.get("slot_expansions", [])
+	if saved_exp is Array:
+		for ex in saved_exp:
+			var eid := str(ex)
+			if eid != "" and eid not in slot_expansions:
+				slot_expansions.append(eid)
+
 	respawn_room_id = str(parsed.get("respawn_room_id", "ch01_01"))
 	respawn_spawn_name = str(parsed.get("respawn_spawn_name", "DefaultSpawn"))
-	master_volume = clampf(float(parsed.get("master_volume", 1.0)), 0.0, 1.0)
-	if is_instance_valid(HitFeel):
-		HitFeel.shake_scale = float(parsed.get("shake_scale", 1.0))
-		HitFeel.vibration_enabled = bool(parsed.get("vibration_enabled", true))
 
 	stats_changed.emit()
 	for k in CHARM_ORDER:

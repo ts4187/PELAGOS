@@ -9,6 +9,8 @@ const TELEGRAPH_TIME := 0.65
 const BULLET_SPEED := 300.0
 const ENERGY_REWARD := 12.0
 
+@export var chapter_index: int = 1
+
 var hp: float = MAX_HP
 var is_dead: bool = false
 var _origin: Vector2 = Vector2.ZERO
@@ -25,7 +27,8 @@ var _shards: Array[Dictionary] = []
 
 func _ready() -> void:
 	_origin = global_position
-	hp = MAX_HP
+	var mult := 1.0 if chapter_index <= 1 else (1.15 if chapter_index == 2 else 1.30)
+	hp = MAX_HP * mult
 	contact_area.body_entered.connect(_on_contact_body_entered)
 
 
@@ -69,7 +72,8 @@ func _start_telegraph() -> void:
 
 
 func _fire_volley() -> void:
-	var rim := Color(0.980, 0.439, 0.400, 1.0)
+	var pal: Dictionary = ChapterTheme.get_palette(chapter_index) if is_instance_valid(ChapterTheme) else {}
+	var rim: Color = pal.get("bullet_primary", Color(0.980, 0.439, 0.400, 1.0))
 	for offset_angle in [-0.10, 0.10]:
 		var dir := _aim_dir.rotated(offset_angle)
 		BulletPool.spawn(global_position + dir * 14.0, dir * BULLET_SPEED, 1.0, 7.0, rim, false)

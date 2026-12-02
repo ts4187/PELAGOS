@@ -1,0 +1,130 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/rooms/ch01_room_base.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MinimalHud.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/objects/MemoryFragment.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/UrgentThought.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/HeavyWave.tscn" id="6"]
+
+[sub_resource type="RectangleShape2D" id="1"]
+size = Vector2(1920, 140)
+
+[sub_resource type="RectangleShape2D" id="2"]
+size = Vector2(40, 720)
+
+[sub_resource type="RectangleShape2D" id="3"]
+size = Vector2(180, 12)
+
+[sub_resource type="RectangleShape2D" id="4"]
+size = Vector2(36, 200)
+
+[node name="Ch02Room02ClockHall" type="Node2D"]
+script = ExtResource("1")
+room_id = "ch02_02"
+chapter_number = 2
+room_width = 1920
+sky_top_color = Color(0.071, 0.11, 0.169, 1)
+sky_mid_color = Color(0.133, 0.196, 0.278, 1)
+sky_horizon_color = Color(0.18, 0.255, 0.337, 1)
+god_ray_count = 3
+god_ray_alpha = 0.06
+left_target_room = "ch02_01"
+left_target_spawn = "FromRight"
+right_target_room = "ch02_03"
+right_target_spawn = "FromLeft"
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="DefaultSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(120, 540)
+
+[node name="FromLeft" type="Marker2D" parent="Spawns"]
+position = Vector2(120, 540)
+
+[node name="FromRight" type="Marker2D" parent="Spawns"]
+position = Vector2(1800, 540)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(960, 655)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("1")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+position = Vector2(-20, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+shape = SubResource("2")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+position = Vector2(1940, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+shape = SubResource("2")
+
+[node name="Platform1" type="StaticBody2D" parent="."]
+position = Vector2(680, 465)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platform1"]
+shape = SubResource("3")
+one_way_collision = true
+
+[node name="Platform2" type="StaticBody2D" parent="."]
+position = Vector2(1260, 420)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platform2"]
+shape = SubResource("3")
+one_way_collision = true
+
+[node name="LeftExit" type="Area2D" parent="."]
+position = Vector2(18, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftExit"]
+shape = SubResource("4")
+
+[node name="RightExit" type="Area2D" parent="."]
+position = Vector2(1902, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightExit"]
+shape = SubResource("4")
+
+[node name="UrgentThought1" parent="." instance=ExtResource("5")]
+position = Vector2(680, 415)
+chapter_index = 2
+
+[node name="HeavyWave1" parent="." instance=ExtResource("6")]
+position = Vector2(1060, 585)
+chapter_index = 2
+
+[node name="UrgentThought2" parent="." instance=ExtResource("5")]
+position = Vector2(1480, 470)
+chapter_index = 2
+
+[node name="MemoryFragmentCh2P0" parent="." instance=ExtResource("4")]
+position = Vector2(1620, 550)
+chapter_index = 2
+page_index = 0
+
+[node name="Player" parent="." instance=ExtResource("2")]
+z_index = 5
+position = Vector2(120, 540)
+
+[node name="MinimalHud" parent="." instance=ExtResource("3")]

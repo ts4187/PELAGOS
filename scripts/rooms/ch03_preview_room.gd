@@ -18,7 +18,8 @@ var _telegraph_timer: float = 0.0
 
 func _ready() -> void:
 	chapter_number = 3
-	room_id = "ch03_preview"
+	if room_id == "ch01_01" or room_id == "":
+		room_id = "ch03_preview"
 	super._ready()
 
 

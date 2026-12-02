@@ -23,3 +23,4 @@ fi
 "$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase1.gd
 "$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase2_ch01.gd
 "$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase3_core.gd
+"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase4_zones23.gd

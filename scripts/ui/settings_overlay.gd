@@ -83,7 +83,7 @@ func close_settings() -> void:
 	if not is_open:
 		return
 	is_open = false
-	GameState.save_game()
+	GameState.save_settings()
 	var tween := create_tween()
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_property(root_control, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_CUBIC)
