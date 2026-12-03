@@ -1,0 +1,12 @@
+# Memory Lanes — Audio Assets License (`assets/audio/sfx/`)
+
+All 25 SFX `.wav` files in `assets/audio/sfx/` were procedurally synthesized and mastered specifically for **Memory Lanes (기억의 레인)** using original Python/SciPy multi-layer DSP synthesis (Sub-bass 40-90Hz + Material Body + Metallic/Stone Attack + Stone Hall Reverb).
+
+- **License:** CC0 1.0 Universal (Public Domain Dedication) / Project Original Work
+- **Commercial Use:** Permitted without restriction (Steam Windows/macOS/Steam Deck, Web builds)
+- **Format:** 44.1 kHz, 16-bit Signed PCM Mono WAV
+- **Files (25):**
+  - Movement (5): `step_wet.wav`, `step_stone.wav`, `jump.wav`, `land_heavy.wav`, `dash_wave.wav`
+  - Weapons (10): `wpn_rapier_swing.wav`, `wpn_rapier_hit.wav`, `wpn_dagger_hit.wav`, `wpn_great_swing.wav`, `wpn_great_hit.wav`, `wpn_axe_hit.wav`, `wpn_axe_shatter.wav`, `wpn_hammer_slam.wav`, `wpn_pogo_hit.wav`, `wpn_armor_clink.wav`
+  - Lantern/Hit/Death (5): `lantern_shot.wav`, `focus_complete.wav`, `player_hit.wav`, `player_death.wav`, `enemy_telegraph_flash.wav`
+  - Enemy/Boss/UI (5): `enemy_death_purify.wav`, `energy_orb_absorb.wav`, `boss_phase2_drop.wav`, `ui_move.wav`, `ui_charm_equip.wav`
