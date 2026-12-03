@@ -136,6 +136,7 @@ func _die() -> void:
 	contact_area.set_deferred("monitoring", false)
 	GameState.add_energy(ENERGY_REWARD)
 	HitFeel.trigger_shake(2.0, 0.07)
+	EnemyDeathFx.trigger_death_sequence(self, Vector2(0.0, -18.0), Color("9EF5F8"), 3)
 	for i in range(12):
 		var angle := randf_range(0.0, TAU)
 		_shards.append({

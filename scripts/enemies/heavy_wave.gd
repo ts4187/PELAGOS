@@ -112,6 +112,7 @@ func _die() -> void:
 	contact_area.set_deferred("monitoring", false)
 	GameState.add_energy(ENERGY_REWARD)
 	HitFeel.trigger_shake(3.5, 0.10)
+	EnemyDeathFx.trigger_death_sequence(self, Vector2(0.0, -24.0), Color("9EF5F8"), 5)
 	_ripples.append({"pos": Vector2(0, -24), "r": 10.0, "max_r": 48.0, "life": 0.34, "max_life": 0.34})
 	for i in range(14):
 		var angle := randf_range(0.0, TAU)

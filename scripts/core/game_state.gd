@@ -11,6 +11,7 @@ signal state_banner_changed(title: String, subtitle: String, visible: bool)
 signal chapter_intro_requested(title: String, beat: String)
 signal acquisition_banner_requested(category: String, item_name: String, description: String)
 signal memory_overlay_requested(chapter_index: int, page_index: int)
+signal cinematic_story_requested(cutscene_id: String, chapter_index: int, is_clear: bool)
 signal demo_completed_requested
 signal charm_changed(charm_id: String, enabled: bool)
 signal ability_unlocked(ability_id: String)
@@ -115,6 +116,12 @@ var boss_defeated := {
 	"ch_02_clock": false,
 	"ch_03_signal": false,
 }
+var boss_intro_seen := {
+	"ch_01_wave": false,
+	"ch_02_clock": false,
+	"ch_03_signal": false,
+}
+var cutscenes_seen: Array[String] = []
 
 var read_memory_pages: Array[String] = []
 var visited_rooms: Array[String] = []
@@ -287,6 +294,12 @@ func start_new_journey(slot: int = -1) -> void:
 		"ch_02_clock": false,
 		"ch_03_signal": false,
 	}
+	boss_intro_seen = {
+		"ch_01_wave": false,
+		"ch_02_clock": false,
+		"ch_03_signal": false,
+	}
+	cutscenes_seen.clear()
 	read_memory_pages.clear()
 	visited_rooms.clear()
 	broken_walls.clear()
@@ -476,6 +489,29 @@ func is_boss_defeated(boss_id: String) -> bool:
 	return bool(boss_defeated.get(boss_id, false))
 
 
+func mark_boss_intro_seen(boss_id: String) -> void:
+	if boss_id == "":
+		return
+	boss_intro_seen[boss_id] = true
+	save_game()
+
+
+func is_boss_intro_seen(boss_id: String) -> bool:
+	return bool(boss_intro_seen.get(boss_id, false))
+
+
+func mark_cutscene_seen(cutscene_id: String) -> void:
+	if cutscene_id == "":
+		return
+	if cutscene_id not in cutscenes_seen:
+		cutscenes_seen.append(cutscene_id)
+		save_game()
+
+
+func is_cutscene_seen(cutscene_id: String) -> bool:
+	return cutscene_id in cutscenes_seen
+
+
 func mark_memory_read(chapter_index: int, page_index: int) -> void:
 	var key := "ch_%02d_%d" % [chapter_index, page_index]
 	if key not in read_memory_pages:
@@ -509,6 +545,8 @@ func save_game(slot: int = -1) -> void:
 		"unlocked_charms": unlocked_charms,
 		"equipped_charms": equipped_charms,
 		"boss_defeated": boss_defeated,
+		"boss_intro_seen": boss_intro_seen,
+		"cutscenes_seen": cutscenes_seen,
 		"read_memory_pages": read_memory_pages,
 		"visited_rooms": visited_rooms,
 		"broken_walls": broken_walls,
@@ -577,6 +615,18 @@ func _apply_save_dict(parsed: Dictionary) -> void:
 	if saved_bosses is Dictionary:
 		for k in boss_defeated.keys():
 			boss_defeated[k] = bool(saved_bosses.get(k, false))
+
+	var saved_intros = parsed.get("boss_intro_seen", {})
+	for k in boss_intro_seen.keys():
+		boss_intro_seen[k] = bool(saved_intros.get(k, false)) if saved_intros is Dictionary else false
+
+	cutscenes_seen.clear()
+	var saved_cutscenes = parsed.get("cutscenes_seen", [])
+	if saved_cutscenes is Array:
+		for cs in saved_cutscenes:
+			var cid := str(cs)
+			if cid != "" and cid not in cutscenes_seen:
+				cutscenes_seen.append(cid)
 
 	read_memory_pages.clear()
 	var saved_pages = parsed.get("read_memory_pages", [])

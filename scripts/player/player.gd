@@ -679,6 +679,37 @@ func _fire_light_shot() -> Area2D:
 	return bullet
 
 
+func _spawn_death_core_particles() -> void:
+	var host := get_parent()
+	if host == null:
+		return
+	var p := CPUParticles2D.new()
+	p.name = "DeathCoreParticles"
+	p.global_position = global_position + Vector2(0.0, 2.0)
+	p.z_index = 20
+	p.one_shot = true
+	p.explosiveness = 0.85
+	p.amount = 24
+	p.lifetime = 1.15
+	p.direction = Vector2(0.0, -1.0)
+	p.spread = 48.0
+	p.gravity = Vector2(0.0, -140.0)
+	p.initial_velocity_min = 35.0
+	p.initial_velocity_max = 120.0
+	p.scale_amount_min = 0.12
+	p.scale_amount_max = 0.28
+	p.color = Color(0.92, 0.98, 1.0, 0.92)
+	var soft_tex := load("res://assets/vfx/soft_particle.png") as Texture2D
+	if soft_tex:
+		p.texture = soft_tex
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	p.material = mat
+	p.emitting = true
+	host.add_child(p)
+	p.finished.connect(p.queue_free)
+
+
 func apply_player_damage(amount: int) -> bool:
 	# Wave Dash grants full bullet invulnerability!
 	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0:
@@ -692,6 +723,8 @@ func apply_player_damage(amount: int) -> bool:
 		is_dead = true
 		velocity = Vector2.ZERO
 		HitFeel.trigger_player_death()
+		HitFeel.trigger_slowmo(0.25, 900)
+		_spawn_death_core_particles()
 		GameState.state_banner_changed.emit("기억의 불빛이 잠시 가라앉았습니다", "잠시 뒤 기억의 창가로 돌아갑니다 · R 키로 즉시 복귀", true)
 		player_died.emit()
 	else:
@@ -709,6 +742,17 @@ func set_near_bench(flag: bool, room_id: String = "") -> void:
 func _draw() -> void:
 	# Body is rendered by AnimatedSprite2D + ChestCore; _draw() only renders lightweight combat/ability cues.
 	if is_dead:
+		# 4 chest-core fracture crack lines on death
+		var core := Vector2(0.0, 2.0)
+		var cracks: Array[Vector2] = [
+			Vector2(-18.0, -14.0),
+			Vector2(17.0, -16.0),
+			Vector2(-15.0, 15.0),
+			Vector2(19.0, 12.0),
+		]
+		for tip in cracks:
+			draw_line(core, core + tip, Color(0.95, 0.99, 1.0, 0.85), 1.8, true)
+		draw_circle(core, 4.5, Color(1.0, 1.0, 1.0, 0.90))
 		return
 
 	# Echo Shot ready halo

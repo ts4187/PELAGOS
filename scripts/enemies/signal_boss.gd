@@ -5,6 +5,7 @@ extends StaticBody2D
 
 signal phase_changed(new_phase: int)
 signal boss_defeated(defeat_position: Vector2)
+signal boss_attack_fired(kind: String)
 
 const PHASE2_HP_THRESHOLD := 380.0
 
@@ -15,6 +16,7 @@ var boss_name: String = ""
 var hp: float = 760.0
 var phase: int = 1
 var is_defeated: bool = false
+var cinematic_paused: bool = false
 
 var _pattern_index: int = 0
 var _pattern_timer: float = 1.4
@@ -46,7 +48,7 @@ func _physics_process(delta: float) -> void:
 	_hit_flash = maxf(0.0, _hit_flash - delta)
 	_update_vfx(delta)
 
-	if is_defeated:
+	if is_defeated or cinematic_paused:
 		queue_redraw()
 		return
 
@@ -115,6 +117,7 @@ func _run_next_pattern() -> void:
 
 
 func _execute_telegraphed_attack() -> void:
+	boss_attack_fired.emit(_telegraph_kind)
 	var magenta := Color("FF2E97")
 	var cyan := Color("4DF4FF")
 	match _telegraph_kind:
