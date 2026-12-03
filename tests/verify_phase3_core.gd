@@ -66,22 +66,20 @@ func _test_p1_modal_pause_and_p2_visuals(game_state: Node) -> void:
 	root.add_child(room)
 	await physics_frame
 
-	# P2-1: WaterReflection above Actors (z_index > 5) with BackBufferCopy
+	# P2-1: WebGL2-safe WaterReflection above Actors (z_index > 5) without BackBufferCopy
 	var bbc := room.get_node_or_null("WaterBackBufferCopy")
 	var water := room.get_node_or_null("WaterReflection")
-	_assert_true(bbc != null and water != null and water.z_index > 5, "P2-1: WaterReflection uses BackBufferCopy above Actors (z_index=%d)" % (water.z_index if water else -1))
+	_assert_true(bbc == null and water != null and water.z_index > 5, "P2-1: WebGL2-safe WaterReflection above Actors without BackBufferCopy (z_index=%d)" % (water.z_index if water else -1))
 
-	# P2-2: 4-layer ParallaxBackground
+	# P2-2: Multi-layer Gothic ParallaxBackground
 	var pbg := room.get_node_or_null("ParallaxBackground")
 	_assert_true(pbg != null, "P2-2: ParallaxBackground created")
 	if pbg:
 		var l_win := pbg.get_node_or_null("FarArchWindows") as ParallaxLayer
-		var l_ray := pbg.get_node_or_null("SunGodRays") as ParallaxLayer
 		var l_mid := pbg.get_node_or_null("MidPoolStructure") as ParallaxLayer
 		var l_mist := pbg.get_node_or_null("WaterMist") as ParallaxLayer
-		_assert_true(l_win != null and is_equal_approx(l_win.motion_scale.x, 0.15), "P2-2: FarArchWindows motion_scale.x == 0.15")
-		_assert_true(l_ray != null and is_equal_approx(l_ray.motion_scale.x, 0.22), "P2-2: SunGodRays motion_scale.x == 0.22")
-		_assert_true(l_mid != null and is_equal_approx(l_mid.motion_scale.x, 0.45), "P2-2: MidPoolStructure motion_scale.x == 0.45")
+		_assert_true(l_win != null and is_equal_approx(l_win.motion_scale.x, 0.18), "P2-2: FarArchWindows motion_scale.x == 0.18")
+		_assert_true(l_mid != null and is_equal_approx(l_mid.motion_scale.x, 0.48), "P2-2: MidPoolStructure motion_scale.x == 0.48")
 		_assert_true(l_mist != null and is_equal_approx(l_mist.motion_scale.x, 0.65), "P2-2: WaterMist motion_scale.x == 0.65")
 
 	# P1-1: Every modal sets get_tree().paused = true and restores false when closed

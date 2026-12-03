@@ -25,6 +25,14 @@ var _delete_confirm_slot: int = -1
 @onready var settings_overlay: CanvasLayer = $SettingsOverlay
 
 
+var _bg_sprite: Sprite2D = null
+var _hero_cloak: Sprite2D = null
+var _hero_lantern: Sprite2D = null
+var _hero_weapon: Sprite2D = null
+var _hero_mirror: Sprite2D = null
+var _sun_motes: CPUParticles2D = null
+
+
 func _ready() -> void:
 	get_tree().paused = false
 	if is_instance_valid(ChapterTheme):
@@ -34,13 +42,103 @@ func _ready() -> void:
 	if is_instance_valid(HitFeel):
 		HitFeel.reset_effects()
 
+	_setup_gothic_title_stage()
+
 	title_label.text = str(GameState.story_data.get("title", "기억의 레인"))
+	hint_label.text = "↑↓ 이동 · Space/Enter 선택 · ESC 설정"
 	divider.draw.connect(_on_divider_draw)
 	slot_canvas.draw.connect(_on_slot_canvas_draw)
 	slot_canvas.visible = false
 	settings_overlay.show_title_option = false
 	_build_menu()
 	_play_intro_animation()
+
+
+func _setup_gothic_title_stage() -> void:
+	var bg_tex := load("res://assets/backgrounds/title_gothic_pool.png") as Texture2D
+	if bg_tex:
+		_bg_sprite = Sprite2D.new()
+		_bg_sprite.name = "GothicTitleBg"
+		_bg_sprite.texture = bg_tex
+		_bg_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_bg_sprite.centered = false
+		_bg_sprite.scale = Vector2(2.0, 2.0)
+		_bg_sprite.z_index = -30
+		add_child(_bg_sprite)
+
+	# Remastered 3.8-head gothic hooded coat + brass lantern protagonist standing at pool edge
+	var hero_pos := Vector2(310.0, 520.0)
+	var hero_scale := Vector2(2.4, 2.4)
+	var cloak_tex := load("res://assets/sprites/player_gothic/cloak_wet_robe.png") as Texture2D
+	var lantern_tex := load("res://assets/sprites/player_gothic/lantern_layers.png") as Texture2D
+	var weapon_tex := load("res://assets/sprites/player_gothic/weapons_sheet.png") as Texture2D
+
+	if cloak_tex:
+		_hero_mirror = Sprite2D.new()
+		_hero_mirror.name = "TitleHeroMirror"
+		_hero_mirror.texture = cloak_tex
+		_hero_mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_hero_mirror.region_enabled = true
+		_hero_mirror.region_rect = Rect2(0, 0, 64, 64)
+		_hero_mirror.position = Vector2(hero_pos.x, hero_pos.y + 104.0)
+		_hero_mirror.scale = Vector2(hero_scale.x, -hero_scale.y * 0.55)
+		_hero_mirror.modulate = Color(0.55, 0.68, 0.72, 0.24)
+		_hero_mirror.z_index = -10
+		add_child(_hero_mirror)
+
+		_hero_cloak = Sprite2D.new()
+		_hero_cloak.name = "TitleHeroCloak"
+		_hero_cloak.texture = cloak_tex
+		_hero_cloak.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_hero_cloak.region_enabled = true
+		_hero_cloak.region_rect = Rect2(0, 0, 64, 64)
+		_hero_cloak.position = hero_pos
+		_hero_cloak.scale = hero_scale
+		_hero_cloak.z_index = 2
+		add_child(_hero_cloak)
+
+	if lantern_tex:
+		_hero_lantern = Sprite2D.new()
+		_hero_lantern.name = "TitleHeroLantern"
+		_hero_lantern.texture = lantern_tex
+		_hero_lantern.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_hero_lantern.region_enabled = true
+		_hero_lantern.region_rect = Rect2(0, 0, 64, 64)
+		_hero_lantern.position = hero_pos
+		_hero_lantern.scale = hero_scale
+		_hero_lantern.z_index = 3
+		add_child(_hero_lantern)
+
+	if weapon_tex:
+		_hero_weapon = Sprite2D.new()
+		_hero_weapon.name = "TitleHeroWeapon"
+		_hero_weapon.texture = weapon_tex
+		_hero_weapon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_hero_weapon.region_enabled = true
+		_hero_weapon.region_rect = Rect2(0, 0, 64, 64)
+		_hero_weapon.position = hero_pos
+		_hero_weapon.scale = hero_scale
+		_hero_weapon.z_index = 4
+		add_child(_hero_weapon)
+
+	# Warm sunlit dust motes drifting across the gothic pool hall
+	_sun_motes = CPUParticles2D.new()
+	_sun_motes.name = "TitleSunMotes"
+	_sun_motes.position = Vector2(640.0, 360.0)
+	_sun_motes.z_index = 5
+	_sun_motes.amount = 28
+	_sun_motes.lifetime = 4.2
+	_sun_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_sun_motes.emission_rect_extents = Vector2(600.0, 320.0)
+	_sun_motes.direction = Vector2(0.35, -0.5)
+	_sun_motes.spread = 35.0
+	_sun_motes.gravity = Vector2(0.0, -4.0)
+	_sun_motes.initial_velocity_min = 6.0
+	_sun_motes.initial_velocity_max = 18.0
+	_sun_motes.scale_amount_min = 1.5
+	_sun_motes.scale_amount_max = 3.2
+	_sun_motes.color = Color(0.95, 0.84, 0.62, 0.36)
+	add_child(_sun_motes)
 
 
 func _build_menu() -> void:
@@ -107,12 +205,21 @@ func close_slot_panel() -> void:
 	_delete_confirm_slot = -1
 	slot_canvas.visible = false
 	menu_box.visible = true
-	hint_label.text = "↑↓ 이동 · Space/Enter 선택 · Chapter 1 + Core"
+	hint_label.text = "↑↓ 이동 · Space/Enter 선택 · ESC 설정"
 	_build_menu()
 
 
 func _process(delta: float) -> void:
 	_anim_time += delta
+	var idle_col := int(_anim_time * 6.0) % 4
+	if _hero_cloak:
+		_hero_cloak.region_rect = Rect2(idle_col * 64, 0, 64, 64)
+	if _hero_mirror:
+		_hero_mirror.region_rect = Rect2(idle_col * 64, 0, 64, 64)
+	if _hero_lantern:
+		_hero_lantern.region_rect = Rect2(idle_col * 64, 0, 64, 64)
+	if _hero_weapon:
+		_hero_weapon.region_rect = Rect2((idle_col % 2) * 64, 0, 64, 64)
 	queue_redraw()
 
 	if settings_overlay.is_open or RoomManager.is_transitioning():
@@ -255,67 +362,14 @@ func _on_divider_draw() -> void:
 
 
 func _draw() -> void:
-	# Morning sunlit pool sky gradient (Concept Art A)
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.224, 0.373, 0.408, 1.0))
-	draw_rect(Rect2(0, 220, 1280, 220), Color(0.337, 0.498, 0.522, 0.75))
-	draw_rect(Rect2(0, 380, 1280, 180), Color(0.592, 0.769, 0.757, 0.65))
-
-	# Arched pool windows on left + diagonal morning god-rays
-	draw_rect(Rect2(0, 0, 280, 560), Color(0.11, 0.21, 0.26, 0.92))
-	for i in range(3):
-		var wx := 24.0 + float(i) * 82.0
-		var wy := 48.0 + float(i) * 44.0
-		var wh := 360.0 - float(i) * 45.0
-		draw_rect(Rect2(wx, wy, 56.0, wh), Color(0.973, 0.965, 0.882, 0.34))
-		var ray := PackedVector2Array([
-			Vector2(wx, wy + wh),
-			Vector2(wx + 56.0, wy + wh),
-			Vector2(wx + 310.0, 585.0),
-			Vector2(wx + 190.0, 585.0),
-		])
-		draw_colored_polygon(ray, Color(0.973, 0.965, 0.882, 0.13))
-
-	# Distant pool deck silhouette
-	draw_rect(Rect2(280, 430, 1000, 18), Color(0.082, 0.161, 0.188, 0.82))
-	# Water plane (y = 448..720)
-	draw_rect(Rect2(0, 448, 1280, 272), Color(0.059, 0.110, 0.149, 0.92))
-	draw_rect(Rect2(0, 585, 1280, 135), Color(0.102, 0.224, 0.243, 0.42))
-
-	# 3 Luminous horizontal lanes
-	var lane_ys: Array[float] = [495.0, 535.0, 585.0]
-	for i in range(lane_ys.size()):
-		var ly: float = lane_ys[i]
-		var w := 2.0 + float(i) * 0.8
-		var a := 0.55 + float(i) * 0.20
-		draw_line(Vector2(0, ly), Vector2(1280, ly), Color(0.620, 0.961, 0.973, a), w, true)
-		draw_line(Vector2(0, ly), Vector2(1280, ly), Color(0.910, 1.0, 1.0, a * 0.35), w * 3.5, true)
-
-	# Protagonist silhouette on bottom-left (x = 28% = 358px, y = 568px) + chest light core + water reflection
-	var px := 358.0
-	var py := 568.0
-	var pulse := 1.0 + sin(_anim_time * 3.8) * 0.14
-	var body_col := Color(0.031, 0.055, 0.078, 1.0)
-	var cloak := PackedVector2Array([
-		Vector2(px - 11, py - 8),
-		Vector2(px + 11, py - 8),
-		Vector2(px + 15, py + 17),
-		Vector2(px - 15, py + 17),
-	])
-	draw_colored_polygon(cloak, body_col)
-	draw_circle(Vector2(px, py - 19), 12.0, body_col)
-	draw_circle(Vector2(px + 3, py - 19), 1.8, Color(0.96, 0.99, 1.0, 0.95))
-	draw_circle(Vector2(px + 7.5, py - 19), 1.8, Color(0.96, 0.99, 1.0, 0.95))
-	draw_circle(Vector2(px + 1, py - 2), 13.0 * pulse, Color(0.973, 0.965, 0.882, 0.26))
-	draw_circle(Vector2(px + 1, py - 2), 4.5 * pulse, Color(0.910, 1.0, 1.0, 0.98))
-
-	# Inverted water reflection below y = 585
-	var ref_col := Color(0.031, 0.055, 0.078, 0.36)
-	var ref_cloak := PackedVector2Array([
-		Vector2(px - 15, 588),
-		Vector2(px + 15, 588),
-		Vector2(px + 11, 614),
-		Vector2(px - 11, 614),
-	])
-	draw_colored_polygon(ref_cloak, ref_col)
-	draw_circle(Vector2(px, 626), 11.0, Color(0.031, 0.055, 0.078, 0.24))
-	draw_arc(Vector2(px, 586), 24.0 + sin(_anim_time * 2.2) * 3.0, 0.0, TAU, 24, Color(0.620, 0.961, 0.973, 0.28), 1.4, true)
+	# Subtle warm brass lantern glow around protagonist's left hand & gentle top/bottom scrim for serif legibility
+	var pulse := 1.0 + sin(_anim_time * 3.2) * 0.12
+	var lantern_world := Vector2(310.0 - 24.0, 520.0 + 10.0)
+	draw_circle(lantern_world, 52.0 * pulse, Color(0.91, 0.66, 0.32, 0.12))
+	draw_circle(lantern_world, 22.0 * pulse, Color(0.98, 0.85, 0.56, 0.22))
+	# Gentle water ripple below hero's boots
+	var r := 28.0 + sin(_anim_time * 2.0) * 4.0
+	draw_arc(Vector2(310.0, 588.0), r, 0.0, TAU, 24, Color(0.55, 0.64, 0.62, 0.22), 1.4, true)
+	# Soft dark scrim behind title/menu for crisp GowunBatang legibility
+	draw_rect(Rect2(0.0, 0.0, 1280.0, 140.0), Color(0.03, 0.04, 0.06, 0.32))
+	draw_rect(Rect2(0.0, 620.0, 1280.0, 100.0), Color(0.03, 0.04, 0.06, 0.42))

@@ -75,14 +75,14 @@ func _test_phase3_qa_p1_p2_fixes(game_state: Node) -> void:
 	_assert_true(FileAccess.file_exists("user://settings.json"), "P2-1: Global settings saved to user://settings.json")
 	settings.queue_free()
 
-	# P1-1: SkyGradient is first child of ParallaxBackground (motion_scale == Vector2.ZERO)
+	# P1-1: Gothic FarArchWindows backdrop is first child of ParallaxBackground (index 0, behind MidPoolStructure & WaterMist)
 	var r_scene := load("res://scenes/rooms/Ch01Room01Entrance.tscn") as PackedScene
 	var r := r_scene.instantiate()
 	root.add_child(r)
 	await physics_frame
 	var pbg := r.get_node_or_null("ParallaxBackground")
-	var sky := pbg.get_node_or_null("SkyGradient") as ParallaxLayer if pbg else null
-	_assert_true(sky != null and sky.get_index() == 0 and sky.motion_scale == Vector2.ZERO, "P1-1: SkyGradient is bottom-most ParallaxLayer with motion_scale=(0,0)")
+	var far := pbg.get_node_or_null("FarArchWindows") as ParallaxLayer if pbg else null
+	_assert_true(far != null and far.get_index() == 0 and far.get_node_or_null("FarBackdrop") != null, "P1-1: Gothic FarArchWindows is bottom-most ParallaxLayer (index 0)")
 	r.queue_free()
 	await process_frame
 

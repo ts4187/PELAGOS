@@ -48,10 +48,21 @@ func _ready() -> void:
 	_boss_sprite.z_index = 4
 	add_child(_boss_sprite)
 
+	var mirror := Sprite2D.new()
+	mirror.name = "BossMirrorSprite"
+	mirror.texture = _boss_sprite.texture
+	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mirror.position = Vector2(0.0, 178.0)
+	mirror.scale = Vector2(1.0, -0.55)
+	mirror.modulate = Color(0.58, 0.56, 0.68, 0.24)
+	mirror.z_index = -2
+	_boss_sprite.add_child(mirror)
+
 	_rings_sprite = Sprite2D.new()
 	_rings_sprite.name = "SignalRingsSprite"
 	_rings_sprite.texture = load("res://assets/sprites/bosses_gothic/signal_rings.png") as Texture2D
 	_rings_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rings_sprite.position = Vector2(0.0, -68.0)
 	_rings_sprite.z_index = 3
 	add_child(_rings_sprite)
 

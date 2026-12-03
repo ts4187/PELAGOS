@@ -47,10 +47,21 @@ func _ready() -> void:
 	_boss_sprite.z_index = 4
 	add_child(_boss_sprite)
 
+	var mirror := Sprite2D.new()
+	mirror.name = "BossMirrorSprite"
+	mirror.texture = _boss_sprite.texture
+	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mirror.position = Vector2(0.0, 178.0)
+	mirror.scale = Vector2(1.0, -0.55)
+	mirror.modulate = Color(0.55, 0.62, 0.68, 0.24)
+	mirror.z_index = -2
+	_boss_sprite.add_child(mirror)
+
 	_hands_sprite = Sprite2D.new()
 	_hands_sprite.name = "ClockHandsSprite"
 	_hands_sprite.texture = load("res://assets/sprites/bosses_gothic/clock_hands.png") as Texture2D
 	_hands_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hands_sprite.position = Vector2(0.0, -34.0)
 	_hands_sprite.z_index = 5
 	add_child(_hands_sprite)
 

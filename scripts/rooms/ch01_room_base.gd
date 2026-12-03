@@ -3,7 +3,7 @@ extends Node2D
 ## Base controller for all Chapter 1, 2, and 3 rooms (Zones 1-3, 16 rooms + Ch03PreviewRoom).
 ## - P1-1 Fix: Moves opaque SkyGradient into ParallaxBackground (layer=-10, motion_scale=0)
 ##   so all 4 parallax layers render visibly without being covered by Node2D._draw().
-## - Supports horizontal & vertical (belfry) camera limits, BackBufferCopy WaterReflection,
+## - Supports horizontal & vertical (belfry) camera limits, WebGL2-safe UV WaterReflection,
 ##   chapter-specific lanes (Ch1 water, Ch2 clock ticks, Ch3 ECG), unified modal pause,
 ##   and generalized boss rooms (ch_01_wave / ch_02_clock / ch_03_signal).
 
@@ -15,7 +15,9 @@ const CINEMATIC_STORY_SCENE := preload("res://scenes/ui/CinematicStoryOverlay.ts
 const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
-const BASE_CAMERA_ZOOM := Vector2(1.75, 1.75)
+const EXPLORE_CAMERA_ZOOM := Vector2(2.15, 2.15)
+const BOSS_CAMERA_ZOOM := Vector2(1.85, 1.85)
+var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 
 @export var room_id: String = "ch01_01"
 @export var chapter_number: int = 1
@@ -41,11 +43,13 @@ var _world_env: WorldEnvironment
 var _parallax_bg: ParallaxBackground
 var _water_reflection_mat: ShaderMaterial = null
 var _post_fx_layer: CanvasLayer = null
+var _post_fx_rect: ColorRect = null
 var _post_fx_mat: ShaderMaterial = null
 var _cinematic_story: CanvasLayer = null
 var _boss_cinematic: BossCinematic = null
 var _rain_particles: CPUParticles2D = null
 var _gothic_props_root: Node2D = null
+var _gothic_tiles_root: Node2D = null
 var _memory_overlay: CanvasLayer
 var _settings_overlay: CanvasLayer
 var _bench_overlay: CanvasLayer
@@ -64,6 +68,7 @@ var _boss_phase: int = 1
 var _gear_angle: float = 0.0
 var _ecg_spike: float = 0.0
 var _boss_ray_dim: float = 1.0
+var _was_transitioning: bool = false
 
 @onready var camera: Camera2D = $Camera2D
 @onready var player: CharacterBody2D = $Player
@@ -77,9 +82,11 @@ func _ready() -> void:
 		ChapterTheme.set_current_chapter(chapter_number)
 	GameState.current_room_id = room_id
 	GameState.mark_room_visited(room_id)
+	BASE_CAMERA_ZOOM = BOSS_CAMERA_ZOOM if is_boss_room else EXPLORE_CAMERA_ZOOM
 
 	_setup_world_environment()
 	_setup_parallax_layers()
+	_setup_gothic_tiles()
 	_setup_gothic_props()
 	_setup_water_reflection()
 	_setup_post_fx()
@@ -94,7 +101,7 @@ func _ready() -> void:
 	if not HitFeel.shake_scale_changed.is_connected(_on_shake_scale_changed):
 		HitFeel.shake_scale_changed.connect(_on_shake_scale_changed)
 
-	# 4-1.5C P1-1 Fix: Trigger per-chapter intro cutscene using cutscenes_seen[intro_id] (works for Ch1, Ch2, Ch3)
+	# 4-1.5C P1-1 & 4-1.7 Fix: Trigger per-chapter intro cutscene on first entry (Ch1, Ch2, Ch3)
 	if show_chapter_intro:
 		var intro_id := "ch%02d_intro" % chapter_number
 		if _cinematic_story and not GameState.is_cutscene_seen(intro_id):
@@ -117,7 +124,7 @@ func _setup_world_environment() -> void:
 	env.background_mode = Environment.BG_CANVAS
 	env.glow_enabled = true
 	env.glow_normalized = false
-	# 4-1.6 Dark Gothic Tone: suppress neon overglow (<= 0.35 in exploration)
+	# Dark Gothic Tone: suppress neon overglow (<= 0.35 in exploration)
 	env.glow_intensity = minf(0.32, float(pal.get("glow_intensity", 0.32)))
 	env.glow_strength = 0.72
 	env.glow_bloom = 0.05
@@ -137,102 +144,138 @@ func _setup_world_environment() -> void:
 
 
 func _setup_parallax_layers() -> void:
-	# P1-1 Fix: SkyGradient is the bottom-most ParallaxLayer inside ParallaxBackground (layer=-10)
-	# so FarArchWindows(0.15), SunGodRays(0.22), MidPoolStructure(0.45), WaterMist(0.65) are 100% visible.
+	# Phase 4-1.7: Replace flat solid rectangle backgrounds with multi-layer Gothic Engraving Pixel Art
 	_parallax_bg = ParallaxBackground.new()
 	_parallax_bg.name = "ParallaxBackground"
 	_parallax_bg.layer = -10
 	add_child(_parallax_bg)
 
-	var layer_specs: Array[Dictionary] = [
-		{"name": "SkyGradient", "scale": Vector2.ZERO, "kind": "sky"},
-		{"name": "FarArchWindows", "scale": Vector2(0.15, 0.05), "kind": "windows"},
-		{"name": "SunGodRays", "scale": Vector2(0.22, 0.08), "kind": "rays"},
-		{"name": "MidPoolStructure", "scale": Vector2(0.45, 0.15), "kind": "mid"},
-		{"name": "WaterMist", "scale": Vector2(0.65, 0.20), "kind": "mist"},
-	]
-	for spec in layer_specs:
-		var pl := ParallaxLayer.new()
-		pl.name = str(spec["name"])
-		pl.motion_scale = spec["scale"]
-		var draw_node := Node2D.new()
-		draw_node.name = "Visual"
-		var kind: String = str(spec["kind"])
-		draw_node.draw.connect(_draw_parallax_kind.bind(draw_node, kind))
-		pl.add_child(draw_node)
-		_parallax_bg.add_child(pl)
-		draw_node.queue_redraw()
+	var ch_clamped := clampi(chapter_number, 1, 3)
+	var far_tex := load("res://assets/backgrounds/ch%02d_far.png" % ch_clamped) as Texture2D
+	var mid_tex := load("res://assets/backgrounds/ch%02d_mid.png" % ch_clamped) as Texture2D
+
+	# Layer 1: Seamless Far Panorama (640x360 scaled 2x = 1280x720, motion_scale 0.18 / 0.06)
+	var far_layer := ParallaxLayer.new()
+	far_layer.name = "FarArchWindows"
+	far_layer.motion_scale = Vector2(0.18, 0.06)
+	far_layer.motion_mirroring = Vector2(1280.0, 0.0)
+	var far_spr := Sprite2D.new()
+	far_spr.name = "FarBackdrop"
+	far_spr.texture = far_tex
+	far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	far_spr.centered = false
+	far_spr.scale = Vector2(2.0, 2.0)
+	far_spr.position = Vector2(0.0, maxf(0.0, float(room_height) - 720.0))
+	far_spr.z_index = -25
+	far_layer.add_child(far_spr)
+	_parallax_bg.add_child(far_layer)
+
+	# Layer 2: Seamless Mid Gothic Arch Corridor (640x360 scaled 2x, motion_scale 0.48 / 0.14)
+	var mid_layer := ParallaxLayer.new()
+	mid_layer.name = "MidPoolStructure"
+	mid_layer.motion_scale = Vector2(0.48, 0.14)
+	mid_layer.motion_mirroring = Vector2(1280.0, 0.0)
+	var mid_spr := Sprite2D.new()
+	mid_spr.name = "MidCorridor"
+	mid_spr.texture = mid_tex
+	mid_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mid_spr.centered = false
+	mid_spr.scale = Vector2(2.0, 2.0)
+	mid_spr.position = Vector2(0.0, maxf(0.0, float(room_height) - 720.0))
+	mid_spr.z_index = -15
+	mid_layer.add_child(mid_spr)
+	_parallax_bg.add_child(mid_layer)
+
+	# Layer 3: Subtle Atmospheric Mist Band (low alpha, no flat neon blocks)
+	var mist_layer := ParallaxLayer.new()
+	mist_layer.name = "WaterMist"
+	mist_layer.motion_scale = Vector2(0.65, 0.20)
+	var mist_draw := Node2D.new()
+	mist_draw.name = "Visual"
+	mist_draw.draw.connect(_draw_parallax_mist.bind(mist_draw))
+	mist_layer.add_child(mist_draw)
+	_parallax_bg.add_child(mist_layer)
+	mist_draw.queue_redraw()
 
 
-func _draw_parallax_kind(node: Node2D, kind: String) -> void:
+func _draw_parallax_mist(node: Node2D) -> void:
 	var w := float(room_width)
-	var h := float(room_height)
 	var floor_y := _get_floor_y()
-	var step := w / float(maxi(1, god_ray_count + 1))
+	var mist_col := Color(0.11, 0.16, 0.18, 0.14) if chapter_number == 1 else (
+		Color(0.10, 0.11, 0.15, 0.18) if chapter_number == 2 else Color(0.12, 0.10, 0.16, 0.20)
+	)
+	node.draw_rect(Rect2(0.0, floor_y - 96.0, w, 96.0), mist_col)
 
-	match kind:
-		"sky":
-			node.draw_rect(Rect2(0.0, 0.0, 1280.0, 720.0), sky_top_color)
-			node.draw_rect(Rect2(0.0, 190.0, 1280.0, 240.0), Color(sky_mid_color.r, sky_mid_color.g, sky_mid_color.b, 0.72))
-			node.draw_rect(Rect2(0.0, 390.0, 1280.0, 330.0), Color(sky_horizon_color.r, sky_horizon_color.g, sky_horizon_color.b, 0.52))
-		"windows":
-			if chapter_number == 2:
-				# Large stopped clock disc (diameter 360px, hands frozen at 11:55) + corridor windows
-				var clock_c := Vector2(w * 0.45, floor_y - 250.0)
-				node.draw_circle(clock_c, 180.0, Color(0.082, 0.125, 0.188, 0.65))
-				node.draw_arc(clock_c, 180.0, 0.0, TAU, 48, Color(0.549, 0.784, 0.961, 0.25), 2.0, true)
-				node.draw_line(clock_c, clock_c + Vector2(-24.0, -110.0), Color(0.549, 0.784, 0.961, 0.32), 4.0, true)
-				node.draw_line(clock_c, clock_c + Vector2(-80.0, -60.0), Color(0.961, 0.651, 0.290, 0.30), 3.0, true)
-				for i in range(god_ray_count):
-					var wx := step * float(i + 1) - 48.0
-					node.draw_rect(Rect2(wx, floor_y - 450.0, 72.0, 240.0), Color(0.863, 0.933, 1.0, 0.12))
-			elif chapter_number == 3:
-				# 3 Hospital windows (164x258px at x = 300 / 640 / 980, y = 136)
-				for wx in [218.0, 558.0, 898.0]:
-					node.draw_rect(Rect2(wx, 136.0, 164.0, 258.0), Color(0.427, 0.443, 0.580, 0.36))
-					node.draw_rect(Rect2(wx + 80.0, 136.0, 4.0, 258.0), Color(0.071, 0.063, 0.141, 0.90))
-					node.draw_rect(Rect2(wx, 260.0, 164.0, 4.0), Color(0.071, 0.063, 0.141, 0.85))
-			else:
-				for i in range(god_ray_count):
-					var wx := step * float(i + 1) - 60.0
-					node.draw_rect(Rect2(wx, 85.0, 96.0, 260.0), Color(0.973, 0.965, 0.882, 0.18))
-		"rays":
-			if chapter_number == 1:
-				for i in range(god_ray_count):
-					var wx := step * float(i + 1) - 60.0
-					var ray := PackedVector2Array([
-						Vector2(wx, 345.0),
-						Vector2(wx + 96.0, 345.0),
-						Vector2(wx + 290.0, floor_y),
-						Vector2(wx + 165.0, floor_y),
-					])
-					node.draw_colored_polygon(ray, Color(0.973, 0.965, 0.882, god_ray_alpha * _boss_ray_dim))
-			elif chapter_number == 2 and god_ray_alpha > 0.01:
-				for i in range(god_ray_count):
-					var wx := step * float(i + 1) - 48.0
-					var ray := PackedVector2Array([
-						Vector2(wx, floor_y - 210.0),
-						Vector2(wx + 72.0, floor_y - 210.0),
-						Vector2(wx + 170.0, floor_y),
-						Vector2(wx + 60.0, floor_y),
-					])
-					node.draw_colored_polygon(ray, Color(0.863, 0.933, 1.0, god_ray_alpha))
-		"mid":
-			var pal: Dictionary = ChapterTheme.get_palette(chapter_number) if is_instance_valid(ChapterTheme) else {}
-			var mid_col: Color = pal.get("silhouette_mid", Color(0.082, 0.161, 0.188, 1.0))
-			mid_col.a = 0.55
-			var px := 120.0
-			while px < w:
-				node.draw_rect(Rect2(px, floor_y - 220.0, 22.0, 220.0), mid_col)
-				px += 340.0
-			node.draw_rect(Rect2(0.0, floor_y - 140.0, w, 10.0), mid_col)
-		"mist":
-			var pal: Dictionary = ChapterTheme.get_palette(chapter_number) if is_instance_valid(ChapterTheme) else {}
-			var fog_col: Color = pal.get("fog", Color(0.592, 0.769, 0.757, 1.0))
-			fog_col.a = 0.28 if chapter_number == 3 else (0.24 if chapter_number == 2 else 0.15)
-			node.draw_rect(Rect2(0.0, floor_y - 135.0, w, 135.0), fog_col)
-			if h > 720.0:
-				node.draw_rect(Rect2(0.0, 0.0, w, floor_y - 135.0), Color(fog_col.r, fog_col.g, fog_col.b, fog_col.a * 0.35))
+
+func _setup_gothic_tiles() -> void:
+	_gothic_tiles_root = Node2D.new()
+	_gothic_tiles_root.name = "GothicTiles"
+	add_child(_gothic_tiles_root)
+
+	var floor_y := _get_floor_y()
+	var ch_clamped := clampi(chapter_number, 1, 3)
+	var floor_tex := load("res://assets/tiles/floor_ch%02d.png" % ch_clamped) as Texture2D
+	var plat_tex := load("res://assets/tiles/platform_stone.png") as Texture2D
+	var arch_tex := load("res://assets/tiles/foreground_arch.png") as Texture2D
+
+	# Continuous tiled gothic stone floor aligned to floor_y (y = 585)
+	if floor_tex:
+		var floor_spr := Sprite2D.new()
+		floor_spr.name = "GothicStoneFloor"
+		floor_spr.texture = floor_tex
+		floor_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		floor_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		floor_spr.centered = false
+		floor_spr.region_enabled = true
+		floor_spr.region_rect = Rect2(0.0, 0.0, float(room_width), 64.0)
+		floor_spr.position = Vector2(0.0, floor_y - 4.0)
+		floor_spr.z_index = 3
+		_gothic_tiles_root.add_child(floor_spr)
+
+	# Replace all Platform* and WallBlock* solids with gothic stone platform tiles
+	if plat_tex:
+		for child in get_children():
+			if child is StaticBody2D and (child.name.begins_with("Platform") or child.name.begins_with("WallBlock")):
+				var plat := child as StaticBody2D
+				var cs := plat.get_node_or_null("CollisionShape2D") as CollisionShape2D
+				if cs and cs.shape is RectangleShape2D:
+					var sz := (cs.shape as RectangleShape2D).size
+					var spr := Sprite2D.new()
+					spr.name = "Tile_%s" % plat.name
+					spr.texture = plat_tex
+					spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+					spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+					spr.centered = false
+					spr.region_enabled = true
+					var tile_h := maxf(24.0, sz.y)
+					spr.region_rect = Rect2(0.0, 0.0, sz.x, minf(tile_h, 48.0))
+					spr.position = plat.position - Vector2(sz.x * 0.5, sz.y * 0.5)
+					spr.scale = Vector2(1.0, tile_h / minf(tile_h, 48.0))
+					spr.z_index = 3
+					_gothic_tiles_root.add_child(spr)
+
+	# Foreground Gothic Stone Arch Frames at room edges (Z = 40, scale 2x, center transparent)
+	if arch_tex:
+		var left_arch := Sprite2D.new()
+		left_arch.name = "ForegroundArchLeft"
+		left_arch.texture = arch_tex
+		left_arch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		left_arch.centered = false
+		left_arch.scale = Vector2(2.0, 2.0)
+		left_arch.position = Vector2(-40.0, floor_y - 440.0)
+		left_arch.z_index = 40
+		_gothic_tiles_root.add_child(left_arch)
+
+		var right_arch := Sprite2D.new()
+		right_arch.name = "ForegroundArchRight"
+		right_arch.texture = arch_tex
+		right_arch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		right_arch.centered = false
+		right_arch.flip_h = true
+		right_arch.scale = Vector2(2.0, 2.0)
+		right_arch.position = Vector2(float(room_width) - 280.0, floor_y - 440.0)
+		right_arch.z_index = 40
+		_gothic_tiles_root.add_child(right_arch)
 
 
 func _setup_gothic_props() -> void:
@@ -266,8 +309,8 @@ func _setup_gothic_props() -> void:
 		]
 
 	# Dark foreground gothic stone arches framing room edges
-	prop_specs.append({"tex": "stone_arch", "x": 64.0, "y": floor_y - 96.0, "z": 12, "mod": Color(0.18, 0.20, 0.24, 0.88)})
-	prop_specs.append({"tex": "stone_arch", "x": w - 64.0, "y": floor_y - 96.0, "z": 12, "mod": Color(0.18, 0.20, 0.24, 0.88)})
+	prop_specs.append({"tex": "stone_arch", "x": 64.0, "y": floor_y - 96.0, "z": 12, "mod": Color(0.18, 0.20, 0.24, 0.82)})
+	prop_specs.append({"tex": "stone_arch", "x": w - 64.0, "y": floor_y - 96.0, "z": 12, "mod": Color(0.18, 0.20, 0.24, 0.82)})
 
 	for spec in prop_specs:
 		var path := "res://assets/props_gothic/%s.png" % str(spec["tex"])
@@ -285,33 +328,39 @@ func _setup_gothic_props() -> void:
 
 
 func _setup_water_reflection() -> void:
+	# Phase 4-1.7: WebGL2-safe UV-only Gothic Water Surface (NO BackBufferCopy, NO hint_screen_texture)
 	var floor_y := _get_floor_y()
-	var bbc := BackBufferCopy.new()
-	bbc.name = "WaterBackBufferCopy"
-	bbc.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
-	bbc.z_index = 6
-	add_child(bbc)
+	var water_tint := Color(0.086, 0.141, 0.157, 1.0)
+	var surface_col := Color("8CA49E")
+	var tint_str := 0.62
+	var alpha_top := 0.38
 
-	var pal: Dictionary = ChapterTheme.get_palette(chapter_number) if is_instance_valid(ChapterTheme) else {}
-	var water_tint: Color = pal.get("water_tint", Color(0.102, 0.224, 0.243, 1.0))
-	var lane_core: Color = pal.get("lane_core", Color(0.620, 0.961, 0.973, 1.0))
+	if chapter_number == 2:
+		water_tint = Color(0.067, 0.078, 0.106, 1.0)
+		surface_col = Color("8C7242")
+		tint_str = 0.68
+		alpha_top = 0.30
+	elif chapter_number == 3:
+		water_tint = Color(0.086, 0.071, 0.118, 1.0)
+		surface_col = Color("9E9688")
+		tint_str = 0.70
+		alpha_top = 0.28
 
 	var reflection := ColorRect.new()
 	reflection.name = "WaterReflection"
-	reflection.z_index = 7
-	reflection.position = Vector2(0.0, floor_y)
-	reflection.size = Vector2(float(room_width), 135.0)
+	reflection.z_index = 6
+	reflection.position = Vector2(0.0, floor_y + 20.0)
+	reflection.size = Vector2(float(room_width), 120.0)
 	reflection.color = Color(water_tint.r, water_tint.g, water_tint.b, 0.55)
 	var mat := ShaderMaterial.new()
 	mat.shader = WATER_SHADER
 	mat.set_shader_parameter("tint_color", water_tint)
-	mat.set_shader_parameter("surface_line_color", lane_core)
+	mat.set_shader_parameter("surface_line_color", surface_col)
+	mat.set_shader_parameter("tint_strength", tint_str)
+	mat.set_shader_parameter("reflection_alpha_top", alpha_top)
 	if chapter_number == 3:
-		mat.set_shader_parameter("tint_strength", 0.65)
-		mat.set_shader_parameter("reflection_alpha_top", 0.36)
 		mat.set_shader_parameter("wave_amp_x", 0.0028)
 	elif chapter_number == 1 and is_boss_room:
-		# Ch1 boss reactive background: 2x water wave amplitude + dimmed sun rays
 		mat.set_shader_parameter("wave_amp_x", 0.009)
 		_boss_ray_dim = 0.45
 	_water_reflection_mat = mat
@@ -325,17 +374,18 @@ func _setup_post_fx() -> void:
 	_post_fx_layer.layer = 95
 	add_child(_post_fx_layer)
 
-	var fx_rect := ColorRect.new()
-	fx_rect.name = "DeathMonoRect"
-	fx_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_post_fx_rect = ColorRect.new()
+	_post_fx_rect.name = "DeathMonoRect"
+	_post_fx_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_post_fx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_post_fx_rect.visible = false
 	_post_fx_mat = ShaderMaterial.new()
 	_post_fx_mat.shader = DEATH_MONO_SHADER
 	_post_fx_mat.set_shader_parameter("saturation", 1.0)
 	_post_fx_mat.set_shader_parameter("chroma_offset", 0.0)
 	_post_fx_mat.set_shader_parameter("vignette_strength", 0.0)
-	fx_rect.material = _post_fx_mat
-	_post_fx_layer.add_child(fx_rect)
+	_post_fx_rect.material = _post_fx_mat
+	_post_fx_layer.add_child(_post_fx_rect)
 
 
 func _setup_overlays() -> void:
@@ -568,6 +618,8 @@ func _refresh_chroma_aberration() -> void:
 		return
 	var allow_chroma := chapter_number == 3 and is_boss_room and _boss_phase >= 2 and not _is_death_sequence and HitFeel.shake_scale > 0.0
 	_post_fx_mat.set_shader_parameter("chroma_offset", 0.0045 if allow_chroma else 0.0)
+	if _post_fx_rect:
+		_post_fx_rect.visible = _is_death_sequence or allow_chroma
 
 
 func _on_shake_scale_changed(_new_scale: float) -> void:
@@ -627,6 +679,8 @@ func _on_player_died() -> void:
 	_is_death_sequence = true
 	_lane_flatline = true
 	_respawn_timer = 1.4
+	if _post_fx_rect:
+		_post_fx_rect.visible = true
 	if _post_fx_mat:
 		_post_fx_mat.set_shader_parameter("chroma_offset", 0.0)
 		var tw := create_tween()
@@ -640,7 +694,7 @@ func _on_player_died() -> void:
 		, 0.0, 0.45, 0.45)
 	if is_instance_valid(camera):
 		var ztw := create_tween()
-		ztw.tween_property(camera, "zoom", BASE_CAMERA_ZOOM * 1.20, 0.45).set_trans(Tween.TRANS_SINE)
+		ztw.tween_property(camera, "zoom", BASE_CAMERA_ZOOM * 1.18, 0.45).set_trans(Tween.TRANS_SINE)
 
 
 func reset_death_visuals() -> void:
@@ -669,6 +723,11 @@ func get_post_fx_chroma_offset() -> float:
 
 func _process(delta: float) -> void:
 	_lane_time += delta
+	var now_trans := RoomManager.is_transitioning()
+	if _was_transitioning and not now_trans:
+		_sync_modal_pause()
+	_was_transitioning = now_trans
+
 	if is_boss_room and chapter_number == 2:
 		_gear_angle -= delta * (1.2 if _boss_phase >= 2 else 0.55)
 	if _ecg_spike > 0.0:
@@ -726,42 +785,21 @@ func _draw_reverse_clock_gear(center: Vector2, radius: float, teeth: int, col: C
 func _draw() -> void:
 	var w := float(room_width)
 	var floor_y := _get_floor_y()
-	var pal: Dictionary = ChapterTheme.get_palette(chapter_number) if is_instance_valid(ChapterTheme) else {}
-	var lane_core: Color = pal.get("lane_core", Color(0.620, 0.961, 0.973, 1.0))
-	var lane_glow: Color = pal.get("lane_glow", Color(0.518, 0.773, 0.749, 1.0))
-	var sil_col: Color = pal.get("silhouette", Color(0.031, 0.055, 0.078, 1.0))
+	var gothic_edge := Color("8CA49E") if chapter_number == 1 else (Color("8C7242") if chapter_number == 2 else Color("9E9688"))
 
-	# Ch2 Boss reactive background: reverse-rotating clock gears + Phase 2 clock-tick vignette
+	# Ch2 Boss reactive background: reverse-rotating brass clock gears
 	if is_boss_room and chapter_number == 2:
-		var gear_col := Color(0.549, 0.784, 0.961, 0.16 if _boss_phase < 2 else 0.28)
+		var gear_col := Color(0.68, 0.56, 0.36, 0.16 if _boss_phase < 2 else 0.28)
 		_draw_reverse_clock_gear(Vector2(w * 0.5, floor_y - 230.0), 155.0, 12, gear_col)
 		_draw_reverse_clock_gear(Vector2(w * 0.22, floor_y - 160.0), 82.0, 8, gear_col)
-		if _boss_phase >= 2:
-			var vig_c := Vector2(w * 0.5, floor_y - 220.0)
-			for i in range(24):
-				var ang := float(i) * (TAU / 24.0) - _gear_angle * 0.5
-				var p0 := vig_c + Vector2.from_angle(ang) * 430.0
-				var p1 := vig_c + Vector2.from_angle(ang) * 465.0
-				draw_line(p0, p1, Color(0.961, 0.651, 0.290, 0.24), 2.0, true)
 
-	# Deep floor/water base below floor_y (no opaque sky rect here — SkyGradient lives in ParallaxBackground!)
-	draw_rect(Rect2(0.0, floor_y, w, 135.0), Color(sil_col.r, sil_col.g, sil_col.b, 0.94))
+	# Deep dark stone/water abyss below floor_y
+	draw_rect(Rect2(0.0, floor_y, w, 135.0), Color(0.04, 0.05, 0.07, 0.96))
 
-	# Chapter-specific luminous lane at floor_y (flattens to lifeless flatline on player death!)
+	# Non-neon floor accent (death flatline or Ch3 Boss reactive ECG only; regular rooms use floor_ch0X.png)
 	if _lane_flatline:
-		draw_line(Vector2(0.0, floor_y), Vector2(w, floor_y), Color(0.88, 0.92, 0.94, 0.85), 2.0, true)
-	elif chapter_number == 2:
-		# Broken clock tick lane (48px major ticks / 16px minor ticks, 0.6Hz blink)
-		var pulse := 0.55 + 0.45 * (0.5 + 0.5 * sin(_lane_time * TAU * 0.6))
-		draw_line(Vector2(0.0, floor_y), Vector2(w, floor_y), Color(lane_core.r, lane_core.g, lane_core.b, 0.85 * pulse), 2.4, true)
-		var tx := 0.0
-		while tx <= w:
-			var is_major := int(tx) % 48 == 0
-			var th := 16.0 if is_major else 8.0
-			draw_line(Vector2(tx, floor_y - th * 0.5), Vector2(tx, floor_y + th * 0.5), Color(lane_core.r, lane_core.g, lane_core.b, 0.75 * pulse), 1.6, true)
-			tx += 16.0
+		draw_line(Vector2(0.0, floor_y), Vector2(w, floor_y), Color(0.84, 0.86, 0.88, 0.72), 1.8, true)
 	elif chapter_number == 3 and is_boss_room:
-		# Ch3 Boss attack-reactive ECG floor lane
 		var pts := PackedVector2Array()
 		var segs := 64
 		var spike_amp := 26.0 * _ecg_spike + (6.0 if _boss_phase >= 2 else 2.5)
@@ -776,43 +814,32 @@ func _draw() -> void:
 			elif phase >= 0.42 and phase < 0.47:
 				dy = spike_amp * 0.45 * sin(((phase - 0.42) / 0.05) * PI)
 			pts.append(Vector2(fx, floor_y + dy))
-		var ecg_col := Color("FF2E97") if (_boss_phase >= 2 or _ecg_spike > 0.2) else lane_core
-		draw_polyline(pts, ecg_col, 2.8, true)
-	else:
-		draw_line(Vector2(0.0, floor_y), Vector2(w, floor_y), Color(lane_core.r, lane_core.g, lane_core.b, 0.96), 2.8, true)
-		draw_line(Vector2(0.0, floor_y + 2.0), Vector2(w, floor_y + 2.0), Color(lane_glow.r, lane_glow.g, lane_glow.b, 0.35), 9.0, true)
+		var ecg_col := Color(0.82, 0.34, 0.52, 0.85) if (_boss_phase >= 2 or _ecg_spike > 0.2) else Color(gothic_edge.r, gothic_edge.g, gothic_edge.b, 0.65)
+		draw_polyline(pts, ecg_col, 2.2, true)
 
-	# Draw solid platforms, walls, pogo pillars, and bench visually
+	# Draw pogo iron spikes and gothic memory window bench (platforms use GothicTiles stone sprites)
 	for child in get_children():
-		if child is StaticBody2D and (child.name.begins_with("Platform") or child.name.begins_with("WallBlock")):
-			var plat := child as StaticBody2D
-			var cs := plat.get_node_or_null("CollisionShape2D") as CollisionShape2D
-			if cs and cs.shape is RectangleShape2D:
-				var sz := (cs.shape as RectangleShape2D).size
-				var tl: Vector2 = plat.position - sz * 0.5
-				draw_rect(Rect2(tl, sz), Color(sil_col.r, sil_col.g, sil_col.b, 0.96))
-				draw_line(tl, tl + Vector2(sz.x, 0.0), Color(lane_core.r, lane_core.g, lane_core.b, 0.85), 2.0, true)
-		elif child is StaticBody2D and child.is_in_group("pogoable"):
+		if child is StaticBody2D and child.is_in_group("pogoable"):
 			var p: Vector2 = (child as StaticBody2D).position
 			var tri := PackedVector2Array([
 				Vector2(p.x - 11.0, p.y + 32.0),
 				Vector2(p.x, p.y - 32.0),
 				Vector2(p.x + 11.0, p.y + 32.0),
 			])
-			draw_colored_polygon(tri, Color(0.980, 0.439, 0.400, 0.92))
-			draw_polyline(tri, Color(1.0, 1.0, 1.0, 0.7), 1.4, true)
+			draw_colored_polygon(tri, Color(0.56, 0.24, 0.22, 0.94))
+			draw_polyline(tri, Color(0.86, 0.78, 0.72, 0.72), 1.4, true)
 		elif child is Area2D and child.name == "BenchArea":
 			var bp: Vector2 = (child as Area2D).position
-			draw_rect(Rect2(bp.x - 32.0, bp.y, 64.0, 6.0), Color(0.92, 0.88, 0.72, 0.92))
-			draw_line(Vector2(bp.x - 24.0, bp.y + 6.0), Vector2(bp.x - 24.0, floor_y), Color(0.75, 0.80, 0.85, 0.85), 3.0)
-			draw_line(Vector2(bp.x + 24.0, bp.y + 6.0), Vector2(bp.x + 24.0, floor_y), Color(0.75, 0.80, 0.85, 0.85), 3.0)
-			draw_circle(Vector2(bp.x, bp.y - 20.0), 16.0, Color(0.973, 0.965, 0.882, 0.20))
+			draw_rect(Rect2(bp.x - 32.0, bp.y, 64.0, 6.0), Color(0.72, 0.60, 0.42, 0.96))
+			draw_line(Vector2(bp.x - 24.0, bp.y + 6.0), Vector2(bp.x - 24.0, floor_y), Color(0.32, 0.34, 0.38, 0.92), 3.5)
+			draw_line(Vector2(bp.x + 24.0, bp.y + 6.0), Vector2(bp.x + 24.0, floor_y), Color(0.32, 0.34, 0.38, 0.92), 3.5)
+			draw_circle(Vector2(bp.x, bp.y - 22.0), 18.0, Color(0.91, 0.66, 0.32, 0.16))
 
 	if _barrier_active:
-		draw_rect(Rect2(0.0, 0.0, 22.0, floor_y), Color(lane_core.r, lane_core.g, lane_core.b, 0.24))
-		draw_line(Vector2(22.0, 0.0), Vector2(22.0, floor_y), Color(0.910, 1.0, 1.0, 0.92), 3.0, true)
+		draw_rect(Rect2(0.0, 0.0, 20.0, floor_y), Color(gothic_edge.r, gothic_edge.g, gothic_edge.b, 0.22))
+		draw_line(Vector2(20.0, 0.0), Vector2(20.0, floor_y), Color(0.86, 0.88, 0.86, 0.78), 2.4, true)
 
 	if left_target_room != "" and not _barrier_active:
-		draw_rect(Rect2(0.0, floor_y - 165.0, 18.0, 165.0), Color(lane_core.r, lane_core.g, lane_core.b, 0.16))
+		draw_rect(Rect2(0.0, floor_y - 165.0, 14.0, 165.0), Color(gothic_edge.r, gothic_edge.g, gothic_edge.b, 0.12))
 	if right_target_room != "" and not _right_exit_locked:
-		draw_rect(Rect2(w - 18.0, floor_y - 165.0, 18.0, 165.0), Color(lane_core.r, lane_core.g, lane_core.b, 0.16))
+		draw_rect(Rect2(w - 14.0, floor_y - 165.0, 14.0, 165.0), Color(gothic_edge.r, gothic_edge.g, gothic_edge.b, 0.12))

@@ -116,6 +116,7 @@ var _weapon_sheet_tex: Texture2D = null
 @onready var melee_area: Area2D = $MeleeArea
 @onready var melee_shape: CollisionShape2D = $MeleeArea/CollisionShape2D
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var mirror_sprite: Sprite2D = $MirrorSprite
 @onready var cloak_sprite: Sprite2D = $CloakSprite
 @onready var lantern_sprite: Sprite2D = $LanternSprite
 @onready var weapon_sprite: Sprite2D = $WeaponSprite
@@ -181,6 +182,9 @@ func _apply_equipment_visuals() -> void:
 		if ctex:
 			cloak_sprite.texture = ctex
 			cloak_sprite.region_enabled = true
+			if mirror_sprite:
+				mirror_sprite.texture = ctex
+				mirror_sprite.region_enabled = true
 	if lantern_sprite and _lantern_sheet_tex:
 		lantern_sprite.texture = _lantern_sheet_tex
 		lantern_sprite.region_enabled = true
@@ -277,18 +281,28 @@ func _resolve_anim_state() -> String:
 
 
 func _get_gothic_cloak_row(anim_state: String) -> int:
+	# 4-1.7 sheet spec: 0:idle(4), 1:run(6), 2:jump(3), 3:fall(3), 4:dash(4),
+	# 5:wall_slide(3), 6:attack(4), 7:focus(4), 8:hurt(3), 9:death(5)
 	match anim_state:
-		"idle": return 0
+		"idle", "land": return 0
 		"run": return 1
 		"jump_rise": return 2
 		"fall": return 3
-		"land": return 4
-		"dash": return 5
+		"dash": return 4
+		"wall_slide": return 5
 		"melee_side", "melee_up", "melee_down", "shoot": return 6
-		"wall_slide": return 7
-		"focus_heal": return 8
-		"hurt", "death": return 9
+		"focus_heal": return 7
+		"hurt": return 8
+		"death": return 9
 		_: return 0
+
+
+func _get_gothic_cloak_frame_count(row: int) -> int:
+	match row:
+		0, 4, 6, 7: return 4
+		1: return 6
+		9: return 5
+		_: return 3
 
 
 func _update_visuals(delta: float) -> void:
@@ -305,20 +319,37 @@ func _update_visuals(delta: float) -> void:
 		animated_sprite.visible = not blink_hidden
 		animated_sprite.modulate = sprite_mod
 
-	var anim_col := (animated_sprite.frame % 6) if animated_sprite else 0
 	var cloak_row := _get_gothic_cloak_row(_current_anim)
+	var max_cols := _get_gothic_cloak_frame_count(cloak_row)
+	var anim_col := (animated_sprite.frame % max_cols) if animated_sprite else 0
+	var cloak_region := Rect2(anim_col * 64, cloak_row * 64, 64, 64)
 	if cloak_sprite:
 		cloak_sprite.visible = not blink_hidden
 		cloak_sprite.flip_h = (facing == -1)
+		cloak_sprite.position = Vector2(0.0, -8.0)
 		cloak_sprite.modulate = sprite_mod
-		cloak_sprite.region_rect = Rect2(anim_col * 64, cloak_row * 64, 64, 64)
+		cloak_sprite.region_rect = cloak_region
+
+	if mirror_sprite:
+		var floor_y := 585.0
+		if get_parent() and get_parent().has_method("_get_floor_y"):
+			floor_y = float(get_parent().call("_get_floor_y"))
+		var height_above := clampf(floor_y - (global_position.y + 18.0), 0.0, 140.0)
+		var fade := clampf(1.0 - height_above / 120.0, 0.0, 1.0)
+		mirror_sprite.visible = (not blink_hidden) and (not is_dead) and fade > 0.02
+		mirror_sprite.flip_h = (facing == -1)
+		mirror_sprite.region_rect = cloak_region
+		mirror_sprite.position = Vector2(0.0, (floor_y - global_position.y) + 18.0 + height_above * 0.35)
+		mirror_sprite.scale = Vector2(1.0, -0.55)
+		mirror_sprite.modulate = Color(0.55, 0.70, 0.74, 0.24 * fade)
 
 	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
 	var lantern_col: Color = lantern_def.get("light_color", Color(0.95, 0.72, 0.40, 1.0))
 	if lantern_sprite:
 		lantern_sprite.visible = not blink_hidden and not is_dead
 		lantern_sprite.flip_h = (facing == -1)
-		lantern_sprite.position = Vector2(-facing * 6.0, -10.0)
+		# Hand pivot baked into 64x64 sheet at (22, 36) -> offset (0, 0) relative to cloak (0, -8)
+		lantern_sprite.position = Vector2(0.0, -8.0)
 		lantern_sprite.modulate = sprite_mod
 		var lcol := int(_bob_time * 6.0) % 4
 		lantern_sprite.region_rect = Rect2(lcol * 64, int(lantern_def["sheet_row"]) * 64, 64, 64)
@@ -327,22 +358,19 @@ func _update_visuals(delta: float) -> void:
 	if weapon_sprite:
 		weapon_sprite.visible = not blink_hidden and not is_dead
 		weapon_sprite.flip_h = (facing == -1)
-		weapon_sprite.position = Vector2(facing * 6.0, -10.0)
+		# Hand pivot baked into 64x64 sheet at (38, 34) -> offset (0, 0) relative to cloak (0, -8)
+		weapon_sprite.position = Vector2(0.0, -8.0)
 		weapon_sprite.modulate = sprite_mod
-		var wcol := 2 if _melee_active_timer > 0.0 else (1 if _melee_startup_timer > 0.0 else (int(_bob_time * 6.0) % 2))
+		var wcol := 2 if _melee_active_timer > 0.0 else (1 if _melee_startup_timer > 0.0 else (3 if _melee_cd_timer > 0.14 else 0))
 		weapon_sprite.region_rect = Rect2(wcol * 64, int(weapon_def["sheet_row"]) * 64, 64, 64)
 
 	if chest_core:
 		chest_core.visible = (not is_dead) and (not blink_hidden)
 		var pulse := 1.0 + sin(_bob_time * 4.5) * 0.14
 		chest_core.scale = Vector2.ONE * (0.30 * pulse)
-		chest_core.modulate = Color(lantern_col.r * 1.15, lantern_col.g * 1.15, lantern_col.b * 1.15, 0.78)
-		if _dash_timer > 0.0:
-			chest_core.position = Vector2(4.0 * facing, 0.0)
-		elif _land_timer > 0.0:
-			chest_core.position = Vector2(-facing * 5.0, 5.0)
-		else:
-			chest_core.position = Vector2(-facing * 6.0, 0.0)
+		chest_core.modulate = Color(lantern_col.r * 1.15, lantern_col.g * 1.15, lantern_col.b * 1.15, 0.72)
+		# Aligned to left-hand brass lantern position (-10, 4) relative to cloak center (0, -8)
+		chest_core.position = Vector2(-10.0 * facing, -4.0)
 
 	if wall_slide_particles:
 		wall_slide_particles.emitting = _is_wall_sliding and not is_dead

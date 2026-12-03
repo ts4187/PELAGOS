@@ -16,14 +16,15 @@ else
   exit 1
 fi
 
-if [[ ! -d "$ROOT_DIR/.godot/imported" || ! -f "$ROOT_DIR/assets/fonts/GowunBatang-Regular.ttf.import" || ! -f "$ROOT_DIR/assets/sprites/player/player_sheet.png.import" || ! -f "$ROOT_DIR/assets/story/ch01_intro.jpg.import" || ! -f "$ROOT_DIR/assets/sprites/player_gothic/cloak_wet_robe.png.import" ]]; then
-  "$BIN" --headless --import --path "$ROOT_DIR" >/dev/null 2>&1 || true
+if [[ ! -d "$ROOT_DIR/.godot/imported" || ! -f "$ROOT_DIR/assets/fonts/GowunBatang-Regular.ttf.import" || ! -f "$ROOT_DIR/assets/sprites/player/player_sheet.png.import" || ! -f "$ROOT_DIR/assets/story/ch01_intro.jpg.import" || ! -f "$ROOT_DIR/assets/sprites/player_gothic/cloak_wet_robe.png.import" || ! -f "$ROOT_DIR/assets/backgrounds/title_gothic_pool.png.import" || ! -f "$ROOT_DIR/assets/tiles/floor_ch01.png.import" ]]; then
+  "$BIN" --headless --audio-driver Dummy --import --path "$ROOT_DIR" >/dev/null 2>&1 || true
 fi
 
-"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase1.gd
-"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase2_ch01.gd
-"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase3_core.gd
-"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase4_zones23.gd
-"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase4_15a_visuals.gd
-"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase4_15c_cinematics.gd
-"$BIN" --headless --path "$ROOT_DIR" --script res://tests/verify_phase4_16_renewal.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase1.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase2_ch01.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase3_core.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_zones23.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_15a_visuals.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_15c_cinematics.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_16_renewal.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_17_polish.gd

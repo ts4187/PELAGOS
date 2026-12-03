@@ -101,7 +101,7 @@ func skip_or_close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_open or _just_opened:
+	if not is_open or _just_opened or _elapsed < 0.35:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()

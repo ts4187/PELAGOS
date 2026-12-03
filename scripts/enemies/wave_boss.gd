@@ -48,6 +48,16 @@ func _ready() -> void:
 	_boss_sprite.position = Vector2(0.0, -10.0)
 	_boss_sprite.z_index = 4
 	add_child(_boss_sprite)
+
+	var mirror := Sprite2D.new()
+	mirror.name = "BossMirrorSprite"
+	mirror.texture = _boss_sprite.texture
+	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mirror.position = Vector2(0.0, 178.0)
+	mirror.scale = Vector2(1.0, -0.55)
+	mirror.modulate = Color(0.55, 0.70, 0.74, 0.24)
+	mirror.z_index = -2
+	_boss_sprite.add_child(mirror)
 	GameState.boss_phase_changed.emit(1)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
 

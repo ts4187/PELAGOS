@@ -183,6 +183,41 @@ func _on_canvas_draw() -> void:
 			canvas.draw_arc(center, lerpf(6.0, 15.0, p), 0.0, TAU, 24, Color(line_c.r, line_c.g, line_c.b, 0.85 * (1.0 - p)), 1.6, true)
 			canvas.draw_circle(center, 5.0, Color.WHITE)
 
+	_draw_legend()
+
+
+func _draw_legend() -> void:
+	# Geometric legend drawn with canvas primitives (zero unsupported unicode glyphs like U+2726)
+	var ly := 644.0
+	var text_col := Color(0.86, 0.88, 0.86, 0.82)
+
+	# 1. Current position dot
+	canvas.draw_circle(Vector2(356.0, ly - 5.0), 4.5, Color.WHITE)
+	canvas.draw_string(FONT_REGULAR, Vector2(368.0, ly), "현재 위치", HORIZONTAL_ALIGNMENT_LEFT, 90.0, 14, text_col)
+
+	# 2. Memory bench warm circle
+	canvas.draw_circle(Vector2(474.0, ly - 5.0), 5.0, Color(0.95, 0.82, 0.56, 0.92))
+	canvas.draw_string(FONT_REGULAR, Vector2(486.0, ly), "기억의 창가", HORIZONTAL_ALIGNMENT_LEFT, 100.0, 14, text_col)
+
+	# 3. Boss diamond
+	var bc := Vector2(616.0, ly - 5.0)
+	var diamond := PackedVector2Array([bc + Vector2(0, -6), bc + Vector2(6, 0), bc + Vector2(0, 6), bc + Vector2(-6, 0), bc + Vector2(0, -6)])
+	canvas.draw_polyline(diamond, Color(0.92, 0.44, 0.40, 0.95), 1.8, true)
+	canvas.draw_string(FONT_REGULAR, Vector2(628.0, ly), "보스", HORIZONTAL_ALIGNMENT_LEFT, 60.0, 14, text_col)
+
+	# 4. Secret 4-point star (draw_colored_polygon instead of U+2726)
+	var sc := Vector2(704.0, ly - 5.0)
+	var star := PackedVector2Array([
+		sc + Vector2(0, -7), sc + Vector2(2.2, -2.2),
+		sc + Vector2(7, 0), sc + Vector2(2.2, 2.2),
+		sc + Vector2(0, 7), sc + Vector2(-2.2, 2.2),
+		sc + Vector2(-7, 0), sc + Vector2(-2.2, -2.2),
+	])
+	canvas.draw_colored_polygon(star, Color(0.95, 0.92, 0.78, 0.95))
+	canvas.draw_string(FONT_REGULAR, Vector2(716.0, ly), "비밀", HORIZONTAL_ALIGNMENT_LEFT, 60.0, 14, text_col)
+
+	canvas.draw_string(FONT_REGULAR, Vector2(786.0, ly), "|    M / Tab / ESC 닫기", HORIZONTAL_ALIGNMENT_LEFT, 180.0, 14, Color(0.82, 0.86, 0.86, 0.68))
+
 
 func _draw_fade_hline(x0: float, x1: float, y: float, max_a: float) -> void:
 	var segs := 28

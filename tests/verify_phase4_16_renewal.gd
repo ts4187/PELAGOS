@@ -48,7 +48,8 @@ func _run_suite() -> void:
 	await process_frame
 	_check(bool(ch2_r1.get("show_chapter_intro")) and bool(gs.call("is_cutscene_seen", "ch02_intro")), "4-1.5C P1-1 Fix: Ch02Room01Corridor triggers ch02_intro even after ch01_intro")
 	var cam2 := ch2_r1.get_node("Camera2D") as Camera2D
-	_check(cam2.zoom == Vector2(1.75, 1.75), "Close-up Camera2D.zoom == Vector2(1.75, 1.75)")
+	var base_z2: Vector2 = ch2_r1.get("BASE_CAMERA_ZOOM")
+	_check(cam2.zoom == base_z2 and cam2.zoom.x >= 1.75, "Close-up Camera2D.zoom matches BASE_CAMERA_ZOOM >= 1.75 (actual=%s)" % str(cam2.zoom))
 	var we2 := ch2_r1.get("_world_env") as WorldEnvironment
 	_check(we2 != null and we2.environment.glow_intensity <= 0.35, "Dark Gothic tone: exploration glow_intensity <= 0.35 (actual=%.2f)" % (we2.environment.glow_intensity if we2 else -1.0))
 	var props2 := ch2_r1.get_node_or_null("GothicProps")

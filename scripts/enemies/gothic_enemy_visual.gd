@@ -6,15 +6,28 @@ class_name GothicEnemyVisual
 
 
 static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, offset: Vector2) -> Sprite2D:
+	var tex := load(sheet_path) as Texture2D
 	var spr := Sprite2D.new()
 	spr.name = "GothicSprite"
-	spr.texture = load(sheet_path) as Texture2D
+	spr.texture = tex
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.region_enabled = true
 	spr.region_rect = Rect2(0, 0, frame_size, frame_size)
 	spr.position = offset
 	spr.z_index = 4
 	host.add_child(spr)
+
+	var mirror := Sprite2D.new()
+	mirror.name = "MirrorSprite"
+	mirror.texture = tex
+	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mirror.region_enabled = true
+	mirror.region_rect = Rect2(0, 0, frame_size, frame_size)
+	mirror.position = Vector2(0.0, float(frame_size) * 0.68)
+	mirror.scale = Vector2(1.0, -0.55)
+	mirror.modulate = Color(0.55, 0.70, 0.74, 0.24)
+	mirror.z_index = -2
+	spr.add_child(mirror)
 	return spr
 
 
@@ -23,13 +36,19 @@ static func update_sprite(spr: Sprite2D, frame_size: int, row: int, col: int, fl
 		return
 	spr.visible = not is_dead
 	spr.flip_h = flip_h
-	spr.region_rect = Rect2((col % 4) * frame_size, clampi(row, 0, 5) * frame_size, frame_size, frame_size)
+	var reg := Rect2((col % 4) * frame_size, clampi(row, 0, 5) * frame_size, frame_size, frame_size)
+	spr.region_rect = reg
 	if is_hit:
 		spr.modulate = Color(2.2, 2.2, 2.2, 1.0)
 	elif is_stunned:
 		spr.modulate = Color(0.85, 0.78, 0.55, 0.92)
 	else:
 		spr.modulate = Color.WHITE
+	var mirror := spr.get_node_or_null("MirrorSprite") as Sprite2D
+	if mirror:
+		mirror.visible = not is_dead
+		mirror.flip_h = flip_h
+		mirror.region_rect = reg
 
 
 static func draw_cross_glint(canvas: Node2D, pos: Vector2, progress: float, col: Color = Color(1.0, 0.92, 0.72, 0.98)) -> void:
