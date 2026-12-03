@@ -33,6 +33,7 @@ var _hit_flash_timer: float = 0.0
 var _anim_time: float = 0.0
 var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
+var _boss_sprite: Sprite2D = null
 
 
 func _ready() -> void:
@@ -40,6 +41,13 @@ func _ready() -> void:
 	boss_name = str(ch1.get("boss_name", "끝없이 밀려오는 물결"))
 	hp = max_hp
 	phase = 1
+	_boss_sprite = Sprite2D.new()
+	_boss_sprite.name = "GothicBossSprite"
+	_boss_sprite.texture = load("res://assets/sprites/bosses_gothic/wave_boss.png") as Texture2D
+	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_boss_sprite.position = Vector2(0.0, -10.0)
+	_boss_sprite.z_index = 4
+	add_child(_boss_sprite)
 	GameState.boss_phase_changed.emit(1)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
 
@@ -48,6 +56,11 @@ func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_update_vfx(delta)
+
+	if _boss_sprite:
+		_boss_sprite.visible = not is_defeated
+		_boss_sprite.position.y = -10.0 + sin(_anim_time * 2.4) * 5.0
+		_boss_sprite.modulate = Color(2.4, 2.4, 2.4, 1.0) if _hit_flash_timer > 0.0 else (Color(1.0, 0.82, 0.80, 1.0) if phase >= 2 else Color.WHITE)
 
 	if is_defeated or cinematic_paused:
 		queue_redraw()
@@ -300,8 +313,8 @@ func _draw() -> void:
 				draw_line(Vector2(-1180.0, local_y - band_h * 0.5), Vector2(-30.0, local_y - band_h * 0.5), border_col, 2.0, true)
 				draw_line(Vector2(-1180.0, local_y + band_h * 0.5), Vector2(-30.0, local_y + band_h * 0.5), border_col, 2.0, true)
 
-	# Giant monumental wave silhouette
-	if not is_defeated:
+	# Giant monumental wave silhouette (fallback only when gothic sprite missing)
+	if not is_defeated and (_boss_sprite == null or _boss_sprite.texture == null):
 		var sway_speed := 3.2 if phase == 2 else 2.2
 		var sway := sin(_anim_time * sway_speed) * (11.0 if phase == 2 else 8.0)
 		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash_timer > 0.0 else Color(0.031, 0.055, 0.078, 0.98)

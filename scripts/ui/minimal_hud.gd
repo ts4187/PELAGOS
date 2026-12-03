@@ -29,6 +29,10 @@ var _last_hp: int = 5
 var _pip_heal_progress: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0]
 var _shatter_sparks: Array[Dictionary] = []
 var _ecg_material: ShaderMaterial = null
+var _vial_full_tex: Texture2D = null
+var _vial_empty_tex: Texture2D = null
+var _vial_cracked_tex: Texture2D = null
+var _weapon_icons: Dictionary = {}
 
 var _vignette_alpha: float = 0.0
 var _vignette_decay: float = 2.5
@@ -63,8 +67,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_last_hp = GameState.hp
 	_sync_pip_array(GameState.max_hp)
+	_load_gothic_hud_textures()
 	_setup_ecg_shader()
 	GameState.stats_changed.connect(_refresh)
+	GameState.equipment_changed.connect(func(_s: String, _id: String) -> void: _refresh())
 	GameState.boss_stats_changed.connect(_on_boss_stats_changed)
 	GameState.boss_phase_changed.connect(_on_boss_phase_changed)
 	GameState.state_banner_changed.connect(_on_banner_changed)
@@ -77,6 +83,18 @@ func _ready() -> void:
 	_set_acq_visible(false)
 	demo_prompt.visible = false
 	_refresh()
+
+
+func _load_gothic_hud_textures() -> void:
+	_vial_full_tex = load("res://assets/ui/gothic_hud/vial_full.png") as Texture2D
+	_vial_empty_tex = load("res://assets/ui/gothic_hud/vial_empty.png") as Texture2D
+	_vial_cracked_tex = load("res://assets/ui/gothic_hud/vial_cracked.png") as Texture2D
+	_weapon_icons.clear()
+	for wid in WeaponData.WEAPON_ORDER:
+		var def := WeaponData.get_weapon(wid)
+		var t := load(str(def["icon"])) as Texture2D
+		if t:
+			_weapon_icons[wid] = t
 
 
 func _setup_ecg_shader() -> void:
@@ -193,7 +211,7 @@ func _update_ecg_uniforms() -> void:
 	_ecg_material.set_shader_parameter("progress", energy_ratio)
 	_ecg_material.set_shader_parameter("speed", 2.6 if low_hp else 1.25)
 	_ecg_material.set_shader_parameter("amp", 0.44 if low_hp else 0.32)
-	var col := Color(0.980, 0.439, 0.400, 0.96) if low_hp else Color(0.620, 0.961, 0.973, 0.96)
+	var col := Color(0.92, 0.36, 0.34, 0.96) if low_hp else Color(0.92, 0.74, 0.42, 0.96)
 	_ecg_material.set_shader_parameter("line_color", col)
 	var glow := (0.55 + 0.45 * sin(_anim_time * 6.0)) if can_focus else 0.0
 	_ecg_material.set_shader_parameter("pulse_glow", glow)
@@ -367,38 +385,37 @@ func _draw_hp_droplets() -> void:
 	var max_hp := maxi(1, GameState.max_hp)
 	var hp := clampi(GameState.hp, 0, max_hp)
 	var critical := hp <= 1
-	var fill_col := Color(0.980, 0.439, 0.400, 0.96) if critical else Color(0.620, 0.961, 0.973, 0.96)
+	var fill_col := Color(0.95, 0.38, 0.36, 0.96) if critical else Color(0.96, 0.84, 0.58, 0.98)
 
 	for i in range(max_hp):
 		var c := _get_pip_center(i)
 		var filled := i < hp
 		var breathe := 1.0 + (sin(_anim_time * (7.5 if critical else 3.2) + float(i) * 0.55) * (0.09 if critical else 0.04))
-		var hw := HP_PIP_SIZE.x * 0.46 * (breathe if filled else 1.0)
-		var hh := HP_PIP_SIZE.y * 0.48 * (breathe if filled else 1.0)
-		var poly := _build_droplet_polygon(c, hw, hh)
+		var sz := HP_PIP_SIZE * (breathe if filled else 1.0)
+		var rect := Rect2(c - sz * 0.5, sz)
 
-		if filled:
-			var fill_p: float = _pip_heal_progress[i] if i < _pip_heal_progress.size() else 1.0
-			# Soft outer glow
-			var glow := fill_col
-			glow.a = 0.24
-			overlay.draw_circle(c + Vector2(0.0, 2.0), hw * 1.45, glow)
-			# Droplet fill (scaled vertically on heal fill-up)
-			if fill_p < 0.99:
-				var empty_ring := Color(0.824, 0.910, 0.902, 0.28)
-				overlay.draw_polyline(poly + PackedVector2Array([poly[0]]), empty_ring, 1.3, true)
-				var scaled_poly := _build_droplet_polygon(c + Vector2(0.0, hh * (1.0 - fill_p)), hw * fill_p, hh * fill_p)
-				overlay.draw_colored_polygon(scaled_poly, fill_col)
+		if _vial_full_tex != null and _vial_cracked_tex != null:
+			if filled:
+				var tex := _vial_full_tex
+				overlay.draw_texture_rect(tex, rect, false, Color(1.0, 0.65, 0.60, 1.0) if critical else Color.WHITE)
 			else:
-				overlay.draw_colored_polygon(poly, fill_col)
-				# Luminous white inner highlight
-				overlay.draw_circle(c + Vector2(-1.5, 1.5), hw * 0.36, Color(1.0, 1.0, 1.0, 0.85))
+				var etex := _vial_cracked_tex if i == hp else (_vial_empty_tex if _vial_empty_tex else _vial_cracked_tex)
+				overlay.draw_texture_rect(etex, rect, false, Color(0.75, 0.78, 0.82, 0.65))
 		else:
-			# Cracked hollow droplet silhouette
-			var dim_col := Color(0.75, 0.86, 0.90, 0.26)
-			overlay.draw_polyline(poly + PackedVector2Array([poly[0]]), dim_col, 1.2, true)
-			overlay.draw_line(c + Vector2(-3.0, -2.5), c + Vector2(1.0, 1.0), dim_col, 1.1, true)
-			overlay.draw_line(c + Vector2(1.0, 1.0), c + Vector2(-1.5, 4.5), dim_col, 1.1, true)
+			var hw := sz.x * 0.46
+			var hh := sz.y * 0.48
+			var poly := _build_droplet_polygon(c, hw, hh)
+			if filled:
+				overlay.draw_colored_polygon(poly, fill_col)
+			else:
+				overlay.draw_polyline(poly + PackedVector2Array([poly[0]]), Color(0.75, 0.86, 0.90, 0.26), 1.2, true)
+
+	# Equipped weapon compact icon next to HP vials (y = 10..34 <= 52px)
+	var wtex: Texture2D = _weapon_icons.get(GameState.equipped_weapon, null)
+	if wtex != null:
+		var wrect := Rect2(168.0, 10.0, 24.0, 24.0)
+		overlay.draw_texture_rect(wtex, wrect, false, Color.WHITE)
+		overlay.draw_arc(Vector2(180.0, 22.0), 13.0, 0.0, TAU, 20, Color(0.86, 0.72, 0.44, 0.55), 1.1, true)
 
 	# Shatter sparks on HP loss
 	for sp in _shatter_sparks:

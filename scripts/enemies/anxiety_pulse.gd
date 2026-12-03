@@ -19,7 +19,10 @@ var _anim_time: float = 0.0
 var _cycle_timer: float = 1.6
 var _telegraph_timer: float = 0.0
 var _hit_flash: float = 0.0
+var _stun_timer: float = 0.0
+var _telegraph_glint_played: bool = false
 var _shards: Array[Dictionary] = []
+var _gothic_sprite: Sprite2D = null
 
 @onready var contact_area: Area2D = $ContactArea
 
@@ -28,23 +31,45 @@ func _ready() -> void:
 	_origin = global_position
 	hp = MAX_HP
 	contact_area.body_entered.connect(_on_contact_body_entered)
+	_gothic_sprite = GothicEnemyVisual.attach_sprite(self, "res://assets/sprites/enemies_gothic/pulse_choir_sheet.png", 80, Vector2.ZERO)
+
+
+func apply_stun(duration: float) -> void:
+	if is_dead:
+		return
+	_stun_timer = maxf(_stun_timer, duration)
+	_telegraph_timer = 0.0
+
+
+func is_stunned() -> bool:
+	return _stun_timer > 0.0
 
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
+	_stun_timer = maxf(0.0, _stun_timer - delta)
 	_update_shards(delta)
 
 	if is_dead:
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 5, 0, false, false, false, true)
 		queue_redraw()
 		if _shards.is_empty():
 			queue_free()
+		return
+
+	if _stun_timer > 0.0:
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 4, int(_anim_time * 6.0), false, _hit_flash > 0.0, true, false)
+		queue_redraw()
 		return
 
 	global_position.y = _origin.y + sin(_anim_time * TAU * 1.4) * 4.0
 
 	if _telegraph_timer > 0.0:
 		_telegraph_timer -= delta
+		if not _telegraph_glint_played and _telegraph_timer <= 0.16:
+			_telegraph_glint_played = true
+			GothicEnemyVisual.play_sfx("enemy_telegraph_flash", 0.05, -2.0)
 		if _telegraph_timer <= 0.0:
 			_fire_8way_pulse()
 			_cycle_timer = FIRE_CYCLE
@@ -54,7 +79,10 @@ func _physics_process(delta: float) -> void:
 		var near: bool = player != null and not bool(player.get("is_dead")) and player.global_position.distance_to(global_position) <= DETECT_RANGE
 		if _cycle_timer <= 0.0 or (near and _cycle_timer <= 1.4):
 			_telegraph_timer = TELEGRAPH_TIME
+			_telegraph_glint_played = false
 
+	var row := 2 if _telegraph_timer > 0.0 else 0
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 7.0), false, _hit_flash > 0.0, false, false)
 	queue_redraw()
 
 

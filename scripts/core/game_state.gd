@@ -14,6 +14,7 @@ signal memory_overlay_requested(chapter_index: int, page_index: int)
 signal cinematic_story_requested(cutscene_id: String, chapter_index: int, is_clear: bool)
 signal demo_completed_requested
 signal charm_changed(charm_id: String, enabled: bool)
+signal equipment_changed(slot_type: String, item_id: String)
 signal ability_unlocked(ability_id: String)
 signal room_visited(room_id: String)
 
@@ -123,6 +124,13 @@ var boss_intro_seen := {
 }
 var cutscenes_seen: Array[String] = []
 
+var unlocked_weapons: Array[String] = ["rapier"]
+var equipped_weapon: String = "rapier"
+var unlocked_lanterns: Array[String] = ["glass_lantern"]
+var equipped_lantern: String = "glass_lantern"
+var unlocked_cloaks: Array[String] = ["wet_robe"]
+var equipped_cloak: String = "wet_robe"
+
 var read_memory_pages: Array[String] = []
 var visited_rooms: Array[String] = []
 var broken_walls: Array[String] = []
@@ -131,6 +139,8 @@ var respawn_room_id: String = "ch01_01"
 var respawn_spawn_name: String = "DefaultSpawn"
 var current_room_id: String = "ch01_01"
 var master_volume: float = 1.0
+var bgm_volume: float = 0.85
+var sfx_volume: float = 1.0
 var chapter_intro_shown: bool = false
 
 var story_data: Dictionary = {}
@@ -171,11 +181,16 @@ func save_settings() -> void:
 		"shake_scale": HitFeel.shake_scale if is_instance_valid(HitFeel) else 1.0,
 		"vibration_enabled": HitFeel.vibration_enabled if is_instance_valid(HitFeel) else true,
 		"master_volume": master_volume,
+		"bgm_volume": bgm_volume,
+		"sfx_volume": sfx_volume,
 	}
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(payload, "\t"))
 		file.close()
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("apply_volumes", master_volume, bgm_volume, sfx_volume)
 
 
 func load_settings() -> bool:
@@ -186,9 +201,14 @@ func load_settings() -> bool:
 	if not (parsed is Dictionary):
 		return false
 	master_volume = clampf(float(parsed.get("master_volume", 1.0)), 0.0, 1.0)
+	bgm_volume = clampf(float(parsed.get("bgm_volume", 0.85)), 0.0, 1.0)
+	sfx_volume = clampf(float(parsed.get("sfx_volume", 1.0)), 0.0, 1.0)
 	if is_instance_valid(HitFeel):
 		HitFeel.shake_scale = float(parsed.get("shake_scale", 1.0))
 		HitFeel.vibration_enabled = bool(parsed.get("vibration_enabled", true))
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("apply_volumes", master_volume, bgm_volume, sfx_volume)
 	return true
 
 
@@ -300,6 +320,12 @@ func start_new_journey(slot: int = -1) -> void:
 		"ch_03_signal": false,
 	}
 	cutscenes_seen.clear()
+	unlocked_weapons = ["rapier"]
+	equipped_weapon = "rapier"
+	unlocked_lanterns = ["glass_lantern"]
+	equipped_lantern = "glass_lantern"
+	unlocked_cloaks = ["wet_robe"]
+	equipped_cloak = "wet_robe"
 	read_memory_pages.clear()
 	visited_rooms.clear()
 	broken_walls.clear()
@@ -512,6 +538,100 @@ func is_cutscene_seen(cutscene_id: String) -> bool:
 	return cutscene_id in cutscenes_seen
 
 
+func is_weapon_unlocked(weapon_id: String) -> bool:
+	return weapon_id in unlocked_weapons
+
+
+func unlock_weapon(weapon_id: String, auto_equip: bool = true) -> void:
+	if not WeaponData.WEAPONS.has(weapon_id):
+		return
+	if weapon_id not in unlocked_weapons:
+		unlocked_weapons.append(weapon_id)
+	if auto_equip:
+		equip_weapon(weapon_id)
+	else:
+		save_game()
+
+
+func equip_weapon(weapon_id: String) -> bool:
+	if not WeaponData.WEAPONS.has(weapon_id) or not is_weapon_unlocked(weapon_id):
+		return false
+	equipped_weapon = weapon_id
+	equipment_changed.emit("weapon", weapon_id)
+	stats_changed.emit()
+	save_game()
+	return true
+
+
+func cycle_weapon(dir: int = 1) -> String:
+	if unlocked_weapons.size() <= 1:
+		return equipped_weapon
+	var idx := unlocked_weapons.find(equipped_weapon)
+	if idx == -1:
+		idx = 0
+	var next_idx := (idx + dir + unlocked_weapons.size()) % unlocked_weapons.size()
+	var next_id := unlocked_weapons[next_idx]
+	equip_weapon(next_id)
+	return next_id
+
+
+func is_lantern_unlocked(lantern_id: String) -> bool:
+	return lantern_id in unlocked_lanterns
+
+
+func unlock_lantern(lantern_id: String, auto_equip: bool = false) -> void:
+	if not WeaponData.LANTERNS.has(lantern_id):
+		return
+	if lantern_id not in unlocked_lanterns:
+		unlocked_lanterns.append(lantern_id)
+	if auto_equip:
+		equip_lantern(lantern_id)
+	else:
+		save_game()
+
+
+func equip_lantern(lantern_id: String) -> bool:
+	if not WeaponData.LANTERNS.has(lantern_id) or not is_lantern_unlocked(lantern_id):
+		return false
+	equipped_lantern = lantern_id
+	equipment_changed.emit("lantern", lantern_id)
+	stats_changed.emit()
+	save_game()
+	return true
+
+
+func is_cloak_unlocked(cloak_id: String) -> bool:
+	return cloak_id in unlocked_cloaks
+
+
+func unlock_cloak(cloak_id: String, auto_equip: bool = false) -> void:
+	if not WeaponData.CLOAKS.has(cloak_id):
+		return
+	if cloak_id not in unlocked_cloaks:
+		unlocked_cloaks.append(cloak_id)
+	if auto_equip:
+		equip_cloak(cloak_id)
+	else:
+		save_game()
+
+
+func equip_cloak(cloak_id: String) -> bool:
+	if not WeaponData.CLOAKS.has(cloak_id) or not is_cloak_unlocked(cloak_id):
+		return false
+	equipped_cloak = cloak_id
+	equipment_changed.emit("cloak", cloak_id)
+	stats_changed.emit()
+	save_game()
+	return true
+
+
+func unlock_all_equipment_for_test() -> void:
+	unlocked_weapons = WeaponData.WEAPON_ORDER.duplicate()
+	unlocked_lanterns = WeaponData.LANTERN_ORDER.duplicate()
+	unlocked_cloaks = WeaponData.CLOAK_ORDER.duplicate()
+	stats_changed.emit()
+
+
 func mark_memory_read(chapter_index: int, page_index: int) -> void:
 	var key := "ch_%02d_%d" % [chapter_index, page_index]
 	if key not in read_memory_pages:
@@ -544,6 +664,12 @@ func save_game(slot: int = -1) -> void:
 		"abilities": abilities,
 		"unlocked_charms": unlocked_charms,
 		"equipped_charms": equipped_charms,
+		"unlocked_weapons": unlocked_weapons,
+		"equipped_weapon": equipped_weapon,
+		"unlocked_lanterns": unlocked_lanterns,
+		"equipped_lantern": equipped_lantern,
+		"unlocked_cloaks": unlocked_cloaks,
+		"equipped_cloak": equipped_cloak,
 		"boss_defeated": boss_defeated,
 		"boss_intro_seen": boss_intro_seen,
 		"cutscenes_seen": cutscenes_seen,
@@ -611,6 +737,37 @@ func _apply_save_dict(parsed: Dictionary) -> void:
 						equipped_charms.append(k)
 	_sync_charm_mirror()
 
+	# Equipment (v4 with v3 backward-compatible defaults)
+	unlocked_weapons = ["rapier"]
+	var saved_wpns = parsed.get("unlocked_weapons", [])
+	if saved_wpns is Array:
+		for w in saved_wpns:
+			var ws := str(w)
+			if WeaponData.WEAPONS.has(ws) and ws not in unlocked_weapons:
+				unlocked_weapons.append(ws)
+	var eq_w := str(parsed.get("equipped_weapon", "rapier"))
+	equipped_weapon = eq_w if eq_w in unlocked_weapons else "rapier"
+
+	unlocked_lanterns = ["glass_lantern"]
+	var saved_lants = parsed.get("unlocked_lanterns", [])
+	if saved_lants is Array:
+		for l in saved_lants:
+			var ls := str(l)
+			if WeaponData.LANTERNS.has(ls) and ls not in unlocked_lanterns:
+				unlocked_lanterns.append(ls)
+	var eq_l := str(parsed.get("equipped_lantern", "glass_lantern"))
+	equipped_lantern = eq_l if eq_l in unlocked_lanterns else "glass_lantern"
+
+	unlocked_cloaks = ["wet_robe"]
+	var saved_cloaks = parsed.get("unlocked_cloaks", [])
+	if saved_cloaks is Array:
+		for c in saved_cloaks:
+			var cs := str(c)
+			if WeaponData.CLOAKS.has(cs) and cs not in unlocked_cloaks:
+				unlocked_cloaks.append(cs)
+	var eq_c := str(parsed.get("equipped_cloak", "wet_robe"))
+	equipped_cloak = eq_c if eq_c in unlocked_cloaks else "wet_robe"
+
 	var saved_bosses = parsed.get("boss_defeated", {})
 	if saved_bosses is Dictionary:
 		for k in boss_defeated.keys():
@@ -664,3 +821,6 @@ func _apply_save_dict(parsed: Dictionary) -> void:
 	stats_changed.emit()
 	for k in CHARM_ORDER:
 		charm_changed.emit(k, is_charm_equipped(k))
+	equipment_changed.emit("weapon", equipped_weapon)
+	equipment_changed.emit("lantern", equipped_lantern)
+	equipment_changed.emit("cloak", equipped_cloak)

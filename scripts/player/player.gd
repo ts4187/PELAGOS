@@ -102,16 +102,23 @@ var _land_timer: float = 0.0
 var _was_on_floor: bool = true
 var _focus_timer: float = 0.0
 var _muzzle_flash_timer: float = 0.0
+var _dagger_followup_timer: float = 0.0
+var _footstep_timer: float = 0.0
 var _bob_time: float = 0.0
 var _near_bench: bool = false
 var _bench_room_id: String = ""
 var _current_anim: String = "idle"
 var _ripple_tex: Texture2D = null
 var _spark_tex: Texture2D = null
+var _lantern_sheet_tex: Texture2D = null
+var _weapon_sheet_tex: Texture2D = null
 
 @onready var melee_area: Area2D = $MeleeArea
 @onready var melee_shape: CollisionShape2D = $MeleeArea/CollisionShape2D
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var cloak_sprite: Sprite2D = $CloakSprite
+@onready var lantern_sprite: Sprite2D = $LanternSprite
+@onready var weapon_sprite: Sprite2D = $WeaponSprite
 @onready var chest_core: Sprite2D = $ChestCore
 @onready var wall_slide_particles: CPUParticles2D = $WallSlideParticles
 @onready var focus_particles: CPUParticles2D = $FocusParticles
@@ -122,6 +129,8 @@ func _ready() -> void:
 		melee_shape.shape = melee_shape.shape.duplicate()
 	if not GameState.charm_changed.is_connected(_on_charm_changed):
 		GameState.charm_changed.connect(_on_charm_changed)
+	if not GameState.equipment_changed.is_connected(_on_equipment_changed):
+		GameState.equipment_changed.connect(_on_equipment_changed)
 	_apply_melee_reach()
 	_setup_visuals()
 
@@ -129,6 +138,8 @@ func _ready() -> void:
 func _setup_visuals() -> void:
 	_ripple_tex = load("res://assets/vfx/ripple_ring.png") as Texture2D
 	_spark_tex = load("res://assets/vfx/impact_spark.png") as Texture2D
+	_lantern_sheet_tex = load("res://assets/sprites/player_gothic/lantern_layers.png") as Texture2D
+	_weapon_sheet_tex = load("res://assets/sprites/player_gothic/weapons_sheet.png") as Texture2D
 	var soft_tex := load("res://assets/vfx/soft_particle.png") as Texture2D
 
 	if chest_core:
@@ -154,6 +165,43 @@ func _setup_visuals() -> void:
 		animated_sprite.sprite_frames = _build_sprite_frames()
 		animated_sprite.play("idle")
 		_current_anim = "idle"
+		# Legacy silhouette stays synced for state queries; 3-layer Gothic Pixel Paperdoll renders on top
+		animated_sprite.self_modulate.a = 0.0
+
+	_apply_equipment_visuals()
+
+
+func _apply_equipment_visuals() -> void:
+	var cloak_def := WeaponData.get_cloak(GameState.equipped_cloak)
+	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
+	var weapon_def := WeaponData.get_weapon(GameState.equipped_weapon)
+
+	if cloak_sprite:
+		var ctex := load(str(cloak_def["sheet"])) as Texture2D
+		if ctex:
+			cloak_sprite.texture = ctex
+			cloak_sprite.region_enabled = true
+	if lantern_sprite and _lantern_sheet_tex:
+		lantern_sprite.texture = _lantern_sheet_tex
+		lantern_sprite.region_enabled = true
+		var lrow := int(lantern_def["sheet_row"])
+		lantern_sprite.region_rect = Rect2(0, lrow * 64, 64, 64)
+	if weapon_sprite and _weapon_sheet_tex:
+		weapon_sprite.texture = _weapon_sheet_tex
+		weapon_sprite.region_enabled = true
+		var wrow := int(weapon_def["sheet_row"])
+		weapon_sprite.region_rect = Rect2(0, wrow * 64, 64, 64)
+
+
+func _on_equipment_changed(_slot_type: String, _item_id: String) -> void:
+	_apply_equipment_visuals()
+	_apply_melee_reach()
+
+
+func _play_sfx(sfx_id: String, jitter: float = 0.05, vol_db: float = 0.0) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("play_sfx", sfx_id, jitter, vol_db)
 
 
 func _build_sprite_frames() -> SpriteFrames:
@@ -228,48 +276,82 @@ func _resolve_anim_state() -> String:
 	return "idle"
 
 
+func _get_gothic_cloak_row(anim_state: String) -> int:
+	match anim_state:
+		"idle": return 0
+		"run": return 1
+		"jump_rise": return 2
+		"fall": return 3
+		"land": return 4
+		"dash": return 5
+		"melee_side", "melee_up", "melee_down", "shoot": return 6
+		"wall_slide": return 7
+		"focus_heal": return 8
+		"hurt", "death": return 9
+		_: return 0
+
+
 func _update_visuals(delta: float) -> void:
 	var target_anim := _resolve_anim_state()
+	var blink_hidden := _invuln_timer > 0.0 and int(_invuln_timer * 20.0) % 2 == 0 and not is_dead
+	var sprite_mod := Color(0.55, 0.72, 0.80, 0.45) if is_dead else (Color(2.4, 2.4, 2.4, 1.0) if _hit_flash_timer > 0.0 else Color.WHITE)
+
 	if animated_sprite:
 		animated_sprite.flip_h = (facing == -1)
 		if target_anim != _current_anim:
 			_current_anim = target_anim
 			if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(_current_anim):
 				animated_sprite.play(_current_anim)
-
-		var blink_hidden := _invuln_timer > 0.0 and int(_invuln_timer * 20.0) % 2 == 0 and not is_dead
 		animated_sprite.visible = not blink_hidden
-		if is_dead:
-			animated_sprite.modulate = Color(0.55, 0.72, 0.80, 0.45)
-		elif _hit_flash_timer > 0.0:
-			animated_sprite.modulate = Color(2.4, 2.4, 2.4, 1.0)
-		else:
-			animated_sprite.modulate = Color.WHITE
+		animated_sprite.modulate = sprite_mod
 
-	var palette: Dictionary = ChapterTheme.get_palette() if is_instance_valid(ChapterTheme) else {}
-	var core_col: Color = palette.get("player_core", Color(0.910, 1.0, 1.0, 1.0))
+	var anim_col := (animated_sprite.frame % 6) if animated_sprite else 0
+	var cloak_row := _get_gothic_cloak_row(_current_anim)
+	if cloak_sprite:
+		cloak_sprite.visible = not blink_hidden
+		cloak_sprite.flip_h = (facing == -1)
+		cloak_sprite.modulate = sprite_mod
+		cloak_sprite.region_rect = Rect2(anim_col * 64, cloak_row * 64, 64, 64)
+
+	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
+	var lantern_col: Color = lantern_def.get("light_color", Color(0.95, 0.72, 0.40, 1.0))
+	if lantern_sprite:
+		lantern_sprite.visible = not blink_hidden and not is_dead
+		lantern_sprite.flip_h = (facing == -1)
+		lantern_sprite.position = Vector2(-facing * 6.0, -10.0)
+		lantern_sprite.modulate = sprite_mod
+		var lcol := int(_bob_time * 6.0) % 4
+		lantern_sprite.region_rect = Rect2(lcol * 64, int(lantern_def["sheet_row"]) * 64, 64, 64)
+
+	var weapon_def := WeaponData.get_weapon(GameState.equipped_weapon)
+	if weapon_sprite:
+		weapon_sprite.visible = not blink_hidden and not is_dead
+		weapon_sprite.flip_h = (facing == -1)
+		weapon_sprite.position = Vector2(facing * 6.0, -10.0)
+		weapon_sprite.modulate = sprite_mod
+		var wcol := 2 if _melee_active_timer > 0.0 else (1 if _melee_startup_timer > 0.0 else (int(_bob_time * 6.0) % 2))
+		weapon_sprite.region_rect = Rect2(wcol * 64, int(weapon_def["sheet_row"]) * 64, 64, 64)
 
 	if chest_core:
-		var blink_hidden := _invuln_timer > 0.0 and int(_invuln_timer * 20.0) % 2 == 0 and not is_dead
 		chest_core.visible = (not is_dead) and (not blink_hidden)
 		var pulse := 1.0 + sin(_bob_time * 4.5) * 0.14
-		chest_core.scale = Vector2.ONE * (0.28 * pulse)
-		chest_core.modulate = Color(core_col.r * 1.15, core_col.g * 1.15, core_col.b * 1.15, 0.92)
+		chest_core.scale = Vector2.ONE * (0.30 * pulse)
+		chest_core.modulate = Color(lantern_col.r * 1.15, lantern_col.g * 1.15, lantern_col.b * 1.15, 0.78)
 		if _dash_timer > 0.0:
 			chest_core.position = Vector2(4.0 * facing, 0.0)
 		elif _land_timer > 0.0:
-			chest_core.position = Vector2(0.0, 5.0)
+			chest_core.position = Vector2(-facing * 5.0, 5.0)
 		else:
-			chest_core.position = Vector2(0.0, 2.0)
+			chest_core.position = Vector2(-facing * 6.0, 0.0)
 
 	if wall_slide_particles:
 		wall_slide_particles.emitting = _is_wall_sliding and not is_dead
 		wall_slide_particles.position = Vector2(-facing * 11.0, 0.0)
-		wall_slide_particles.color = core_col
+		wall_slide_particles.color = lantern_col
 
 	if focus_particles:
 		focus_particles.emitting = _focus_timer > 0.0 and not is_dead
-		focus_particles.color = core_col
+		focus_particles.color = lantern_col
 
 	# Wave Dash afterimages (35ms interval, max 4 layers)
 	if _dash_timer > 0.0 and _dash_ghost_count < DASH_GHOST_MAX:
@@ -277,7 +359,7 @@ func _update_visuals(delta: float) -> void:
 		if _dash_ghost_timer <= 0.0:
 			_dash_ghost_timer = DASH_GHOST_INTERVAL
 			_dash_ghost_count += 1
-			_spawn_dash_ghost(core_col)
+			_spawn_dash_ghost(lantern_col)
 
 
 func _spawn_dash_ghost(tint: Color) -> void:
@@ -325,20 +407,22 @@ func _spawn_slash_vfx() -> void:
 	var host := get_parent()
 	if host == null:
 		return
-	var palette: Dictionary = ChapterTheme.get_palette() if is_instance_valid(ChapterTheme) else {}
-	var core_col: Color = palette.get("player_core", Color("9EF5F8"))
+	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
+	var tint_col: Color = lantern_def.get("light_color", Color(0.95, 0.72, 0.40, 1.0))
+	var wdef := get_weapon_def()
 	var reach_mult := get_melee_reach_multiplier()
 	var slash := SLASH_EFFECT_SCENE.instantiate() as Node2D
 	if slash == null:
 		return
 	host.add_child(slash)
-	slash.setup(global_position + _melee_dir * (34.0 * reach_mult), _melee_dir, reach_mult, core_col)
+	slash.setup(global_position + _melee_dir * (34.0 * reach_mult), _melee_dir, reach_mult, tint_col, str(wdef["slash_tex"]))
 	_active_slash = slash
+	_play_sfx(str(wdef["swing_sfx"]), 0.06, -2.0)
 
 
 func _spawn_melee_impact(world_pos: Vector2) -> void:
-	var palette: Dictionary = ChapterTheme.get_palette() if is_instance_valid(ChapterTheme) else {}
-	var core_col: Color = palette.get("player_core", Color("9EF5F8"))
+	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
+	var core_col: Color = lantern_def.get("light_color", Color(0.95, 0.72, 0.40, 1.0))
 	if is_instance_valid(_active_slash) and _active_slash.has_method("spawn_impact_burst"):
 		_active_slash.spawn_impact_burst(world_pos, core_col)
 		return
@@ -365,8 +449,25 @@ func _on_charm_changed(charm_id: String, _enabled: bool) -> void:
 		_apply_melee_reach()
 
 
+func get_weapon_def() -> Dictionary:
+	return WeaponData.get_weapon(GameState.equipped_weapon)
+
+
+func get_melee_damage() -> float:
+	return float(get_weapon_def()["damage"])
+
+
+func get_melee_startup() -> float:
+	return float(get_weapon_def()["startup"])
+
+
+func get_melee_cooldown() -> float:
+	return float(get_weapon_def()["cooldown"])
+
+
 func get_melee_reach_multiplier() -> float:
-	return MELEE_LONG_WAVE_MULT if GameState.is_charm_equipped("long_wave") else 1.0
+	var base_mult := float(get_weapon_def()["reach_mult"])
+	return base_mult * (MELEE_LONG_WAVE_MULT if GameState.is_charm_equipped("long_wave") else 1.0)
 
 
 func get_melee_radius() -> float:
@@ -430,6 +531,14 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 
+	# Quick weapon swap (Q / E)
+	if Input.is_action_just_pressed("swap_weapon_next"):
+		GameState.cycle_weapon(1)
+		_play_sfx("ui_move", 0.04, -3.0)
+	elif Input.is_action_just_pressed("swap_weapon_prev"):
+		GameState.cycle_weapon(-1)
+		_play_sfx("ui_move", 0.04, -3.0)
+
 	var input_x := Input.get_axis("move_left", "move_right")
 	if input_x != 0.0 and _dash_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
 		facing = 1 if input_x > 0.0 else -1
@@ -452,6 +561,7 @@ func _physics_process(delta: float) -> void:
 			if GameState.consume_energy(FOCUS_ENERGY_COST):
 				GameState.heal(1)
 				_spawn_ripple_ring(global_position + Vector2(0.0, 6.0), 0.25, 1.05, 0.28, Color("E8FFFF"))
+				_play_sfx("focus_complete", 0.03, 0.0)
 				HitFeel.trigger_shake(2.5, 0.10)
 				HitFeel.trigger_vibration(0.2, 0.3, 0.06)
 	else:
@@ -470,6 +580,7 @@ func _physics_process(delta: float) -> void:
 		_dash_ghost_timer = 0.0
 		_dash_ghost_count = 0
 		velocity = Vector2(facing * DASH_SPEED, 0.0)
+		_play_sfx("dash_wave", 0.05, -1.0)
 		HitFeel.trigger_shake(2.0, 0.08, Vector2(-facing * 3.0, 0.0))
 
 	if _dash_timer > 0.0:
@@ -508,6 +619,7 @@ func _physics_process(delta: float) -> void:
 				_coyote_timer = 0.0
 				_jump_buffer_timer = 0.0
 				_is_pogo_bounce = false
+				_play_sfx("jump", 0.06, -3.0)
 			elif (_is_wall_sliding or (not is_on_floor() and is_on_wall())) and bool(GameState.abilities.get("pulse_echo", false)):
 				var nx := wall_n.x if absf(wall_n.x) > 0.1 else float(-facing)
 				try_wall_jump(nx)
@@ -531,11 +643,22 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Detect landing transition for land animation + subtle ripple
+	# Footstep cadence on floor
 	var now_on_floor := is_on_floor()
+	if now_on_floor and absf(velocity.x) > 60.0 and _dash_timer <= 0.0:
+		_footstep_timer -= delta
+		if _footstep_timer <= 0.0:
+			_footstep_timer = 0.28
+			var step_sfx := "step_wet" if (is_instance_valid(ChapterTheme) and ChapterTheme.current_chapter == 1) else "step_stone"
+			_play_sfx(step_sfx, 0.08, -8.0)
+	else:
+		_footstep_timer = 0.08
+
+	# Detect landing transition for land animation + subtle ripple + SFX
 	if not _was_on_floor and now_on_floor:
 		_land_timer = LAND_ANIM_DURATION
 		_spawn_ripple_ring(global_position + Vector2(0.0, 18.0), 0.16, 0.52, 0.18, Color(0.75, 0.96, 0.98, 0.70))
+		_play_sfx("land_heavy", 0.06, -4.0)
 	_was_on_floor = now_on_floor
 
 	_update_visuals(delta)
@@ -551,6 +674,7 @@ func try_air_leap() -> bool:
 	_is_pogo_bounce = false
 	_air_leap_vfx_timer = 0.28
 	_spawn_ripple_ring(global_position + Vector2(0.0, 18.0), 0.20, 0.85, 0.24, Color("8CC8F5"))
+	_play_sfx("jump", 0.08, -2.0)
 	HitFeel.trigger_shake(1.2, 0.05)
 	return true
 
@@ -567,6 +691,7 @@ func try_wall_jump(wall_normal_x: float) -> bool:
 	_is_pogo_bounce = false
 	_wall_jump_vfx_timer = 0.26
 	_wall_jump_vfx_dir = dir_x
+	_play_sfx("jump", 0.06, -2.0)
 	HitFeel.trigger_shake(1.5, 0.06, Vector2(dir_x * 2.0, -1.5))
 	return true
 
@@ -585,8 +710,17 @@ func _tick_timers(delta: float) -> void:
 		if _melee_startup_timer <= 0.0:
 			_melee_active_timer = MELEE_ACTIVE_TIME
 			_spawn_slash_vfx()
+			if bool(get_weapon_def().get("double_hit", false)):
+				_dagger_followup_timer = 0.08
 	elif _melee_active_timer > 0.0:
 		_melee_active_timer = maxf(0.0, _melee_active_timer - delta)
+	if _dagger_followup_timer > 0.0:
+		_dagger_followup_timer = maxf(0.0, _dagger_followup_timer - delta)
+		if _dagger_followup_timer <= 0.0:
+			_melee_hit_targets.clear()
+			_melee_active_timer = maxf(_melee_active_timer, 0.05)
+			_spawn_slash_vfx()
+			_check_melee_hits()
 	_shoot_cd_timer = maxf(0.0, _shoot_cd_timer - delta)
 	_shoot_anim_timer = maxf(0.0, _shoot_anim_timer - delta)
 	_echo_shot_timer = maxf(0.0, _echo_shot_timer - delta)
@@ -598,9 +732,10 @@ func _tick_timers(delta: float) -> void:
 
 
 func _start_melee(forced_dir: Vector2 = Vector2.ZERO) -> void:
-	_melee_cd_timer = MELEE_COOLDOWN
-	_melee_startup_timer = MELEE_STARTUP_TIME
+	_melee_cd_timer = get_melee_cooldown()
+	_melee_startup_timer = get_melee_startup()
 	_melee_active_timer = 0.0
+	_dagger_followup_timer = 0.0
 	_melee_hit_targets.clear()
 
 	if forced_dir != Vector2.ZERO:
@@ -622,6 +757,7 @@ func _apply_pogo_rebound() -> void:
 	_coyote_timer = 0.0
 	_is_pogo_bounce = true
 	_spawn_ripple_ring(global_position + Vector2(0.0, 22.0), 0.22, 0.92, 0.22, Color("9EF5F8"))
+	_play_sfx("wpn_pogo_hit", 0.05, 0.0)
 
 
 func _on_melee_damage_landed(is_pogo: bool) -> void:
@@ -630,24 +766,57 @@ func _on_melee_damage_landed(is_pogo: bool) -> void:
 		_echo_shot_timer = ECHO_SHOT_DURATION
 
 
+func _trigger_hammer_shockwave(origin: Vector2, exclude_body: Node = null) -> void:
+	_play_sfx("wpn_hammer_slam", 0.04, 1.0)
+	_spawn_ripple_ring(origin, 0.35, 1.85, 0.28, Color(0.96, 0.78, 0.44, 0.95))
+	HitFeel.trigger_shake(4.5, 0.14, Vector2(0.0, 4.0))
+	var host := get_parent()
+	if host == null:
+		return
+	for child in host.get_children():
+		if child == self or child == exclude_body:
+			continue
+		if child is Node2D and (child as Node2D).global_position.distance_to(origin) <= 96.0:
+			if child.has_method("apply_damage"):
+				child.apply_damage(18.0, true)
+			if child.has_method("apply_stun"):
+				child.apply_stun(0.9)
+
+
 func _check_melee_hits() -> void:
+	var wdef := get_weapon_def()
+	var dmg := float(wdef["damage"])
+	var kb_mult := float(wdef["knockback_mult"])
+	var hitstop_ms := int(wdef["hitstop_ms"])
+	var is_axe := bool(wdef.get("shield_break", false))
+	var is_hammer := bool(wdef.get("shockwave", false))
+
 	for body in melee_area.get_overlapping_bodies():
 		if body in _melee_hit_targets:
 			continue
 		if body.has_method("apply_damage"):
 			_melee_hit_targets.append(body)
 			var is_pogo := _melee_dir == Vector2.DOWN
-			body.apply_damage(MELEE_DAMAGE, is_pogo)
+			if is_axe and body.has_method("shatter_shield"):
+				body.shatter_shield(1.5)
+				_play_sfx("wpn_axe_shatter", 0.04, 1.0)
+			body.apply_damage(dmg, is_pogo or is_axe)
 			_on_melee_damage_landed(is_pogo)
 			var hit_pos: Vector2 = (global_position + body.global_position) * 0.5 if body is Node2D else melee_area.global_position
 			_spawn_melee_impact(hit_pos)
+			if is_hammer:
+				if body.has_method("apply_stun"):
+					body.apply_stun(0.9)
+				_trigger_hammer_shockwave(hit_pos, body)
+			elif not is_pogo:
+				_play_sfx(str(wdef["hit_sfx"]), 0.06, 0.0)
 			if is_pogo:
 				_apply_pogo_rebound()
 				HitFeel.trigger_shake(3.0, 0.09, Vector2(0.0, -3.5))
 			else:
-				velocity.x -= _melee_dir.x * 110.0
-				HitFeel.trigger_shake(2.5, 0.06, -_melee_dir * 2.5)
-				HitFeel.trigger_hitstop(MELEE_HITSTOP_MS, 90)
+				velocity.x -= _melee_dir.x * 110.0 * kb_mult
+				HitFeel.trigger_shake(2.5 * kb_mult, 0.06, -_melee_dir * (2.5 * kb_mult))
+				HitFeel.trigger_hitstop(hitstop_ms, 90)
 		elif _melee_dir == Vector2.DOWN and body.is_in_group("pogoable"):
 			_melee_hit_targets.append(body)
 			_spawn_melee_impact(melee_area.global_position)
@@ -664,7 +833,8 @@ func _fire_light_shot() -> Area2D:
 	var dmg := get_shoot_damage(true)
 	var spd := get_shoot_speed()
 	var is_echo_boosted := dmg > SHOOT_DAMAGE * CLEAR_SHOT_MULT + 0.1 or (not GameState.is_charm_equipped("clear_shot") and dmg > SHOOT_DAMAGE + 0.1)
-	var rim_col := Color(0.96, 0.92, 0.65, 1.0) if is_echo_boosted else Color(0.55, 0.95, 0.96, 1.0)
+	var lantern_col: Color = WeaponData.get_lantern(GameState.equipped_lantern).get("light_color", Color(0.95, 0.72, 0.40, 1.0))
+	var rim_col := Color(0.98, 0.88, 0.56, 1.0) if is_echo_boosted else lantern_col
 	var bullet := BulletPool.spawn(
 		global_position + dir * 22.0 + Vector2(0.0, -4.0),
 		dir * spd,
@@ -675,6 +845,7 @@ func _fire_light_shot() -> Area2D:
 		4.0,
 		is_echo_boosted
 	)
+	_play_sfx("lantern_shot", 0.06, -2.0)
 	HitFeel.trigger_shake(0.8, 0.035, -dir * 1.5)
 	return bullet
 
@@ -724,11 +895,13 @@ func apply_player_damage(amount: int) -> bool:
 		velocity = Vector2.ZERO
 		HitFeel.trigger_player_death()
 		HitFeel.trigger_slowmo(0.25, 900)
+		_play_sfx("player_death", 0.02, 1.0)
 		_spawn_death_core_particles()
 		GameState.state_banner_changed.emit("기억의 불빛이 잠시 가라앉았습니다", "잠시 뒤 기억의 창가로 돌아갑니다 · R 키로 즉시 복귀", true)
 		player_died.emit()
 	else:
 		HitFeel.trigger_player_hit()
+		_play_sfx("player_hit", 0.05, 0.0)
 		velocity = Vector2(-facing * 220.0, -220.0)
 	return true
 

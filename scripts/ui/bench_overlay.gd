@@ -14,13 +14,15 @@ const LIST_BADGE_SIZE := 40.0
 const DETAIL_BADGE_SIZE := 96.0
 
 var is_open: bool = false
-var active_tab: int = 0  # 0: Charms, 1: Album, 2: Rest
+var active_tab: int = 0  # 0: Charms, 1: Album, 2: Rest, 3: Equipment
 var _charm_idx: int = 0
 var _album_idx: int = 0
+var _equip_idx: int = 0
 var _slot_error_timer: float = 0.0
 var _just_opened: bool = false
 var _equip_pop_scale: float = 1.0
 var _charm_textures: Dictionary = {}
+var _equip_textures: Dictionary = {}
 var _soft_halo_tex: Texture2D = null
 
 @onready var root_ctrl: Control = $Root
@@ -40,6 +42,7 @@ func _ready() -> void:
 	visible = false
 	root_ctrl.modulate.a = 0.0
 	_load_charm_textures()
+	_load_equipment_textures()
 	canvas.draw.connect(_on_canvas_draw)
 
 
@@ -51,6 +54,36 @@ func _load_charm_textures() -> void:
 		if tex != null:
 			_charm_textures[cid] = tex
 	_soft_halo_tex = load("res://assets/vfx/soft_particle.png") as Texture2D
+
+
+func _load_equipment_textures() -> void:
+	_equip_textures.clear()
+	for wid in WeaponData.WEAPON_ORDER:
+		var t := load(str(WeaponData.get_weapon(wid)["icon"])) as Texture2D
+		if t: _equip_textures["weapon:" + wid] = t
+	for lid in WeaponData.LANTERN_ORDER:
+		var t := load(str(WeaponData.get_lantern(lid)["icon"])) as Texture2D
+		if t: _equip_textures["lantern:" + lid] = t
+	for cid in WeaponData.CLOAK_ORDER:
+		var t := load(str(WeaponData.get_cloak(cid)["icon"])) as Texture2D
+		if t: _equip_textures["cloak:" + cid] = t
+
+
+func _get_equipment_entries() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for wid in WeaponData.WEAPON_ORDER:
+		list.append({"slot": "weapon", "id": wid, "def": WeaponData.get_weapon(wid)})
+	for lid in WeaponData.LANTERN_ORDER:
+		list.append({"slot": "lantern", "id": lid, "def": WeaponData.get_lantern(lid)})
+	for cid in WeaponData.CLOAK_ORDER:
+		list.append({"slot": "cloak", "id": cid, "def": WeaponData.get_cloak(cid)})
+	return list
+
+
+func _play_ui_sfx(id: String) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("play_sfx", id, 0.03, -3.0)
 
 
 func get_loaded_charm_badge_count() -> int:
@@ -71,6 +104,7 @@ func open_bench(room_id: String = "") -> void:
 	active_tab = 0
 	_charm_idx = 0
 	_album_idx = 0
+	_equip_idx = 0
 	_slot_error_timer = 0.0
 	_equip_pop_scale = 1.0
 	visible = true
@@ -96,7 +130,7 @@ func close_bench() -> void:
 
 
 func set_tab(tab_idx: int) -> void:
-	active_tab = clampi(tab_idx, 0, 2)
+	active_tab = clampi(tab_idx, 0, 3)
 	_sync_tab_visibility()
 	canvas.queue_redraw()
 
@@ -105,10 +139,11 @@ func _sync_tab_visibility() -> void:
 	var is_charms := active_tab == 0
 	var is_album := active_tab == 1
 	var is_rest := active_tab == 2
+	var is_equip := active_tab == 3
 
-	detail_name_lbl.visible = is_charms
-	detail_summary_lbl.visible = is_charms
-	detail_flavor_lbl.visible = is_charms
+	detail_name_lbl.visible = is_charms or is_equip
+	detail_summary_lbl.visible = is_charms or is_equip
+	detail_flavor_lbl.visible = is_charms or is_equip
 
 	album_title_lbl.visible = is_album
 	album_body_lbl.visible = is_album
@@ -121,6 +156,53 @@ func _sync_tab_visibility() -> void:
 		_refresh_charm_detail()
 	elif is_album:
 		_refresh_album_detail()
+	elif is_equip:
+		_refresh_equip_detail()
+
+
+func _refresh_equip_detail() -> void:
+	var entries := _get_equipment_entries()
+	if entries.is_empty():
+		return
+	_equip_idx = clampi(_equip_idx, 0, entries.size() - 1)
+	var e: Dictionary = entries[_equip_idx]
+	var slot_t: String = str(e["slot"])
+	var item_id: String = str(e["id"])
+	var def: Dictionary = e["def"]
+	var unlocked := _is_equip_unlocked(slot_t, item_id)
+	var slot_label := "오른손 무기" if slot_t == "weapon" else ("왼손 등불" if slot_t == "lantern" else "외투")
+	if unlocked:
+		detail_name_lbl.text = str(def.get("name", item_id))
+		detail_summary_lbl.text = "%s  ·  %s" % [slot_label, str(def.get("summary", ""))]
+		detail_flavor_lbl.text = "Space / Enter로 즉시 장착합니다. (전투 중 Q/E로 무기 빠른 교체)"
+	else:
+		detail_name_lbl.text = "미발견 %s" % slot_label
+		detail_summary_lbl.text = "구역 탐험 및 보스 격파를 통해 해금됩니다"
+		detail_flavor_lbl.text = "아직 회수하지 못한 장비입니다."
+
+
+func _is_equip_unlocked(slot_t: String, item_id: String) -> bool:
+	match slot_t:
+		"weapon": return GameState.is_weapon_unlocked(item_id)
+		"lantern": return GameState.is_lantern_unlocked(item_id)
+		"cloak": return GameState.is_cloak_unlocked(item_id)
+	return false
+
+
+func _is_equip_equipped(slot_t: String, item_id: String) -> bool:
+	match slot_t:
+		"weapon": return GameState.equipped_weapon == item_id
+		"lantern": return GameState.equipped_lantern == item_id
+		"cloak": return GameState.equipped_cloak == item_id
+	return false
+
+
+func _equip_entry(slot_t: String, item_id: String) -> bool:
+	match slot_t:
+		"weapon": return GameState.equip_weapon(item_id)
+		"lantern": return GameState.equip_lantern(item_id)
+		"cloak": return GameState.equip_cloak(item_id)
+	return false
 
 
 func _refresh_charm_detail() -> void:
@@ -179,10 +261,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("move_left"):
 		get_viewport().set_input_as_handled()
-		set_tab((active_tab + 2) % 3)
+		set_tab((active_tab + 3) % 4)
+		_play_ui_sfx("ui_move")
 	elif event.is_action_pressed("move_right"):
 		get_viewport().set_input_as_handled()
-		set_tab((active_tab + 1) % 3)
+		set_tab((active_tab + 1) % 4)
+		_play_ui_sfx("ui_move")
 	elif event.is_action_pressed("move_up"):
 		get_viewport().set_input_as_handled()
 		if active_tab == 0:
@@ -194,6 +278,12 @@ func _input(event: InputEvent) -> void:
 			_album_idx = (_album_idx - 1 + count) % count
 			_refresh_album_detail()
 			canvas.queue_redraw()
+		elif active_tab == 3:
+			var count := maxi(1, _get_equipment_entries().size())
+			_equip_idx = (_equip_idx - 1 + count) % count
+			_refresh_equip_detail()
+			canvas.queue_redraw()
+		_play_ui_sfx("ui_move")
 	elif event.is_action_pressed("move_down"):
 		get_viewport().set_input_as_handled()
 		if active_tab == 0:
@@ -205,6 +295,12 @@ func _input(event: InputEvent) -> void:
 			_album_idx = (_album_idx + 1) % count
 			_refresh_album_detail()
 			canvas.queue_redraw()
+		elif active_tab == 3:
+			var count := maxi(1, _get_equipment_entries().size())
+			_equip_idx = (_equip_idx + 1) % count
+			_refresh_equip_detail()
+			canvas.queue_redraw()
+		_play_ui_sfx("ui_move")
 	elif event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		if active_tab == 0:
@@ -213,10 +309,20 @@ func _input(event: InputEvent) -> void:
 				_slot_error_timer = 0.25
 			else:
 				_trigger_equip_pop()
+				_play_ui_sfx("ui_charm_equip")
 			_refresh_charm_detail()
 			canvas.queue_redraw()
 		elif active_tab == 2:
 			close_bench()
+		elif active_tab == 3:
+			var entries := _get_equipment_entries()
+			if _equip_idx >= 0 and _equip_idx < entries.size():
+				var e: Dictionary = entries[_equip_idx]
+				if _equip_entry(str(e["slot"]), str(e["id"])):
+					_trigger_equip_pop()
+					_play_ui_sfx("ui_charm_equip")
+				_refresh_equip_detail()
+				canvas.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -233,15 +339,15 @@ func _process(delta: float) -> void:
 
 
 func _on_canvas_draw() -> void:
-	var tab_names: Array[String] = ["부적", "기억 앨범", "쉬어가기"]
-	var tab_xs: Array[float] = [440.0, 640.0, 840.0]
+	var tab_names: Array[String] = ["부적", "기억 앨범", "쉬어가기", "장비"]
+	var tab_xs: Array[float] = [370.0, 550.0, 730.0, 910.0]
 
-	# Top 3-tab bar
-	for i in range(3):
+	# Top 4-tab bar
+	for i in range(4):
 		var col := Color.WHITE if i == active_tab else Color(0.824, 0.910, 0.902, 0.52)
-		canvas.draw_string(FONT_SERIF, Vector2(tab_xs[i] - 70.0, 86.0), tab_names[i], HORIZONTAL_ALIGNMENT_CENTER, 140.0, 24, col)
+		canvas.draw_string(FONT_SERIF, Vector2(tab_xs[i] - 70.0, 86.0), tab_names[i], HORIZONTAL_ALIGNMENT_CENTER, 140.0, 23, col)
 		if i == active_tab:
-			canvas.draw_line(Vector2(tab_xs[i] - 28.0, 102.0), Vector2(tab_xs[i] + 28.0, 102.0), Color(0.910, 1.0, 1.0, 0.95), 2.0, true)
+			canvas.draw_line(Vector2(tab_xs[i] - 28.0, 102.0), Vector2(tab_xs[i] + 28.0, 102.0), Color(0.95, 0.78, 0.46, 0.95), 2.0, true)
 
 	# Horizontal 1px light divider (y = 106, width 840)
 	_draw_fade_hline(220.0, 1060.0, 106.0, 0.80)
@@ -250,6 +356,54 @@ func _on_canvas_draw() -> void:
 		_draw_charms_tab()
 	elif active_tab == 1:
 		_draw_album_tab()
+	elif active_tab == 3:
+		_draw_equip_tab()
+
+
+func _draw_equip_tab() -> void:
+	_draw_fade_vline(640.0, 160.0, 626.0, 0.65)
+	var entries := _get_equipment_entries()
+	for i in range(entries.size()):
+		var e: Dictionary = entries[i]
+		var slot_t: String = str(e["slot"])
+		var item_id: String = str(e["id"])
+		var def: Dictionary = e["def"]
+		var unlocked := _is_equip_unlocked(slot_t, item_id)
+		var equipped := _is_equip_equipped(slot_t, item_id)
+		var selected := i == _equip_idx
+		var row_y := 162.0 + float(i) * 42.0
+
+		if selected:
+			canvas.draw_rect(Rect2(204.0, row_y - 18.0, 412.0, 36.0), Color(0.95, 0.74, 0.42, 0.10))
+			canvas.draw_line(Vector2(204.0, row_y - 12.0), Vector2(204.0, row_y + 12.0), Color(0.95, 0.78, 0.46, 0.95), 3.0, true)
+
+		var tex: Texture2D = _equip_textures.get(slot_t + ":" + item_id, null)
+		if tex:
+			var tint := Color.WHITE if unlocked else LOCKED_BADGE_TINT
+			canvas.draw_texture_rect(tex, Rect2(218.0, row_y - 15.0, 30.0, 30.0), false, tint)
+		if equipped:
+			canvas.draw_arc(Vector2(233.0, row_y), 17.0, 0.0, TAU, 20, Color(0.95, 0.78, 0.46, 0.92), 1.6, true)
+
+		var label_text := str(def.get("name", item_id)) if unlocked else "???"
+		var text_col := Color.WHITE if selected else (Color(0.88, 0.90, 0.88, 0.85) if unlocked else Color(0.824, 0.910, 0.902, 0.35))
+		canvas.draw_string(FONT_SERIF, Vector2(262.0, row_y + 6.0), label_text, HORIZONTAL_ALIGNMENT_LEFT, 290.0, 18, text_col)
+		if equipped:
+			canvas.draw_string(FONT_SEMIBOLD, Vector2(548.0, row_y + 5.0), "장착", HORIZONTAL_ALIGNMENT_RIGHT, 56.0, 13, Color(0.95, 0.78, 0.46, 0.95))
+
+	# Right large 96x96 preview icon
+	if _equip_idx >= 0 and _equip_idx < entries.size():
+		var sel: Dictionary = entries[_equip_idx]
+		var st: String = str(sel["slot"])
+		var sid: String = str(sel["id"])
+		var unlocked := _is_equip_unlocked(st, sid)
+		var equipped := _is_equip_equipped(st, sid)
+		var sz := DETAIL_BADGE_SIZE * _equip_pop_scale
+		var center := Vector2(880.0, 282.0)
+		if equipped:
+			canvas.draw_arc(center, sz * 0.5 + 4.0, 0.0, TAU, 28, Color(0.95, 0.78, 0.46, 0.92), 2.0, true)
+		var btex: Texture2D = _equip_textures.get(st + ":" + sid, null)
+		if btex:
+			canvas.draw_texture_rect(btex, Rect2(center - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), false, Color.WHITE if unlocked else LOCKED_BADGE_TINT)
 
 
 func _draw_charm_badge(cid: String, center: Vector2, size_px: float, unlocked: bool, equipped: bool) -> void:

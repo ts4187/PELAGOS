@@ -26,8 +26,29 @@ collision_mask = 5
 shape = SubResource("2")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
-z_index = 5
+z_index = 4
 position = Vector2(0, -8)
+
+[node name="CloakSprite" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = 5
+position = Vector2(0, -10)
+region_enabled = true
+region_rect = Rect2(0, 0, 64, 64)
+
+[node name="LanternSprite" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = 6
+position = Vector2(-6, -10)
+region_enabled = true
+region_rect = Rect2(0, 0, 64, 64)
+
+[node name="WeaponSprite" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = 7
+position = Vector2(6, -10)
+region_enabled = true
+region_rect = Rect2(0, 0, 64, 64)
 
 [node name="ChestCore" type="Sprite2D" parent="."]
 z_index = 6

@@ -32,6 +32,7 @@ var _chapter_num: int = 1
 var _boss_node: Node2D = null
 var _player_node: CharacterBody2D = null
 var _camera: Camera2D = null
+var _base_zoom: Vector2 = Vector2(1.75, 1.75)
 var _defeat_screen_pos: Vector2 = Vector2(920.0, 420.0)
 var _just_started: bool = false
 
@@ -68,6 +69,15 @@ func is_playing() -> bool:
 	return _mode != Mode.NONE
 
 
+func _capture_base_zoom(cam_node: Camera2D) -> void:
+	if is_instance_valid(cam_node):
+		var parent_room := get_parent()
+		if parent_room and parent_room.get("BASE_CAMERA_ZOOM") is Vector2:
+			_base_zoom = parent_room.get("BASE_CAMERA_ZOOM") as Vector2
+		else:
+			_base_zoom = cam_node.zoom
+
+
 func play_intro(boss_id: String, boss_name: String, chapter_num: int, boss_node: Node2D, player_node: CharacterBody2D, cam_node: Camera2D) -> void:
 	_boss_id = boss_id
 	_boss_name = boss_name
@@ -75,6 +85,7 @@ func play_intro(boss_id: String, boss_name: String, chapter_num: int, boss_node:
 	_boss_node = boss_node
 	_player_node = player_node
 	_camera = cam_node
+	_capture_base_zoom(cam_node)
 	_duration = get_intro_duration(boss_id)
 	_elapsed = 0.0
 	_mode = Mode.INTRO
@@ -98,6 +109,7 @@ func play_phase2(chapter_num: int, boss_node: Node2D, cam_node: Camera2D) -> voi
 	_chapter_num = chapter_num
 	_boss_node = boss_node
 	_camera = cam_node
+	_capture_base_zoom(cam_node)
 	_duration = PHASE2_DURATION
 	_elapsed = 0.0
 	_mode = Mode.PHASE2
@@ -106,6 +118,9 @@ func play_phase2(chapter_num: int, boss_node: Node2D, cam_node: Camera2D) -> voi
 	var hf := get_node_or_null("/root/HitFeel")
 	if hf:
 		hf.call("trigger_slowmo", 0.35, 400)
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("play_sfx", "boss_phase2_drop", 0.02, 0.0)
 
 	_layer.visible = true
 	_canvas.queue_redraw()
@@ -116,6 +131,7 @@ func play_defeat(boss_id: String, chapter_num: int, defeat_world_pos: Vector2, p
 	_chapter_num = chapter_num
 	_player_node = player_node
 	_camera = cam_node
+	_capture_base_zoom(cam_node)
 	_duration = DEFEAT_DURATION
 	_elapsed = 0.0
 	_mode = Mode.DEFEAT
@@ -123,13 +139,16 @@ func play_defeat(boss_id: String, chapter_num: int, defeat_world_pos: Vector2, p
 
 	if is_instance_valid(_camera):
 		var cam_pos := _camera.global_position
-		_defeat_screen_pos = Vector2(640.0, 360.0) + (defeat_world_pos - cam_pos)
+		_defeat_screen_pos = Vector2(640.0, 360.0) + (defeat_world_pos - cam_pos) * _base_zoom
 	else:
 		_defeat_screen_pos = Vector2(920.0, 380.0)
 
 	var hf := get_node_or_null("/root/HitFeel")
 	if hf:
 		hf.call("trigger_slowmo", 0.35, 1100)
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("play_sfx", "enemy_death_purify", 0.02, 1.0)
 
 	_layer.visible = true
 	_canvas.queue_redraw()
@@ -142,7 +161,8 @@ func skip_current() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _mode == Mode.NONE or _just_started:
+	# 4-1.5C P2-1 Fix: Never intercept player jump/input during active Phase 2 combat transition!
+	if _mode == Mode.NONE or _mode == Mode.PHASE2 or _just_started:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("jump") or event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
@@ -162,16 +182,13 @@ func _process(delta: float) -> void:
 		Mode.INTRO:
 			if is_instance_valid(_camera):
 				var zoom_t := sin(p * PI)
-				var z := lerpf(1.0, 1.12, zoom_t)
-				_camera.zoom = Vector2(z, z)
+				_camera.zoom = _base_zoom * lerpf(1.0, 1.12, zoom_t)
 		Mode.PHASE2:
 			if is_instance_valid(_camera):
-				var z := lerpf(1.0, 1.06, sin(p * PI))
-				_camera.zoom = Vector2(z, z)
+				_camera.zoom = _base_zoom * lerpf(1.0, 1.06, sin(p * PI))
 		Mode.DEFEAT:
 			if is_instance_valid(_camera):
-				var z := lerpf(1.0, 1.08, sin(p * PI))
-				_camera.zoom = Vector2(z, z)
+				_camera.zoom = _base_zoom * lerpf(1.0, 1.08, sin(p * PI))
 
 	_canvas.queue_redraw()
 	if _elapsed >= _duration:
@@ -183,9 +200,9 @@ func _finish_current() -> void:
 	_mode = Mode.NONE
 	_layer.visible = false
 
-	# Anti-softlock guarantee: always restore camera zoom, player input, and boss state
+	# Anti-softlock guarantee: always restore room base zoom, player input, and boss state
 	if is_instance_valid(_camera):
-		_camera.zoom = Vector2.ONE
+		_camera.zoom = _base_zoom
 	if is_instance_valid(_player_node):
 		_player_node.input_locked = false
 	if is_instance_valid(_boss_node):

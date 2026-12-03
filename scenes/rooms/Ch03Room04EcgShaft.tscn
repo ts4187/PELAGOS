@@ -153,3 +153,8 @@ z_index = 5
 position = Vector2(120, 540)
 
 [node name="MinimalHud" parent="." instance=ExtResource("3")]
+
+[node name="HammerPickup" parent="." instance=ExtResource("4")]
+position = Vector2(1180, 540)
+fragment_type = 7
+item_id = "hammer"

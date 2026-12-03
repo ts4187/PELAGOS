@@ -32,6 +32,8 @@ var _hit_flash: float = 0.0
 var _anim_time: float = 0.0
 var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
+var _boss_sprite: Sprite2D = null
+var _rings_sprite: Sprite2D = null
 
 
 func _ready() -> void:
@@ -39,6 +41,20 @@ func _ready() -> void:
 	boss_name = str(ch3.get("boss_name", "아직 이름 없는 신호"))
 	hp = max_hp
 	phase = 1
+	_boss_sprite = Sprite2D.new()
+	_boss_sprite.name = "GothicBossSprite"
+	_boss_sprite.texture = load("res://assets/sprites/bosses_gothic/signal_boss_body.png") as Texture2D
+	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_boss_sprite.z_index = 4
+	add_child(_boss_sprite)
+
+	_rings_sprite = Sprite2D.new()
+	_rings_sprite.name = "SignalRingsSprite"
+	_rings_sprite.texture = load("res://assets/sprites/bosses_gothic/signal_rings.png") as Texture2D
+	_rings_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rings_sprite.z_index = 3
+	add_child(_rings_sprite)
+
 	GameState.boss_phase_changed.emit(1)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
 
@@ -47,6 +63,15 @@ func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
 	_update_vfx(delta)
+
+	if _boss_sprite:
+		_boss_sprite.visible = not is_defeated
+		_boss_sprite.modulate = Color(2.4, 2.4, 2.4, 1.0) if _hit_flash > 0.0 else (Color(1.0, 0.80, 0.90, 1.0) if phase >= 2 else Color.WHITE)
+	if _rings_sprite:
+		_rings_sprite.visible = not is_defeated
+		_rings_sprite.rotation += delta * (1.4 if phase >= 2 else 0.5)
+		var pulse := 1.0 + sin(_anim_time * 4.0) * 0.06
+		_rings_sprite.scale = Vector2(pulse, pulse)
 
 	if is_defeated or cinematic_paused:
 		queue_redraw()
@@ -275,7 +300,7 @@ func _draw() -> void:
 		else:
 			draw_arc(Vector2(0, -40), lerpf(110.0, 44.0, p), 0.0, TAU, 32, Color(1.0, 0.180, 0.592, 0.30 + 0.60 * p), 4.0, true)
 
-	if not is_defeated:
+	if not is_defeated and (_boss_sprite == null or _boss_sprite.texture == null):
 		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color("080712")
 		var pulse := 1.0 + sin(_anim_time * (10.0 if phase == 2 else 5.0)) * 0.08
 		# Concentric signal rings above head (3 rings in P1, 4 in P2)

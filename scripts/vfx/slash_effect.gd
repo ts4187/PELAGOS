@@ -13,25 +13,30 @@ var _tint: Color = Color("9EF5F8")
 @onready var core_sprite: Sprite2D = $CoreSprite
 
 
-func setup(pos: Vector2, dir: Vector2, reach_mult: float = 1.0, tint_color: Color = Color("9EF5F8")) -> void:
+func setup(pos: Vector2, dir: Vector2, reach_mult: float = 1.0, tint_color: Color = Color("9EF5F8"), custom_tex_path: String = "") -> void:
 	global_position = pos
 	rotation = dir.angle()
 	_base_scale = reach_mult
 	_tint = tint_color
 	_age = 0.0
 
-	var tex := load("res://assets/vfx/slash_arc.png") as Texture2D
+	var tex_path := custom_tex_path if custom_tex_path != "" else "res://assets/vfx/slash_arc.png"
+	var tex := load(tex_path) as Texture2D
+	if tex == null:
+		tex = load("res://assets/vfx/slash_arc.png") as Texture2D
 	if tex:
 		arc_sprite.texture = tex
 		core_sprite.texture = tex
+		arc_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		core_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	arc_sprite.material = add_mat
 	core_sprite.material = add_mat
 
-	arc_sprite.modulate = Color(_tint.r * 1.25, _tint.g * 1.25, _tint.b * 1.25, 1.0)
-	core_sprite.modulate = Color(1.0, 1.0, 1.0, 0.95)
+	arc_sprite.modulate = Color(_tint.r * 1.15, _tint.g * 1.15, _tint.b * 1.15, 0.95)
+	core_sprite.modulate = Color(1.0, 1.0, 1.0, 0.90)
 	scale = Vector2.ONE * (0.72 * _base_scale)
 
 

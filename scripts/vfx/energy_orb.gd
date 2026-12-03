@@ -66,6 +66,9 @@ func _process(delta: float) -> void:
 
 func _on_arrive(dest: Vector2) -> void:
 	_arrived = true
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("play_sfx", "energy_orb_absorb", 0.08, -6.0)
 	var host := get_parent()
 	if host:
 		var flash := Sprite2D.new()

@@ -28,6 +28,7 @@ sky_mid_color = Color(0.133, 0.196, 0.278, 1)
 sky_horizon_color = Color(0.18, 0.255, 0.337, 1)
 god_ray_count = 4
 god_ray_alpha = 0.08
+show_chapter_intro = true
 left_target_room = "ch01_05"
 left_target_spawn = "FromRight"
 right_target_room = "ch02_02"

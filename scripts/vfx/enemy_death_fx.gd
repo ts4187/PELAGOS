@@ -23,6 +23,9 @@ static func trigger_death_sequence(enemy: Node2D, center_offset: Vector2 = Vecto
 		var hf := tree.root.get_node_or_null("HitFeel")
 		if hf:
 			hf.call("trigger_hitstop", 35, 60)
+		var am := tree.root.get_node_or_null("AudioManager")
+		if am:
+			am.call("play_sfx", "enemy_death_purify", 0.05, -2.0)
 
 	# 1. 0.10s White Overglow Flash
 	var soft_tex := load("res://assets/vfx/soft_particle.png") as Texture2D

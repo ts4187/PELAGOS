@@ -25,10 +25,13 @@ var _state_timer: float = 0.0
 var _dir: int = -1
 var _origin_x: float = 0.0
 var _hit_flash: float = 0.0
+var _stun_timer: float = 0.0
+var _telegraph_glint_played: bool = false
 var _anim_time: float = 0.0
 var _afterimages: Array[Vector2] = []
 var _afterimage_timer: float = 0.0
 var _shards: Array[Dictionary] = []
+var _gothic_sprite: Sprite2D = null
 
 @onready var contact_area: Area2D = $ContactArea
 
@@ -38,14 +41,30 @@ func _ready() -> void:
 	var mult := 1.0 if chapter_index <= 1 else (1.15 if chapter_index == 2 else 1.30)
 	hp = MAX_HP * mult
 	contact_area.body_entered.connect(_on_contact_body_entered)
+	_gothic_sprite = GothicEnemyVisual.attach_sprite(self, "res://assets/sprites/enemies_gothic/pilgrim_sheet.png", 80, Vector2(0.0, -32.0))
+
+
+func apply_stun(duration: float) -> void:
+	if is_dead:
+		return
+	_stun_timer = maxf(_stun_timer, duration)
+	_state = State.RECOVER
+	_state_timer = maxf(_state_timer, duration)
+	velocity.x = 0.0
+
+
+func is_stunned() -> bool:
+	return _stun_timer > 0.0
 
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
+	_stun_timer = maxf(0.0, _stun_timer - delta)
 	_update_shards(delta)
 
 	if is_dead:
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 5, 0, _dir < 0, false, false, true)
 		queue_redraw()
 		if _shards.is_empty():
 			queue_free()
@@ -53,6 +72,13 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity.y = minf(680.0, velocity.y + GRAVITY * delta)
+
+	if _stun_timer > 0.0:
+		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
+		move_and_slide()
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 4, int(_anim_time * 6.0), _dir < 0, _hit_flash > 0.0, true, false)
+		queue_redraw()
+		return
 
 	var player := _find_player()
 
@@ -68,10 +94,14 @@ func _physics_process(delta: float) -> void:
 					_dir = 1 if dx >= 0.0 else -1
 					_state = State.TELEGRAPH
 					_state_timer = TELEGRAPH_TIME
+					_telegraph_glint_played = false
 					velocity.x = 0.0
 		State.TELEGRAPH:
 			velocity.x = 0.0
 			_state_timer -= delta
+			if not _telegraph_glint_played and _state_timer <= 0.16:
+				_telegraph_glint_played = true
+				GothicEnemyVisual.play_sfx("enemy_telegraph_flash", 0.05, -2.0)
 			if _state_timer <= 0.0:
 				_state = State.RUSH
 				_state_timer = RUSH_TIME
@@ -100,6 +130,8 @@ func _physics_process(delta: float) -> void:
 		if _afterimages.size() > 3:
 			_afterimages.pop_back()
 
+	var row := 1 if _state == State.PATROL else (2 if _state == State.TELEGRAPH else (3 if _state == State.RUSH else 0))
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 8.0), _dir < 0, _hit_flash > 0.0, false, false)
 	queue_redraw()
 
 
@@ -160,30 +192,12 @@ func _update_shards(delta: float) -> void:
 
 func _draw() -> void:
 	if not is_dead:
-		# Trailing shadow afterimages
-		var alphas: Array[float] = [0.35, 0.20, 0.08]
-		for i in range(_afterimages.size()):
-			var local_p := to_local(_afterimages[i])
-			var alpha: float = alphas[mini(i, 2)]
-			draw_circle(local_p + Vector2(0, -16), 13.0, Color(0.082, 0.161, 0.188, alpha))
-
-		# Telegraph crouch back 6px
-		var crouch_x := -float(_dir) * 6.0 if _state == State.TELEGRAPH else 0.0
-		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.055, 0.078, 1.0)
-		var lean := float(_dir) * 6.0
-		var poly := PackedVector2Array([
-			Vector2(-15 + crouch_x, 0),
-			Vector2(-12 + crouch_x - lean * 0.4, -26),
-			Vector2(2 + crouch_x + lean, -42),
-			Vector2(16 + crouch_x + lean * 0.8, -22),
-			Vector2(14 + crouch_x, 0),
-		])
-		draw_colored_polygon(poly, body_col)
-
-		# Coral warning outline during 0.40s rush telegraph
-		if _state == State.TELEGRAPH:
-			var front := PackedVector2Array([poly[2], poly[3], poly[4]])
-			draw_polyline(front, Color(0.980, 0.439, 0.400, 0.95), 2.8, true)
+		# 3-beat telegraph cross-glint ('팅!')
+		if _state == State.TELEGRAPH and _state_timer <= 0.18:
+			var gp := 1.0 - (_state_timer / 0.18)
+			GothicEnemyVisual.draw_cross_glint(self, Vector2(float(_dir) * 14.0, -28.0), gp)
+		if _stun_timer > 0.0:
+			draw_arc(Vector2(0.0, -48.0), 10.0, 0.0, TAU, 16, Color(0.96, 0.80, 0.42, 0.85), 1.6, true)
 
 	# Death luminous shards (12)
 	for s in _shards:

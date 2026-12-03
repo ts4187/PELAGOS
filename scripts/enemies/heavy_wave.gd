@@ -20,9 +20,12 @@ var _origin_x: float = 0.0
 var _hit_flash: float = 0.0
 var _armor_flash: float = 0.0
 var _stagger_timer: float = 0.0
+var _stun_timer: float = 0.0
+var _shield_shatter_timer: float = 0.0
 var _anim_time: float = 0.0
 var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
+var _gothic_sprite: Sprite2D = null
 
 @onready var contact_area: Area2D = $ContactArea
 
@@ -32,6 +35,28 @@ func _ready() -> void:
 	var mult := 1.0 if chapter_index <= 1 else (1.15 if chapter_index == 2 else 1.30)
 	hp = MAX_HP * mult
 	contact_area.body_entered.connect(_on_contact_body_entered)
+	_gothic_sprite = GothicEnemyVisual.attach_sprite(self, "res://assets/sprites/enemies_gothic/wave_knight_sheet.png", 96, Vector2(0.0, -40.0))
+
+
+func shatter_shield(duration: float = 1.5) -> void:
+	_shield_shatter_timer = maxf(_shield_shatter_timer, duration)
+	_stagger_timer = maxf(_stagger_timer, 0.35)
+	_ripples.append({"pos": Vector2(_dir * 20.0, -28.0), "r": 10.0, "max_r": 54.0, "life": 0.30, "max_life": 0.30})
+
+
+func is_shield_shattered() -> bool:
+	return _shield_shatter_timer > 0.0
+
+
+func apply_stun(duration: float) -> void:
+	if is_dead:
+		return
+	_stun_timer = maxf(_stun_timer, duration)
+	_stagger_timer = maxf(_stagger_timer, duration)
+
+
+func is_stunned() -> bool:
+	return _stun_timer > 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -39,9 +64,12 @@ func _physics_process(delta: float) -> void:
 	_hit_flash = maxf(0.0, _hit_flash - delta)
 	_armor_flash = maxf(0.0, _armor_flash - delta)
 	_stagger_timer = maxf(0.0, _stagger_timer - delta)
+	_stun_timer = maxf(0.0, _stun_timer - delta)
+	_shield_shatter_timer = maxf(0.0, _shield_shatter_timer - delta)
 	_update_vfx(delta)
 
 	if is_dead:
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 96, 5, 0, _dir < 0, false, false, true)
 		queue_redraw()
 		if _shards.is_empty() and _ripples.is_empty():
 			queue_free()
@@ -50,7 +78,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y = minf(680.0, velocity.y + GRAVITY * delta)
 
-	if _stagger_timer > 0.0:
+	if _stagger_timer > 0.0 or _stun_timer > 0.0:
 		velocity.x = 0.0
 	else:
 		velocity.x = _dir * MOVE_SPEED
@@ -61,6 +89,8 @@ func _physics_process(delta: float) -> void:
 	if is_on_wall():
 		_dir *= -1
 
+	var row := 4 if (_stun_timer > 0.0 or _shield_shatter_timer > 0.0) else 1
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 96, row, int(_anim_time * 6.0), _dir < 0, _hit_flash > 0.0, _stun_timer > 0.0, false)
 	queue_redraw()
 
 
@@ -74,10 +104,13 @@ func _on_contact_body_entered(body: Node) -> void:
 func apply_ranged_damage(amount: float) -> void:
 	if is_dead:
 		return
-	var reduced := amount * RANGED_ARMOR_MULT
-	hp = maxf(0.0, hp - reduced)
+	var mult := 1.0 if _shield_shatter_timer > 0.0 else RANGED_ARMOR_MULT
+	var dealt := amount * mult
+	hp = maxf(0.0, hp - dealt)
 	_armor_flash = 0.12
 	_stagger_timer = 0.08
+	if _shield_shatter_timer <= 0.0:
+		GothicEnemyVisual.play_sfx("wpn_armor_clink", 0.06, -2.0)
 	for i in range(4):
 		var a := randf_range(-1.2, 1.2) + (PI if _dir < 0 else 0.0)
 		_shards.append({
@@ -95,7 +128,6 @@ func apply_ranged_damage(amount: float) -> void:
 func apply_damage(amount: float, is_heavy: bool) -> void:
 	if is_dead:
 		return
-	# Downward pogo (is_heavy == true) bypasses front armor completely
 	hp = maxf(0.0, hp - amount)
 	_hit_flash = 0.10
 	if is_heavy:
@@ -146,27 +178,10 @@ func _update_vfx(delta: float) -> void:
 
 func _draw() -> void:
 	if not is_dead:
-		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.055, 0.078, 1.0)
-		var f := float(_dir)
-		# Curled heavy wave shell silhouette (64x54px)
-		var poly := PackedVector2Array([
-			Vector2(-30 * f, 0),
-			Vector2(-26 * f, -30),
-			Vector2(-8 * f, -50),
-			Vector2(18 * f, -52),
-			Vector2(32 * f, -34),
-			Vector2(28 * f, 0),
-		])
-		draw_colored_polygon(poly, body_col)
-
-		# Front armor ridge line
-		var armor_col := Color(0.451, 0.941, 0.961, 0.95) if _armor_flash > 0.0 else Color(0.173, 0.275, 0.314, 0.95)
-		draw_polyline(PackedVector2Array([poly[3], poly[4], poly[5]]), armor_col, 2.2, true)
-
-		# Bright top pogo weak-point rimlight (#9EF5F8 + #FFFFFF)
-		var top_rim := PackedVector2Array([Vector2(-22 * f, -42), Vector2(-4 * f, -52), Vector2(18 * f, -52)])
-		draw_polyline(top_rim, Color(0.620, 0.961, 0.973, 0.95), 4.0, true)
-		draw_polyline(top_rim, Color(1.0, 1.0, 1.0, 0.95), 1.8, true)
+		if _shield_shatter_timer > 0.0:
+			draw_arc(Vector2(_dir * 18.0, -28.0), 16.0, -1.0, 1.0, 12, Color(0.96, 0.72, 0.36, 0.75), 2.0, true)
+		if _stun_timer > 0.0:
+			draw_arc(Vector2(0.0, -64.0), 12.0, 0.0, TAU, 16, Color(0.96, 0.80, 0.42, 0.85), 1.8, true)
 
 	for rp in _ripples:
 		var a := clampf(rp["life"] / rp["max_life"], 0.0, 1.0)

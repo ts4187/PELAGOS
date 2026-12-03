@@ -21,9 +21,12 @@ var _state: State = State.IDLE
 var _timer: float = 0.0
 var _dir: int = -1
 var _hit_flash: float = 0.0
+var _stun_timer: float = 0.0
+var _telegraph_glint_played: bool = false
 var _anim_time: float = 0.0
 var _origin_y: float = 0.0
 var _shards: Array[Dictionary] = []
+var _gothic_sprite: Sprite2D = null
 
 @onready var contact_area: Area2D = $ContactArea
 
@@ -32,17 +35,39 @@ func _ready() -> void:
 	_origin_y = global_position.y
 	hp = MAX_HP
 	contact_area.body_entered.connect(_on_contact_body_entered)
+	_gothic_sprite = GothicEnemyVisual.attach_sprite(self, "res://assets/sprites/enemies_gothic/clock_fencer_sheet.png", 80, Vector2.ZERO)
+
+
+func apply_stun(duration: float) -> void:
+	if is_dead:
+		return
+	_stun_timer = maxf(_stun_timer, duration)
+	_state = State.WAIT
+	_timer = maxf(_timer, duration)
+	velocity = Vector2.ZERO
+
+
+func is_stunned() -> bool:
+	return _stun_timer > 0.0
 
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
+	_stun_timer = maxf(0.0, _stun_timer - delta)
 	_update_shards(delta)
 
 	if is_dead:
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 5, 0, _dir < 0, false, false, true)
 		queue_redraw()
 		if _shards.is_empty():
 			queue_free()
+		return
+
+	if _stun_timer > 0.0:
+		velocity = Vector2.ZERO
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 4, int(_anim_time * 6.0), _dir < 0, _hit_flash > 0.0, true, false)
+		queue_redraw()
 		return
 
 	var player := _find_player()
@@ -57,9 +82,13 @@ func _physics_process(delta: float) -> void:
 					_dir = 1 if dx >= 0.0 else -1
 					_state = State.TELEGRAPH
 					_timer = TELEGRAPH_TIME
+					_telegraph_glint_played = false
 		State.TELEGRAPH:
 			velocity = Vector2.ZERO
 			_timer -= delta
+			if not _telegraph_glint_played and _timer <= 0.16:
+				_telegraph_glint_played = true
+				GothicEnemyVisual.play_sfx("enemy_telegraph_flash", 0.05, -2.0)
 			if _timer <= 0.0:
 				_state = State.DASH
 				_timer = DASH_TIME
@@ -78,6 +107,8 @@ func _physics_process(delta: float) -> void:
 				_state = State.IDLE
 
 	move_and_slide()
+	var row := 2 if _state == State.TELEGRAPH else (3 if _state == State.DASH else 0)
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 8.0), _dir < 0, _hit_flash > 0.0, false, false)
 	queue_redraw()
 
 

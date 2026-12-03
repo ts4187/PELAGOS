@@ -142,7 +142,8 @@ func _run_suite() -> void:
 		var room_player := room.get_node("Player")
 		var room_cam := room.get_node("Camera2D") as Camera2D
 		var room_boss := room.get_node("SignalBoss")
-		_check(not bool(room_player.get("input_locked")) and not bool(room_boss.get("cinematic_paused")) and room_cam.zoom == Vector2.ONE, "BossCinematic skip restores player input, boss AI, and camera zoom=1.0")
+		var base_zoom: Vector2 = room.get("BASE_CAMERA_ZOOM")
+		_check(not bool(room_player.get("input_locked")) and not bool(room_boss.get("cinematic_paused")) and room_cam.zoom == base_zoom, "BossCinematic skip restores player input, boss AI, and camera base zoom")
 
 		# Ch3 Boss Phase 2 chromatic aberration & shake_scale=0% accessibility rule
 		hf.set("shake_scale", 1.0)
@@ -158,7 +159,7 @@ func _run_suite() -> void:
 		room.call("_on_player_died")
 		_check(bool(room.get("_lane_flatline")), "Player death flattens floor lane to flatline")
 		room.call("reset_death_visuals")
-		_check(is_equal_approx(float(room.call("get_post_fx_saturation")), 1.0) and room_cam.zoom == Vector2.ONE and not bool(room.get("_lane_flatline")), "Respawn restores saturation=1.0, zoom=1.0, and floor lane")
+		_check(is_equal_approx(float(room.call("get_post_fx_saturation")), 1.0) and room_cam.zoom == base_zoom and not bool(room.get("_lane_flatline")), "Respawn restores saturation=1.0, base zoom, and floor lane")
 
 		room.queue_free()
 		await process_frame

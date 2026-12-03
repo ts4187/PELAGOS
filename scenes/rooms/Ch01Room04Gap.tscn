@@ -154,3 +154,8 @@ z_index = 5
 position = Vector2(100, 540)
 
 [node name="MinimalHud" parent="." instance=ExtResource("3")]
+
+[node name="DaggerPickup" parent="." instance=ExtResource("4")]
+position = Vector2(980, 540)
+fragment_type = 7
+item_id = "dagger"

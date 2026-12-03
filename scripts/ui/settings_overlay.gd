@@ -38,6 +38,8 @@ func _build_rows() -> void:
 		{"id": "shake", "label": "화면 흔들림 세기"},
 		{"id": "vibration", "label": "패드 진동"},
 		{"id": "volume", "label": "전체 음량"},
+		{"id": "bgm_volume", "label": "배경음 (BGM)"},
+		{"id": "sfx_volume", "label": "효과음 (SFX)"},
 		{"id": "screen", "label": "화면 모드"},
 		{"id": "resume", "label": "계속하기"},
 	]
@@ -46,16 +48,16 @@ func _build_rows() -> void:
 
 	for d in defs:
 		var hbox := HBoxContainer.new()
-		hbox.custom_minimum_size = Vector2(500, 44)
+		hbox.custom_minimum_size = Vector2(500, 40)
 		var lbl := Label.new()
 		lbl.text = d["label"]
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.add_theme_font_override("font", FONT_REGULAR)
-		lbl.add_theme_font_size_override("font_size", 20)
+		lbl.add_theme_font_size_override("font_size", 19)
 		var val := Label.new()
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		val.add_theme_font_override("font", FONT_SEMIBOLD)
-		val.add_theme_font_size_override("font_size", 20)
+		val.add_theme_font_size_override("font_size", 19)
 		hbox.add_child(lbl)
 		hbox.add_child(val)
 		list_box.add_child(hbox)
@@ -93,6 +95,12 @@ func close_settings() -> void:
 	)
 
 
+func _play_ui_sfx(id: String) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("play_sfx", id, 0.03, -4.0)
+
+
 func _input(event: InputEvent) -> void:
 	if not is_open or _just_opened:
 		return
@@ -102,10 +110,12 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("move_up"):
 		get_viewport().set_input_as_handled()
 		_selected_idx = (_selected_idx - 1 + _rows.size()) % _rows.size()
+		_play_ui_sfx("ui_move")
 		_refresh_rows()
 	elif event.is_action_pressed("move_down"):
 		get_viewport().set_input_as_handled()
 		_selected_idx = (_selected_idx + 1) % _rows.size()
+		_play_ui_sfx("ui_move")
 		_refresh_rows()
 	elif event.is_action_pressed("move_left"):
 		get_viewport().set_input_as_handled()
@@ -121,6 +131,12 @@ func _input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if _just_opened:
 		_just_opened = false
+
+
+func _apply_audio_volumes() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("apply_volumes", GameState.master_volume, GameState.bgm_volume, GameState.sfx_volume)
 
 
 func _adjust_current(dir: int) -> void:
@@ -140,16 +156,20 @@ func _adjust_current(dir: int) -> void:
 			HitFeel.vibration_enabled = not HitFeel.vibration_enabled
 		"volume":
 			GameState.master_volume = clampf(snappedf(GameState.master_volume + dir * 0.1, 0.1), 0.0, 1.0)
-			var bus := AudioServer.get_bus_index("Master")
-			if bus >= 0:
-				AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(0.001, GameState.master_volume)))
-				AudioServer.set_bus_mute(bus, GameState.master_volume <= 0.001)
+			_apply_audio_volumes()
+		"bgm_volume":
+			GameState.bgm_volume = clampf(snappedf(GameState.bgm_volume + dir * 0.1, 0.1), 0.0, 1.0)
+			_apply_audio_volumes()
+		"sfx_volume":
+			GameState.sfx_volume = clampf(snappedf(GameState.sfx_volume + dir * 0.1, 0.1), 0.0, 1.0)
+			_apply_audio_volumes()
 		"screen":
 			var mode := DisplayServer.window_get_mode()
 			if mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			else:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	_play_ui_sfx("ui_move")
 	_refresh_rows()
 
 
@@ -181,6 +201,10 @@ func _refresh_rows() -> void:
 				val.text = "켬" if HitFeel.vibration_enabled else "끔"
 			"volume":
 				val.text = "%d%%" % int(round(GameState.master_volume * 100.0))
+			"bgm_volume":
+				val.text = "%d%%" % int(round(GameState.bgm_volume * 100.0))
+			"sfx_volume":
+				val.text = "%d%%" % int(round(GameState.sfx_volume * 100.0))
 			"screen":
 				var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				val.text = "전체 화면" if is_fs else "창 모드"
@@ -189,10 +213,10 @@ func _refresh_rows() -> void:
 
 		if selected:
 			lbl.add_theme_color_override("font_color", Color.WHITE)
-			lbl.add_theme_color_override("font_shadow_color", Color(0.620, 0.961, 0.973, 0.65))
+			lbl.add_theme_color_override("font_shadow_color", Color(0.95, 0.72, 0.40, 0.65))
 			lbl.add_theme_constant_override("shadow_outline_size", 8)
-			val.add_theme_color_override("font_color", Color(0.620, 0.961, 0.973, 1.0))
-			val.add_theme_color_override("font_shadow_color", Color(0.620, 0.961, 0.973, 0.65))
+			val.add_theme_color_override("font_color", Color(0.95, 0.76, 0.44, 1.0))
+			val.add_theme_color_override("font_shadow_color", Color(0.95, 0.72, 0.40, 0.65))
 			val.add_theme_constant_override("shadow_outline_size", 8)
 		else:
 			lbl.add_theme_color_override("font_color", Color(0.824, 0.910, 0.902, 0.72))

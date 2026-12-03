@@ -17,6 +17,7 @@ enum FragmentType {
 	ABILITY_PULSE_ECHO,
 	CHARM_PICKUP,
 	SLOT_EXPANSION,
+	WEAPON_PICKUP,
 }
 
 @export var fragment_type: FragmentType = FragmentType.MEMORY_PAGE
@@ -30,6 +31,7 @@ var _collected: bool = false
 var _anim_time: float = 0.0
 var _ripple_t: float = 0.0
 var _prompt_alpha: float = 0.0
+var _weapon_icon_tex: Texture2D = null
 
 @onready var prompt_label: Label = $PromptLabel
 
@@ -54,6 +56,10 @@ func _ready() -> void:
 			already = item_id != "" and GameState.is_charm_unlocked(item_id)
 		FragmentType.SLOT_EXPANSION:
 			already = item_id != "" and GameState.is_slot_expansion_collected(item_id)
+		FragmentType.WEAPON_PICKUP:
+			already = item_id != "" and GameState.is_weapon_unlocked(item_id)
+			var wdef := WeaponData.get_weapon(item_id)
+			_weapon_icon_tex = load(str(wdef.get("icon", ""))) as Texture2D
 
 	if already:
 		_collected = true
@@ -98,6 +104,9 @@ func _consume_pickup() -> void:
 	visible = false
 	set_deferred("monitoring", false)
 	HitFeel.trigger_shake(3.0, 0.14)
+	var am := get_node_or_null("/root/AudioManager")
+	if am:
+		am.call("play_sfx", "ui_charm_equip", 0.04, 0.0)
 
 
 func trigger_interact() -> void:
@@ -162,6 +171,17 @@ func trigger_interact() -> void:
 				"기억 조각 슬롯 +1",
 				"최대 부적 슬롯이 %d칸으로 늘어났습니다" % GameState.max_charm_slots
 			)
+		FragmentType.WEAPON_PICKUP:
+			if item_id == "":
+				return
+			_consume_pickup()
+			GameState.unlock_weapon(item_id, true)
+			var wdef := WeaponData.get_weapon(item_id)
+			GameState.acquisition_banner_requested.emit(
+				"무기 획득",
+				str(wdef.get("name", item_id)),
+				"%s  (Q / E 빠른 교체)" % str(wdef.get("summary", ""))
+			)
 
 
 func _draw() -> void:
@@ -212,3 +232,10 @@ func _draw() -> void:
 			draw_arc(center, 17.0, 0.0, TAU, 28, Color(0.910, 1.0, 1.0, 0.96), 2.6, true)
 			draw_line(center + Vector2(-7, 0), center + Vector2(7, 0), Color.WHITE, 2.4, true)
 			draw_line(center + Vector2(0, -7), center + Vector2(0, 7), Color.WHITE, 2.4, true)
+		FragmentType.WEAPON_PICKUP:
+			draw_circle(center, 22.0, Color(0.95, 0.72, 0.40, 0.26))
+			draw_arc(center, 18.0, 0.0, TAU, 28, Color(0.96, 0.80, 0.44, 0.92), 2.0, true)
+			if _weapon_icon_tex != null:
+				draw_texture_rect(_weapon_icon_tex, Rect2(center - Vector2(16, 16), Vector2(32, 32)), false)
+			else:
+				draw_circle(center, 8.0, Color(0.96, 0.80, 0.44, 1.0))

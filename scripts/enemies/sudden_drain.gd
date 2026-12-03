@@ -19,8 +19,11 @@ var _cycle_timer: float = 1.4
 var _telegraph_timer: float = 0.0
 var _aim_dir: Vector2 = Vector2.LEFT
 var _hit_flash: float = 0.0
+var _stun_timer: float = 0.0
+var _telegraph_glint_played: bool = false
 var _death_ring_t: float = 0.0
 var _shards: Array[Dictionary] = []
+var _gothic_sprite: Sprite2D = null
 
 @onready var contact_area: Area2D = $ContactArea
 
@@ -30,18 +33,37 @@ func _ready() -> void:
 	var mult := 1.0 if chapter_index <= 1 else (1.15 if chapter_index == 2 else 1.30)
 	hp = MAX_HP * mult
 	contact_area.body_entered.connect(_on_contact_body_entered)
+	_gothic_sprite = GothicEnemyVisual.attach_sprite(self, "res://assets/sprites/enemies_gothic/lantern_priest_sheet.png", 80, Vector2.ZERO)
+
+
+func apply_stun(duration: float) -> void:
+	if is_dead:
+		return
+	_stun_timer = maxf(_stun_timer, duration)
+	_telegraph_timer = 0.0
+
+
+func is_stunned() -> bool:
+	return _stun_timer > 0.0
 
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
+	_stun_timer = maxf(0.0, _stun_timer - delta)
 	_update_shards(delta)
 
 	if is_dead:
 		_death_ring_t += delta
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 5, 0, _aim_dir.x < 0.0, false, false, true)
 		queue_redraw()
 		if _death_ring_t >= 0.30 and _shards.is_empty():
 			queue_free()
+		return
+
+	if _stun_timer > 0.0:
+		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 4, int(_anim_time * 6.0), _aim_dir.x < 0.0, _hit_flash > 0.0, true, false)
+		queue_redraw()
 		return
 
 	# Sine-wave hover (±5px, 1.8Hz)
@@ -49,6 +71,9 @@ func _physics_process(delta: float) -> void:
 
 	if _telegraph_timer > 0.0:
 		_telegraph_timer -= delta
+		if not _telegraph_glint_played and _telegraph_timer <= 0.16:
+			_telegraph_glint_played = true
+			GothicEnemyVisual.play_sfx("enemy_telegraph_flash", 0.05, -2.0)
 		if _telegraph_timer <= 0.0:
 			_fire_volley()
 			_cycle_timer = FIRE_CYCLE
@@ -57,6 +82,8 @@ func _physics_process(delta: float) -> void:
 		if _cycle_timer <= 0.0:
 			_start_telegraph()
 
+	var row := 2 if _telegraph_timer > 0.0 else 0
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 7.0), _aim_dir.x < 0.0, _hit_flash > 0.0, false, false)
 	queue_redraw()
 
 
@@ -69,6 +96,7 @@ func _start_telegraph() -> void:
 	else:
 		_aim_dir = Vector2.LEFT
 	_telegraph_timer = TELEGRAPH_TIME
+	_telegraph_glint_played = false
 
 
 func _fire_volley() -> void:

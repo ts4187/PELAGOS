@@ -15,6 +15,7 @@ const CINEMATIC_STORY_SCENE := preload("res://scenes/ui/CinematicStoryOverlay.ts
 const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
+const BASE_CAMERA_ZOOM := Vector2(1.75, 1.75)
 
 @export var room_id: String = "ch01_01"
 @export var chapter_number: int = 1
@@ -44,6 +45,7 @@ var _post_fx_mat: ShaderMaterial = null
 var _cinematic_story: CanvasLayer = null
 var _boss_cinematic: BossCinematic = null
 var _rain_particles: CPUParticles2D = null
+var _gothic_props_root: Node2D = null
 var _memory_overlay: CanvasLayer
 var _settings_overlay: CanvasLayer
 var _bench_overlay: CanvasLayer
@@ -78,6 +80,7 @@ func _ready() -> void:
 
 	_setup_world_environment()
 	_setup_parallax_layers()
+	_setup_gothic_props()
 	_setup_water_reflection()
 	_setup_post_fx()
 	_setup_overlays()
@@ -91,15 +94,16 @@ func _ready() -> void:
 	if not HitFeel.shake_scale_changed.is_connected(_on_shake_scale_changed):
 		HitFeel.shake_scale_changed.connect(_on_shake_scale_changed)
 
-	if show_chapter_intro and not GameState.chapter_intro_shown:
-		GameState.chapter_intro_shown = true
+	# 4-1.5C P1-1 Fix: Trigger per-chapter intro cutscene using cutscenes_seen[intro_id] (works for Ch1, Ch2, Ch3)
+	if show_chapter_intro:
 		var intro_id := "ch%02d_intro" % chapter_number
 		if _cinematic_story and not GameState.is_cutscene_seen(intro_id):
 			if _cinematic_story.call("play_cutscene", intro_id, chapter_number, false):
 				_sync_modal_pause()
-		var ch := GameState.get_chapter(chapter_number)
-		if not ch.is_empty():
-			GameState.chapter_intro_requested.emit(str(ch.get("title", "")), str(ch.get("beat", "")))
+			var ch := GameState.get_chapter(chapter_number)
+			if not ch.is_empty():
+				GameState.chapter_intro_requested.emit(str(ch.get("title", "")), str(ch.get("beat", "")))
+		GameState.chapter_intro_shown = true
 
 
 func _get_floor_y() -> float:
@@ -113,11 +117,12 @@ func _setup_world_environment() -> void:
 	env.background_mode = Environment.BG_CANVAS
 	env.glow_enabled = true
 	env.glow_normalized = false
-	env.glow_intensity = float(pal.get("glow_intensity", 0.65))
-	env.glow_strength = 0.95
-	env.glow_bloom = 0.10
+	# 4-1.6 Dark Gothic Tone: suppress neon overglow (<= 0.35 in exploration)
+	env.glow_intensity = minf(0.32, float(pal.get("glow_intensity", 0.32)))
+	env.glow_strength = 0.72
+	env.glow_bloom = 0.05
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.glow_hdr_threshold = float(pal.get("glow_hdr_threshold", 0.92))
+	env.glow_hdr_threshold = maxf(1.02, float(pal.get("glow_hdr_threshold", 1.02)))
 	env.glow_hdr_scale = 1.6
 	env.glow_hdr_luminance_cap = 3.0
 	env.set_glow_level(0, 0.0)
@@ -230,6 +235,55 @@ func _draw_parallax_kind(node: Node2D, kind: String) -> void:
 				node.draw_rect(Rect2(0.0, 0.0, w, floor_y - 135.0), Color(fog_col.r, fog_col.g, fog_col.b, fog_col.a * 0.35))
 
 
+func _setup_gothic_props() -> void:
+	_gothic_props_root = Node2D.new()
+	_gothic_props_root.name = "GothicProps"
+	add_child(_gothic_props_root)
+
+	var floor_y := _get_floor_y()
+	var w := float(room_width)
+	var prop_specs: Array[Dictionary] = []
+
+	if chapter_number == 1:
+		prop_specs = [
+			{"tex": "starting_block", "x": 140.0, "y": floor_y - 24.0, "z": 2, "mod": Color(0.88, 0.90, 0.92, 0.92)},
+			{"tex": "pool_ladder", "x": w * 0.42, "y": floor_y - 48.0, "z": 2, "mod": Color(0.84, 0.88, 0.92, 0.88)},
+			{"tex": "folded_towel", "x": w * 0.68, "y": floor_y - 16.0, "z": 2, "mod": Color(0.90, 0.88, 0.82, 0.90)},
+		]
+	elif chapter_number == 2:
+		prop_specs = [
+			{"tex": "candelabra", "x": 180.0, "y": floor_y - 48.0, "z": 2, "mod": Color(0.95, 0.86, 0.72, 0.92)},
+			{"tex": "wall_clock", "x": w * 0.35, "y": floor_y - 160.0, "z": 1, "mod": Color(0.82, 0.85, 0.90, 0.82)},
+			{"tex": "giant_gear", "x": w * 0.64, "y": floor_y - 120.0, "z": 1, "mod": Color(0.75, 0.78, 0.84, 0.65)},
+			{"tex": "empty_chair", "x": w * 0.78, "y": floor_y - 32.0, "z": 2, "mod": Color(0.84, 0.84, 0.86, 0.88)},
+		]
+	else:
+		prop_specs = [
+			{"tex": "iv_stand", "x": 190.0, "y": floor_y - 64.0, "z": 2, "mod": Color(0.82, 0.86, 0.92, 0.88)},
+			{"tex": "ecg_monitor", "x": w * 0.38, "y": floor_y - 32.0, "z": 2, "mod": Color(0.86, 0.88, 0.94, 0.90)},
+			{"tex": "ward_curtain", "x": w * 0.62, "y": floor_y - 72.0, "z": 1, "mod": Color(0.76, 0.78, 0.86, 0.78)},
+			{"tex": "chart_stand", "x": w * 0.80, "y": floor_y - 40.0, "z": 2, "mod": Color(0.84, 0.86, 0.90, 0.88)},
+		]
+
+	# Dark foreground gothic stone arches framing room edges
+	prop_specs.append({"tex": "stone_arch", "x": 64.0, "y": floor_y - 96.0, "z": 12, "mod": Color(0.18, 0.20, 0.24, 0.88)})
+	prop_specs.append({"tex": "stone_arch", "x": w - 64.0, "y": floor_y - 96.0, "z": 12, "mod": Color(0.18, 0.20, 0.24, 0.88)})
+
+	for spec in prop_specs:
+		var path := "res://assets/props_gothic/%s.png" % str(spec["tex"])
+		var tex := load(path) as Texture2D
+		if tex == null:
+			continue
+		var spr := Sprite2D.new()
+		spr.name = str(spec["tex"])
+		spr.texture = tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.position = Vector2(float(spec["x"]), float(spec["y"]))
+		spr.z_index = int(spec["z"])
+		spr.modulate = spec["mod"]
+		_gothic_props_root.add_child(spr)
+
+
 func _setup_water_reflection() -> void:
 	var floor_y := _get_floor_y()
 	var bbc := BackBufferCopy.new()
@@ -335,9 +389,12 @@ func _place_player_at_spawn() -> void:
 
 func _setup_camera() -> void:
 	HitFeel.register_camera(camera)
+	camera.zoom = BASE_CAMERA_ZOOM
 	RoomManager.setup_camera_limits(camera, room_width, room_height)
-	var cx := clampf(player.global_position.x, 640.0, maxf(640.0, float(room_width) - 640.0))
-	var cy := clampf(player.global_position.y, 360.0, maxf(360.0, float(room_height) - 360.0))
+	var half_w := 640.0 / BASE_CAMERA_ZOOM.x
+	var half_h := 360.0 / BASE_CAMERA_ZOOM.y
+	var cx := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
+	var cy := clampf(player.global_position.y, half_h, maxf(half_h, float(room_height) - half_h))
 	camera.global_position = Vector2(cx, cy)
 
 
@@ -455,6 +512,12 @@ func _setup_boss_room_if_needed() -> void:
 				_set_barrier_active(barrier, false)
 				_right_exit_locked = false
 				_spawn_ability_orb(Vector2(920.0, _get_floor_y() - 45.0), orb_type)
+				if boss_id == "ch_02_clock":
+					GameState.unlock_lantern("brass_clock_lantern", false)
+					GameState.unlock_cloak("corridor_coat", false)
+				elif boss_id == "ch_03_signal":
+					GameState.unlock_lantern("moon_ward_lantern", false)
+					GameState.unlock_cloak("mist_mantle", false)
 				_deactivate_boss_reactive_fx()
 				if _boss_cinematic:
 					_boss_cinematic.play_defeat(boss_id, chapter_number, defeat_pos, player, camera)
@@ -577,7 +640,7 @@ func _on_player_died() -> void:
 		, 0.0, 0.45, 0.45)
 	if is_instance_valid(camera):
 		var ztw := create_tween()
-		ztw.tween_property(camera, "zoom", Vector2(1.20, 1.20), 0.45).set_trans(Tween.TRANS_SINE)
+		ztw.tween_property(camera, "zoom", BASE_CAMERA_ZOOM * 1.20, 0.45).set_trans(Tween.TRANS_SINE)
 
 
 func reset_death_visuals() -> void:
@@ -585,7 +648,7 @@ func reset_death_visuals() -> void:
 	_lane_flatline = false
 	_respawn_timer = 0.0
 	if is_instance_valid(camera):
-		camera.zoom = Vector2.ONE
+		camera.zoom = BASE_CAMERA_ZOOM
 	if _post_fx_mat:
 		_post_fx_mat.set_shader_parameter("saturation", 1.0)
 		_post_fx_mat.set_shader_parameter("vignette_strength", 0.0)
@@ -612,8 +675,10 @@ func _process(delta: float) -> void:
 		_ecg_spike = maxf(0.0, _ecg_spike - delta * 2.4)
 
 	if is_instance_valid(player) and is_instance_valid(camera):
-		var target_x := clampf(player.global_position.x, 640.0, maxf(640.0, float(room_width) - 640.0))
-		var target_y := clampf(player.global_position.y, 360.0, maxf(360.0, float(room_height) - 360.0))
+		var half_w := 640.0 / maxf(1.0, camera.zoom.x)
+		var half_h := 360.0 / maxf(1.0, camera.zoom.y)
+		var target_x := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
+		var target_y := clampf(player.global_position.y, half_h, maxf(half_h, float(room_height) - half_h))
 		camera.global_position.x = lerpf(camera.global_position.x, target_x, minf(1.0, delta * 9.0))
 		camera.global_position.y = lerpf(camera.global_position.y, target_y, minf(1.0, delta * 9.0))
 

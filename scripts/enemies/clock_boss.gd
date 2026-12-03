@@ -31,6 +31,8 @@ var _hit_flash: float = 0.0
 var _anim_time: float = 0.0
 var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
+var _boss_sprite: Sprite2D = null
+var _hands_sprite: Sprite2D = null
 
 
 func _ready() -> void:
@@ -38,6 +40,20 @@ func _ready() -> void:
 	boss_name = str(ch2.get("boss_name", "쉬어도 남는 피로"))
 	hp = max_hp
 	phase = 1
+	_boss_sprite = Sprite2D.new()
+	_boss_sprite.name = "GothicBossSprite"
+	_boss_sprite.texture = load("res://assets/sprites/bosses_gothic/clock_boss_body.png") as Texture2D
+	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_boss_sprite.z_index = 4
+	add_child(_boss_sprite)
+
+	_hands_sprite = Sprite2D.new()
+	_hands_sprite.name = "ClockHandsSprite"
+	_hands_sprite.texture = load("res://assets/sprites/bosses_gothic/clock_hands.png") as Texture2D
+	_hands_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hands_sprite.z_index = 5
+	add_child(_hands_sprite)
+
 	GameState.boss_phase_changed.emit(1)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
 
@@ -46,6 +62,13 @@ func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
 	_update_vfx(delta)
+
+	if _boss_sprite:
+		_boss_sprite.visible = not is_defeated
+		_boss_sprite.modulate = Color(2.4, 2.4, 2.4, 1.0) if _hit_flash > 0.0 else (Color(1.0, 0.88, 0.72, 1.0) if phase >= 2 else Color.WHITE)
+	if _hands_sprite:
+		_hands_sprite.visible = not is_defeated
+		_hands_sprite.rotation += delta * (-1.8 if phase >= 2 else 0.75)
 
 	if is_defeated or cinematic_paused:
 		queue_redraw()
@@ -263,7 +286,7 @@ func _draw() -> void:
 		else:
 			draw_arc(Vector2.ZERO, lerpf(110.0, 160.0, p), PI - 0.8, PI + 0.8, 24, Color(0.961, 0.651, 0.290, 0.25 + 0.55 * p), 6.0, true)
 
-	if not is_defeated:
+	if not is_defeated and (_boss_sprite == null or _boss_sprite.texture == null):
 		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color("060A10")
 		var swing_amp := deg_to_rad(18.0 if phase == 2 else 6.0)
 		var pend_angle := sin(_anim_time * (4.2 if phase == 2 else 1.8)) * swing_amp
