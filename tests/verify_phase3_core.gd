@@ -66,10 +66,10 @@ func _test_p1_modal_pause_and_p2_visuals(game_state: Node) -> void:
 	root.add_child(room)
 	await physics_frame
 
-	# P2-1: WebGL2-safe WaterReflection above Actors (z_index > 5) without BackBufferCopy
+	# P2-1: WebGL2-safe WaterReflection without BackBufferCopy (z_index=-1 above z=-2 MirrorSprite)
 	var bbc := room.get_node_or_null("WaterBackBufferCopy")
 	var water := room.get_node_or_null("WaterReflection")
-	_assert_true(bbc == null and water != null and water.z_index > 5, "P2-1: WebGL2-safe WaterReflection above Actors without BackBufferCopy (z_index=%d)" % (water.z_index if water else -1))
+	_assert_true(bbc == null and water != null and water.z_index == -1, "P2-1: WebGL2-safe WaterReflection without BackBufferCopy (z_index=%d)" % (water.z_index if water else -99))
 
 	# P2-2: Multi-layer Gothic ParallaxBackground
 	var pbg := room.get_node_or_null("ParallaxBackground")

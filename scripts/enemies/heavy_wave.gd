@@ -90,8 +90,17 @@ func _physics_process(delta: float) -> void:
 		_dir *= -1
 
 	var row := 4 if (_stun_timer > 0.0 or _shield_shatter_timer > 0.0) else 1
-	GothicEnemyVisual.update_sprite(_gothic_sprite, 96, row, int(_anim_time * 6.0), _dir < 0, _hit_flash > 0.0, _stun_timer > 0.0, false)
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 96, row, int(_anim_time * 6.0), _dir < 0, _hit_flash > 0.0, _stun_timer > 0.0, false, _anim_time)
 	queue_redraw()
+
+
+func _find_player() -> CharacterBody2D:
+	var p := get_parent()
+	if p:
+		var node := p.get_node_or_null("Player")
+		if node is CharacterBody2D:
+			return node
+	return null
 
 
 func _on_contact_body_entered(body: Node) -> void:
@@ -119,7 +128,7 @@ func apply_ranged_damage(amount: float) -> void:
 			"life": 0.20,
 			"max_life": 0.20,
 			"len": 9.0,
-			"color": Color(0.451, 0.941, 0.961, 1.0),
+			"color": Color(0.95, 0.86, 0.62, 1.0),
 		})
 	if hp <= 0.0:
 		_die()
@@ -154,7 +163,7 @@ func _die() -> void:
 			"life": 0.32,
 			"max_life": 0.32,
 			"len": randf_range(9.0, 18.0),
-			"color": Color(0.620, 0.961, 0.973, 1.0),
+			"color": Color(0.95, 0.86, 0.62, 1.0),
 		})
 
 
@@ -178,6 +187,10 @@ func _update_vfx(delta: float) -> void:
 
 func _draw() -> void:
 	if not is_dead:
+		# Phase 4-1.8 Task 5: High-visibility floating downward chevron (▼) above WaveKnight helmet
+		var player := _find_player()
+		var player_airborne := player != null and not player.is_on_floor()
+		GothicEnemyVisual.draw_pogo_chevron_signifier(self, Vector2(0.0, -86.0), _anim_time, player_airborne)
 		if _shield_shatter_timer > 0.0:
 			draw_arc(Vector2(_dir * 18.0, -28.0), 16.0, -1.0, 1.0, 12, Color(0.96, 0.72, 0.36, 0.75), 2.0, true)
 		if _stun_timer > 0.0:

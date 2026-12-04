@@ -28,3 +28,4 @@ fi
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_15c_cinematics.gd
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_16_renewal.gd
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_17_polish.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase4_18_pixel.gd

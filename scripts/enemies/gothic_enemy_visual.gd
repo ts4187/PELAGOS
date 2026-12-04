@@ -1,8 +1,10 @@
 extends RefCounted
 class_name GothicEnemyVisual
 
-## Shared helper for Gothic Pixel enemy sprites (Nearest filter),
-## 3-beat telegraph cross-glint ('팅!' + enemy_telegraph_flash SFX), and stun/shatter visuals.
+## Shared helper for Gothic Pixel enemy sprites (Nearest filter, 0% mixel),
+## WebGL2-safe inverted water mirror, 4-stage enhanced windup telegraph
+## (integer pixel vibration + 4-way cross glint + 4 converging 2x2 charge dots + dotted range line),
+## and WaveKnight high-visibility pogo weakness chevron signifier.
 
 
 static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, offset: Vector2) -> Sprite2D:
@@ -23,15 +25,16 @@ static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, off
 	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mirror.region_enabled = true
 	mirror.region_rect = Rect2(0, 0, frame_size, frame_size)
-	mirror.position = Vector2(0.0, float(frame_size) * 0.68)
-	mirror.scale = Vector2(1.0, -0.55)
-	mirror.modulate = Color(0.55, 0.70, 0.74, 0.24)
+	mirror.position = Vector2(0.0, float(frame_size) * 0.72)
+	mirror.scale = Vector2(1.0, -0.65)
+	mirror.modulate = Color(0.62, 0.80, 0.84, 0.34)
 	mirror.z_index = -2
+	mirror.z_as_relative = false
 	spr.add_child(mirror)
 	return spr
 
 
-static func update_sprite(spr: Sprite2D, frame_size: int, row: int, col: int, flip_h: bool, is_hit: bool, is_stunned: bool, is_dead: bool) -> void:
+static func update_sprite(spr: Sprite2D, frame_size: int, row: int, col: int, flip_h: bool, is_hit: bool, is_stunned: bool, is_dead: bool, anim_time: float = 0.0) -> void:
 	if spr == null:
 		return
 	spr.visible = not is_dead
@@ -49,14 +52,103 @@ static func update_sprite(spr: Sprite2D, frame_size: int, row: int, col: int, fl
 		mirror.visible = not is_dead
 		mirror.flip_h = flip_h
 		mirror.region_rect = reg
+		mirror.position.x = roundf(sin(anim_time * 4.5) * 1.0)
 
 
-static func draw_cross_glint(canvas: Node2D, pos: Vector2, progress: float, col: Color = Color(1.0, 0.92, 0.72, 0.98)) -> void:
-	# 3-beat telegraph beat 2: sharp cross-star glint ('팅!')
-	var size := lerpf(6.0, 22.0, sin(clampf(progress, 0.0, 1.0) * PI))
-	canvas.draw_line(pos + Vector2(-size, 0.0), pos + Vector2(size, 0.0), col, 2.2, true)
-	canvas.draw_line(pos + Vector2(0.0, -size), pos + Vector2(0.0, size), col, 2.2, true)
-	canvas.draw_circle(pos, size * 0.22, Color.WHITE)
+static func compute_windup_vibration(progress: float, anim_time: float = -1.0) -> float:
+	# Escalating integer-pixel vibration on enemy sprite (independent of camera shake_scale!)
+	var p := clampf(progress, 0.0, 1.0)
+	if anim_time < 0.0:
+		return 1.0 if p < 0.65 else 2.0
+	if p < 0.65:
+		return roundf(sin(anim_time * 32.0) * 1.0)
+	return roundf(sin(anim_time * 55.0) * 2.0)
+
+
+static func apply_windup_vibration(spr: Sprite2D, base_offset: Vector2, progress: float, anim_time: float) -> void:
+	if spr == null:
+		return
+	if progress <= 0.0:
+		spr.position = base_offset
+	else:
+		spr.position = Vector2(base_offset.x + compute_windup_vibration(progress, anim_time), base_offset.y)
+
+
+static func draw_cross_glint(canvas: Node2D, pos: Vector2, progress: float, col: Color = Color("FFE4A8")) -> void:
+	# 4-way crisp pixel cross-star glint (pure white core + warm gold outer, 0% neon)
+	var p := clampf(progress, 0.0, 1.0)
+	var size := roundf(lerpf(4.0, 16.0, sin(p * PI)))
+	var px := roundf(pos.x)
+	var py := roundf(pos.y)
+	var c := Vector2(px, py)
+	canvas.draw_line(c + Vector2(-size, 0.0), c + Vector2(size, 0.0), col, 2.0, false)
+	canvas.draw_line(c + Vector2(0.0, -size), c + Vector2(0.0, size), col, 2.0, false)
+	var inner := roundf(size * 0.55)
+	canvas.draw_line(c + Vector2(-inner, 0.0), c + Vector2(inner, 0.0), Color.WHITE, 1.0, false)
+	canvas.draw_line(c + Vector2(0.0, -inner), c + Vector2(0.0, inner), Color.WHITE, 1.0, false)
+	canvas.draw_rect(Rect2(px - 1.0, py - 1.0, 2.0, 2.0), Color.WHITE)
+
+
+static func draw_windup_telegraph(canvas: Node2D, glint_pos: Vector2, aim_dir: Vector2, range_px: float, progress: float, anim_time: float) -> void:
+	var p := clampf(progress, 0.0, 1.0)
+	var dir := aim_dir.normalized() if aim_dir.length_squared() > 0.001 else Vector2.LEFT
+
+	# Stage 3: 4 converging 2x2 pixel charge particles (radius 18px -> 2px)
+	var radius := lerpf(18.0, 2.0, p)
+	for i in range(4):
+		var ang := float(i) * (PI * 0.5) + anim_time * 3.5
+		var pt := glint_pos + Vector2.from_angle(ang) * radius
+		var dot_col := Color.WHITE if p >= 0.65 else Color("FFE4A8")
+		canvas.draw_rect(Rect2(roundf(pt.x) - 1.0, roundf(pt.y) - 1.0, 2.0, 2.0), dot_col)
+
+	# Stage 4: Dotted pixel range telegraph line + perpendicular end boundary marker
+	if range_px > 8.0:
+		var dash_step := 12.0
+		var dash_len := 6.0
+		var dist := 6.0
+		var line_col := Color(1.0, 1.0, 1.0, 0.85) if p >= 0.65 else Color(1.0, 0.894, 0.659, 0.65)
+		while dist < range_px:
+			var p0 := glint_pos + dir * dist
+			var p1 := glint_pos + dir * minf(range_px, dist + dash_len)
+			canvas.draw_line(p0, p1, line_col, 1.5, false)
+			dist += dash_step
+		var end_pt := glint_pos + dir * range_px
+		var perp := Vector2(-dir.y, dir.x) * 6.0
+		canvas.draw_line(end_pt - perp, end_pt + perp, Color.WHITE if p >= 0.65 else Color("FFE4A8"), 2.0, false)
+
+	# Stage 2: 4-way cross glint when progress > 0.30
+	if p > 0.30:
+		var gp := (p - 0.30) / 0.70
+		draw_cross_glint(canvas, glint_pos, gp, Color("FFE4A8"))
+
+
+static func draw_pogo_chevron_signifier(canvas: Node2D, pos: Vector2, anim_time: float, player_airborne: bool) -> void:
+	# High-visibility downward chevron (▼) floating above WaveKnight helmet with 1px ink outline
+	var bob := roundf(sin(anim_time * 4.0) * 2.0)
+	var c := Vector2(roundf(pos.x), roundf(pos.y + bob))
+	var fill_col := Color.WHITE if player_airborne else Color("FFE4A8")
+	var ink_col := Color("040608")
+
+	# 1px black ink outline behind downward triangle
+	var outline := PackedVector2Array([
+		c + Vector2(-7.0, -5.0),
+		c + Vector2(7.0, -5.0),
+		c + Vector2(0.0, 5.0),
+	])
+	canvas.draw_colored_polygon(outline, ink_col)
+
+	# Inner crisp chevron fill
+	var inner := PackedVector2Array([
+		c + Vector2(-5.0, -4.0),
+		c + Vector2(5.0, -4.0),
+		c + Vector2(0.0, 3.0),
+	])
+	canvas.draw_colored_polygon(inner, fill_col)
+
+	# Extra 2px side glint ticks when player is airborne for 0.1s pogo recognition
+	if player_airborne:
+		canvas.draw_rect(Rect2(c.x - 10.0, c.y - 3.0, 2.0, 2.0), Color.WHITE)
+		canvas.draw_rect(Rect2(c.x + 8.0, c.y - 3.0, 2.0, 2.0), Color.WHITE)
 
 
 static func play_sfx(sfx_id: String, jitter: float = 0.05, vol_db: float = 0.0) -> void:

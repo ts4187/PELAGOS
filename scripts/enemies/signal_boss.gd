@@ -53,9 +53,10 @@ func _ready() -> void:
 	mirror.texture = _boss_sprite.texture
 	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mirror.position = Vector2(0.0, 178.0)
-	mirror.scale = Vector2(1.0, -0.55)
-	mirror.modulate = Color(0.58, 0.56, 0.68, 0.24)
+	mirror.scale = Vector2(1.0, -0.65)
+	mirror.modulate = Color(0.64, 0.62, 0.76, 0.30)
 	mirror.z_index = -2
+	mirror.z_as_relative = false
 	_boss_sprite.add_child(mirror)
 
 	_rings_sprite = Sprite2D.new()

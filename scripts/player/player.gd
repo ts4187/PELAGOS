@@ -339,9 +339,12 @@ func _update_visuals(delta: float) -> void:
 		mirror_sprite.visible = (not blink_hidden) and (not is_dead) and fade > 0.02
 		mirror_sprite.flip_h = (facing == -1)
 		mirror_sprite.region_rect = cloak_region
-		mirror_sprite.position = Vector2(0.0, (floor_y - global_position.y) + 18.0 + height_above * 0.35)
-		mirror_sprite.scale = Vector2(1.0, -0.55)
-		mirror_sprite.modulate = Color(0.55, 0.70, 0.74, 0.24 * fade)
+		mirror_sprite.z_as_relative = false
+		mirror_sprite.z_index = -2
+		var wave_x: float = roundf(sin(_bob_time * 4.5) * 1.0)
+		mirror_sprite.position = Vector2(wave_x, (floor_y - global_position.y) + 22.0 + height_above * 0.35)
+		mirror_sprite.scale = Vector2(1.0, -0.65)
+		mirror_sprite.modulate = Color(0.62, 0.80, 0.84, 0.34 * fade)
 
 	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
 	var lantern_col: Color = lantern_def.get("light_color", Color(0.95, 0.72, 0.40, 1.0))

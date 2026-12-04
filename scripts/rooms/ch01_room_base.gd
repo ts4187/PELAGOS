@@ -15,8 +15,8 @@ const CINEMATIC_STORY_SCENE := preload("res://scenes/ui/CinematicStoryOverlay.ts
 const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
-const EXPLORE_CAMERA_ZOOM := Vector2(2.15, 2.15)
-const BOSS_CAMERA_ZOOM := Vector2(1.85, 1.85)
+const EXPLORE_CAMERA_ZOOM := Vector2(2.0, 2.0)
+const BOSS_CAMERA_ZOOM := Vector2(2.0, 2.0)
 var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 
 @export var room_id: String = "ch01_01"
@@ -144,7 +144,7 @@ func _setup_world_environment() -> void:
 
 
 func _setup_parallax_layers() -> void:
-	# Phase 4-1.7: Replace flat solid rectangle backgrounds with multi-layer Gothic Engraving Pixel Art
+	# Phase 4-1.8: 0% Mixel 1x scale side-orthographic Gothic Pixel Parallax (640x360 seamless mirroring)
 	_parallax_bg = ParallaxBackground.new()
 	_parallax_bg.name = "ParallaxBackground"
 	_parallax_bg.layer = -10
@@ -153,35 +153,44 @@ func _setup_parallax_layers() -> void:
 	var ch_clamped := clampi(chapter_number, 1, 3)
 	var far_tex := load("res://assets/backgrounds/ch%02d_far.png" % ch_clamped) as Texture2D
 	var mid_tex := load("res://assets/backgrounds/ch%02d_mid.png" % ch_clamped) as Texture2D
+	var floor_y := _get_floor_y()
+	var bg_y := floor_y - 295.0
+	var tile_w := maxf(640.0, float(room_width))
 
-	# Layer 1: Seamless Far Panorama (640x360 scaled 2x = 1280x720, motion_scale 0.18 / 0.06)
+	# Layer 1: Seamless Far Panorama (640x360 @ scale=1.0, motion_scale 0.18 / 0.06, mirroring 640px)
 	var far_layer := ParallaxLayer.new()
 	far_layer.name = "FarArchWindows"
 	far_layer.motion_scale = Vector2(0.18, 0.06)
-	far_layer.motion_mirroring = Vector2(1280.0, 0.0)
+	far_layer.motion_mirroring = Vector2(640.0, 0.0)
 	var far_spr := Sprite2D.new()
 	far_spr.name = "FarBackdrop"
 	far_spr.texture = far_tex
 	far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	far_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	far_spr.centered = false
-	far_spr.scale = Vector2(2.0, 2.0)
-	far_spr.position = Vector2(0.0, maxf(0.0, float(room_height) - 720.0))
+	far_spr.region_enabled = true
+	far_spr.region_rect = Rect2(0.0, 0.0, tile_w, 360.0)
+	far_spr.scale = Vector2.ONE
+	far_spr.position = Vector2(0.0, bg_y)
 	far_spr.z_index = -25
 	far_layer.add_child(far_spr)
 	_parallax_bg.add_child(far_layer)
 
-	# Layer 2: Seamless Mid Gothic Arch Corridor (640x360 scaled 2x, motion_scale 0.48 / 0.14)
+	# Layer 2: Seamless Mid Gothic Arch Corridor (640x360 @ scale=1.0, motion_scale 0.48 / 0.14, mirroring 640px)
 	var mid_layer := ParallaxLayer.new()
 	mid_layer.name = "MidPoolStructure"
 	mid_layer.motion_scale = Vector2(0.48, 0.14)
-	mid_layer.motion_mirroring = Vector2(1280.0, 0.0)
+	mid_layer.motion_mirroring = Vector2(640.0, 0.0)
 	var mid_spr := Sprite2D.new()
 	mid_spr.name = "MidCorridor"
 	mid_spr.texture = mid_tex
 	mid_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mid_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	mid_spr.centered = false
-	mid_spr.scale = Vector2(2.0, 2.0)
-	mid_spr.position = Vector2(0.0, maxf(0.0, float(room_height) - 720.0))
+	mid_spr.region_enabled = true
+	mid_spr.region_rect = Rect2(0.0, 0.0, tile_w, 360.0)
+	mid_spr.scale = Vector2.ONE
+	mid_spr.position = Vector2(0.0, bg_y)
 	mid_spr.z_index = -15
 	mid_layer.add_child(mid_spr)
 	_parallax_bg.add_child(mid_layer)
@@ -218,7 +227,7 @@ func _setup_gothic_tiles() -> void:
 	var plat_tex := load("res://assets/tiles/platform_stone.png") as Texture2D
 	var arch_tex := load("res://assets/tiles/foreground_arch.png") as Texture2D
 
-	# Continuous tiled gothic stone floor aligned to floor_y (y = 585)
+	# Continuous tiled gothic stone floor aligned to floor_y (z_index = 0; Ch1 lower water region is transparent)
 	if floor_tex:
 		var floor_spr := Sprite2D.new()
 		floor_spr.name = "GothicStoneFloor"
@@ -228,8 +237,9 @@ func _setup_gothic_tiles() -> void:
 		floor_spr.centered = false
 		floor_spr.region_enabled = true
 		floor_spr.region_rect = Rect2(0.0, 0.0, float(room_width), 64.0)
-		floor_spr.position = Vector2(0.0, floor_y - 4.0)
-		floor_spr.z_index = 3
+		floor_spr.position = Vector2(0.0, floor_y - 2.0)
+		floor_spr.scale = Vector2.ONE
+		floor_spr.z_index = 0
 		_gothic_tiles_root.add_child(floor_spr)
 
 	# Replace all Platform* and WallBlock* solids with gothic stone platform tiles
@@ -254,15 +264,15 @@ func _setup_gothic_tiles() -> void:
 					spr.z_index = 3
 					_gothic_tiles_root.add_child(spr)
 
-	# Foreground Gothic Stone Arch Frames at room edges (Z = 40, scale 2x, center transparent)
+	# Phase 4-1.8: Edge-only Foreground Stone Arch Frames (scale=1.0, x<=16 and x>=room_width-16, center 100% open)
 	if arch_tex:
 		var left_arch := Sprite2D.new()
 		left_arch.name = "ForegroundArchLeft"
 		left_arch.texture = arch_tex
 		left_arch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		left_arch.centered = false
-		left_arch.scale = Vector2(2.0, 2.0)
-		left_arch.position = Vector2(-40.0, floor_y - 440.0)
+		left_arch.scale = Vector2.ONE
+		left_arch.position = Vector2(0.0, floor_y - 240.0)
 		left_arch.z_index = 40
 		_gothic_tiles_root.add_child(left_arch)
 
@@ -272,8 +282,9 @@ func _setup_gothic_tiles() -> void:
 		right_arch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		right_arch.centered = false
 		right_arch.flip_h = true
-		right_arch.scale = Vector2(2.0, 2.0)
-		right_arch.position = Vector2(float(room_width) - 280.0, floor_y - 440.0)
+		right_arch.offset = Vector2(-160.0, 0.0)
+		right_arch.scale = Vector2.ONE
+		right_arch.position = Vector2(float(room_width), floor_y - 240.0)
 		right_arch.z_index = 40
 		_gothic_tiles_root.add_child(right_arch)
 
@@ -289,9 +300,9 @@ func _setup_gothic_props() -> void:
 
 	if chapter_number == 1:
 		prop_specs = [
-			{"tex": "starting_block", "x": 140.0, "y": floor_y - 24.0, "z": 2, "mod": Color(0.88, 0.90, 0.92, 0.92)},
-			{"tex": "pool_ladder", "x": w * 0.42, "y": floor_y - 48.0, "z": 2, "mod": Color(0.84, 0.88, 0.92, 0.88)},
-			{"tex": "folded_towel", "x": w * 0.68, "y": floor_y - 16.0, "z": 2, "mod": Color(0.90, 0.88, 0.82, 0.90)},
+			{"tex": "starting_block", "x": 140.0, "y": floor_y - 24.0, "z": 2, "mod": Color(0.92, 0.94, 0.96, 0.96)},
+			{"tex": "pool_ladder", "x": w * 0.42, "y": floor_y - 48.0, "z": 2, "mod": Color(0.90, 0.92, 0.96, 0.94)},
+			{"tex": "folded_towel", "x": w * 0.68, "y": floor_y - 16.0, "z": 2, "mod": Color(0.90, 0.88, 0.82, 0.92)},
 		]
 	elif chapter_number == 2:
 		prop_specs = [
@@ -308,10 +319,7 @@ func _setup_gothic_props() -> void:
 			{"tex": "chart_stand", "x": w * 0.80, "y": floor_y - 40.0, "z": 2, "mod": Color(0.84, 0.86, 0.90, 0.88)},
 		]
 
-	# Dark foreground gothic stone arches framing room edges
-	prop_specs.append({"tex": "stone_arch", "x": 64.0, "y": floor_y - 96.0, "z": 12, "mod": Color(0.18, 0.20, 0.24, 0.82)})
-	prop_specs.append({"tex": "stone_arch", "x": w - 64.0, "y": floor_y - 96.0, "z": 12, "mod": Color(0.18, 0.20, 0.24, 0.82)})
-
+	# Phase 4-1.8: stone_arch removed to guarantee zero overlap with top-left gothic glass HUD
 	for spec in prop_specs:
 		var path := "res://assets/props_gothic/%s.png" % str(spec["tex"])
 		var tex := load(path) as Texture2D
@@ -321,6 +329,7 @@ func _setup_gothic_props() -> void:
 		spr.name = str(spec["tex"])
 		spr.texture = tex
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.scale = Vector2.ONE
 		spr.position = Vector2(float(spec["x"]), float(spec["y"]))
 		spr.z_index = int(spec["z"])
 		spr.modulate = spec["mod"]
@@ -328,36 +337,49 @@ func _setup_gothic_props() -> void:
 
 
 func _setup_water_reflection() -> void:
-	# Phase 4-1.7: WebGL2-safe UV-only Gothic Water Surface (NO BackBufferCopy, NO hint_screen_texture)
+	# Phase 4-1.8: WebGL2-safe Z-layered Water Reflection (NO BackBufferCopy, NO hint_screen_texture)
+	# Z-order: WaterBackdrop (-5) < MirrorSprite (-2) < WaterReflection shimmer (-1) < floor_ch0X (0)
 	var floor_y := _get_floor_y()
+	var backdrop_col := Color("051118")
 	var water_tint := Color(0.086, 0.141, 0.157, 1.0)
 	var surface_col := Color("8CA49E")
-	var tint_str := 0.62
-	var alpha_top := 0.38
+	var tint_str := 0.56
+	var alpha_top := 0.24
 
 	if chapter_number == 2:
+		backdrop_col = Color("07080D")
 		water_tint = Color(0.067, 0.078, 0.106, 1.0)
 		surface_col = Color("8C7242")
-		tint_str = 0.68
-		alpha_top = 0.30
+		tint_str = 0.64
+		alpha_top = 0.22
 	elif chapter_number == 3:
+		backdrop_col = Color("0A0810")
 		water_tint = Color(0.086, 0.071, 0.118, 1.0)
 		surface_col = Color("9E9688")
-		tint_str = 0.70
-		alpha_top = 0.28
+		tint_str = 0.66
+		alpha_top = 0.22
+
+	var backdrop := ColorRect.new()
+	backdrop.name = "WaterBackdrop"
+	backdrop.z_index = -5
+	backdrop.position = Vector2(0.0, floor_y)
+	backdrop.size = Vector2(float(room_width), 140.0)
+	backdrop.color = backdrop_col
+	add_child(backdrop)
 
 	var reflection := ColorRect.new()
 	reflection.name = "WaterReflection"
-	reflection.z_index = 6
-	reflection.position = Vector2(0.0, floor_y + 20.0)
-	reflection.size = Vector2(float(room_width), 120.0)
-	reflection.color = Color(water_tint.r, water_tint.g, water_tint.b, 0.55)
+	reflection.z_index = -1
+	reflection.position = Vector2(0.0, floor_y + 14.0)
+	reflection.size = Vector2(float(room_width), 126.0)
+	reflection.color = Color(water_tint.r, water_tint.g, water_tint.b, 0.35)
 	var mat := ShaderMaterial.new()
 	mat.shader = WATER_SHADER
 	mat.set_shader_parameter("tint_color", water_tint)
 	mat.set_shader_parameter("surface_line_color", surface_col)
 	mat.set_shader_parameter("tint_strength", tint_str)
 	mat.set_shader_parameter("reflection_alpha_top", alpha_top)
+	mat.set_shader_parameter("reflection_alpha_bottom", 0.52)
 	if chapter_number == 3:
 		mat.set_shader_parameter("wave_amp_x", 0.0028)
 	elif chapter_number == 1 and is_boss_room:
@@ -793,8 +815,7 @@ func _draw() -> void:
 		_draw_reverse_clock_gear(Vector2(w * 0.5, floor_y - 230.0), 155.0, 12, gear_col)
 		_draw_reverse_clock_gear(Vector2(w * 0.22, floor_y - 160.0), 82.0, 8, gear_col)
 
-	# Deep dark stone/water abyss below floor_y
-	draw_rect(Rect2(0.0, floor_y, w, 135.0), Color(0.04, 0.05, 0.07, 0.96))
+	# WaterBackdrop (z=-5) renders the deep abyssal water base so MirrorSprite (z=-2) stays clearly visible.
 
 	# Non-neon floor accent (death flatline or Ch3 Boss reactive ECG only; regular rooms use floor_ch0X.png)
 	if _lane_flatline:

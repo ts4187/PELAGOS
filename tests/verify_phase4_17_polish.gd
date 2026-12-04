@@ -65,7 +65,7 @@ func _run() -> void:
 	await process_frame
 
 	var cam1 := ch1_r1.get_node("Camera2D") as Camera2D
-	_check(cam1.zoom == Vector2(2.15, 2.15), "Explore room Camera2D.zoom == Vector2(2.15, 2.15) (actual=%s)" % str(cam1.zoom))
+	_check(cam1.zoom == Vector2(2.0, 2.0), "Explore room Camera2D.zoom == Vector2(2.0, 2.0) (actual=%s)" % str(cam1.zoom))
 	_check(ch1_r1.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in explore room")
 	var tiles1 := ch1_r1.get_node_or_null("GothicTiles")
 	_check(tiles1 != null and tiles1.get_node_or_null("GothicStoneFloor") != null and tiles1.get_node_or_null("ForegroundArchLeft") != null, "GothicTiles floor & foreground arches instantiated")
@@ -90,13 +90,13 @@ func _run() -> void:
 	ch1_r1.queue_free()
 	await process_frame
 
-	# 4. Boss room (Ch01Room05Boss): zoom 1.85x, no BackBufferCopy
+	# 4. Boss room (Ch01Room05Boss): integer zoom 2.0x, no BackBufferCopy
 	var ch1_boss_scene := load("res://scenes/rooms/Ch01Room05Boss.tscn") as PackedScene
 	var ch1_boss := ch1_boss_scene.instantiate()
 	root.add_child(ch1_boss)
 	await process_frame
 	var base_boss_zoom: Vector2 = ch1_boss.get("BASE_CAMERA_ZOOM")
-	_check(base_boss_zoom == Vector2(1.85, 1.85), "Boss room BASE_CAMERA_ZOOM == Vector2(1.85, 1.85) (actual=%s)" % str(base_boss_zoom))
+	_check(base_boss_zoom == Vector2(2.0, 2.0), "Boss room BASE_CAMERA_ZOOM == Vector2(2.0, 2.0) (actual=%s)" % str(base_boss_zoom))
 	_check(ch1_boss.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in boss room")
 	ch1_boss.queue_free()
 	await process_frame

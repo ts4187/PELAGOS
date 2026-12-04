@@ -108,7 +108,9 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 	var row := 2 if _state == State.TELEGRAPH else (3 if _state == State.DASH else 0)
-	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 8.0), _dir < 0, _hit_flash > 0.0, false, false)
+	var windup_p := (1.0 - (_timer / TELEGRAPH_TIME)) if _state == State.TELEGRAPH else 0.0
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 8.0), _dir < 0, _hit_flash > 0.0, false, false, _anim_time)
+	GothicEnemyVisual.apply_windup_vibration(_gothic_sprite, Vector2.ZERO, windup_p, _anim_time)
 	queue_redraw()
 
 
@@ -171,30 +173,21 @@ func _draw() -> void:
 	var accent: Color = pal.get("bullet_primary", Color("F5A64A")) if chapter_index == 2 else pal.get("bullet_secondary", Color("4DF4FF"))
 
 	if not is_dead:
-		# 0.45s straight beam telegraph (360px ahead)
 		if _state == State.TELEGRAPH:
-			var end_pt := Vector2(float(_dir) * 360.0, 0.0)
-			var is_flash := _timer <= 0.08
-			if is_flash:
-				draw_line(Vector2.ZERO, end_pt, Color.WHITE, 4.0, true)
-			else:
-				draw_line(Vector2.ZERO, end_pt, Color(accent.r, accent.g, accent.b, 0.80), 2.2, true)
-				draw_line(Vector2.ZERO, end_pt, Color(1.0, 1.0, 1.0, 0.85), 1.0, true)
+			var p := 1.0 - (_timer / TELEGRAPH_TIME)
+			GothicEnemyVisual.draw_windup_telegraph(self, Vector2(float(_dir) * 16.0, -4.0), Vector2(float(_dir), 0.0), 220.0, p, _anim_time)
 
-		var f := float(_dir)
-		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.027, 0.071, 1.0)
-		# Sharp arrowhead needle silhouette (38x28px)
-		var poly := PackedVector2Array([
-			Vector2(19 * f, 0),
-			Vector2(-12 * f, -14),
-			Vector2(-19 * f, 0),
-			Vector2(-12 * f, 14),
-		])
-		draw_colored_polygon(poly, body_col)
-		draw_polyline(PackedVector2Array([poly[1], poly[0], poly[3]]), accent, 2.0, true)
-		# 3 trailing speed lines
-		for k in [-8.0, 0.0, 8.0]:
-			draw_line(Vector2(-18 * f, k), Vector2(-34 * f, k), Color(accent.r, accent.g, accent.b, 0.45), 1.5, true)
+		if _gothic_sprite == null or _gothic_sprite.texture == null:
+			var f := float(_dir)
+			var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.027, 0.071, 1.0)
+			var poly := PackedVector2Array([
+				Vector2(19 * f, 0),
+				Vector2(-12 * f, -14),
+				Vector2(-19 * f, 0),
+				Vector2(-12 * f, 14),
+			])
+			draw_colored_polygon(poly, body_col)
+			draw_polyline(PackedVector2Array([poly[1], poly[0], poly[3]]), accent, 2.0, true)
 
 	for s in _shards:
 		var a := clampf(s["life"] / s["max_life"], 0.0, 1.0)

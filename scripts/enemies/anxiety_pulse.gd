@@ -82,7 +82,9 @@ func _physics_process(delta: float) -> void:
 			_telegraph_glint_played = false
 
 	var row := 2 if _telegraph_timer > 0.0 else 0
-	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 7.0), false, _hit_flash > 0.0, false, false)
+	var windup_p := (1.0 - (_telegraph_timer / TELEGRAPH_TIME)) if _telegraph_timer > 0.0 else 0.0
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 7.0), false, _hit_flash > 0.0, false, false, _anim_time)
+	GothicEnemyVisual.apply_windup_vibration(_gothic_sprite, Vector2.ZERO, windup_p, _anim_time)
 	queue_redraw()
 
 
@@ -154,21 +156,18 @@ func _draw() -> void:
 	var accent: Color = pal.get("bullet_primary", Color("FF2E97"))
 
 	if not is_dead:
-		# 0.75s expanding circular telegraph (radius 24 -> 74px) + 8 white nodes
 		if _telegraph_timer > 0.0:
 			var p := 1.0 - (_telegraph_timer / TELEGRAPH_TIME)
 			var r := lerpf(24.0, 74.0, p)
-			draw_circle(Vector2.ZERO, r, Color(accent.r, accent.g, accent.b, 0.14 + 0.28 * p))
-			draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(1.0, 0.90, 0.95, 0.85), 2.0, true)
-			for i in range(8):
-				var pt := Vector2.from_angle(float(i) * (TAU / 8.0)) * r
-				draw_circle(pt, 3.0, Color.WHITE)
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(1.0, 0.90, 0.78, 0.78), 1.8, false)
+			GothicEnemyVisual.draw_windup_telegraph(self, Vector2.ZERO, Vector2.RIGHT, 0.0, p, _anim_time)
 
-		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.027, 0.071, 1.0)
-		draw_circle(Vector2.ZERO, 20.0, body_col)
-		draw_arc(Vector2.ZERO, 20.0, 0.0, TAU, 28, accent, 2.2, true)
-		draw_circle(Vector2.ZERO, 5.0, accent)
-		draw_circle(Vector2.ZERO, 2.4, Color.WHITE)
+		if _gothic_sprite == null or _gothic_sprite.texture == null:
+			var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.027, 0.071, 1.0)
+			draw_circle(Vector2.ZERO, 20.0, body_col)
+			draw_arc(Vector2.ZERO, 20.0, 0.0, TAU, 28, accent, 2.2, true)
+			draw_circle(Vector2.ZERO, 5.0, accent)
+			draw_circle(Vector2.ZERO, 2.4, Color.WHITE)
 
 	for s in _shards:
 		var a := clampf(s["life"] / s["max_life"], 0.0, 1.0)

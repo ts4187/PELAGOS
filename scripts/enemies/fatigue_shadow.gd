@@ -7,7 +7,7 @@ const MAX_HP := 48.0
 const PATROL_SPEED := 95.0
 const RUSH_SPEED := 220.0
 const DETECT_RANGE := 260.0
-const TELEGRAPH_TIME := 0.40
+const TELEGRAPH_TIME := 0.55
 const RUSH_TIME := 0.35
 const RECOVER_TIME := 0.45
 const GRAVITY := 1480.0
@@ -131,7 +131,9 @@ func _physics_process(delta: float) -> void:
 			_afterimages.pop_back()
 
 	var row := 1 if _state == State.PATROL else (2 if _state == State.TELEGRAPH else (3 if _state == State.RUSH else 0))
-	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 8.0), _dir < 0, _hit_flash > 0.0, false, false)
+	var windup_p := (1.0 - (_state_timer / TELEGRAPH_TIME)) if _state == State.TELEGRAPH else 0.0
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 8.0), _dir < 0, _hit_flash > 0.0, false, false, _anim_time)
+	GothicEnemyVisual.apply_windup_vibration(_gothic_sprite, Vector2(0.0, -32.0), windup_p, _anim_time)
 	queue_redraw()
 
 
@@ -192,10 +194,10 @@ func _update_shards(delta: float) -> void:
 
 func _draw() -> void:
 	if not is_dead:
-		# 3-beat telegraph cross-glint ('팅!')
-		if _state == State.TELEGRAPH and _state_timer <= 0.18:
-			var gp := 1.0 - (_state_timer / 0.18)
-			GothicEnemyVisual.draw_cross_glint(self, Vector2(float(_dir) * 14.0, -28.0), gp)
+		# 4-stage enhanced telegraph (vibration + glint + converging charge dots + dotted range line)
+		if _state == State.TELEGRAPH:
+			var p := 1.0 - (_state_timer / TELEGRAPH_TIME)
+			GothicEnemyVisual.draw_windup_telegraph(self, Vector2(float(_dir) * 14.0, -28.0), Vector2(float(_dir), 0.0), 110.0, p, _anim_time)
 		if _stun_timer > 0.0:
 			draw_arc(Vector2(0.0, -48.0), 10.0, 0.0, TAU, 16, Color(0.96, 0.80, 0.42, 0.85), 1.6, true)
 

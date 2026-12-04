@@ -83,7 +83,9 @@ func _physics_process(delta: float) -> void:
 			_start_telegraph()
 
 	var row := 2 if _telegraph_timer > 0.0 else 0
-	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 7.0), _aim_dir.x < 0.0, _hit_flash > 0.0, false, false)
+	var windup_p := (1.0 - (_telegraph_timer / TELEGRAPH_TIME)) if _telegraph_timer > 0.0 else 0.0
+	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 7.0), _aim_dir.x < 0.0, _hit_flash > 0.0, false, false, _anim_time)
+	GothicEnemyVisual.apply_windup_vibration(_gothic_sprite, Vector2.ZERO, windup_p, _anim_time)
 	queue_redraw()
 
 
@@ -164,25 +166,16 @@ func _update_shards(delta: float) -> void:
 
 func _draw() -> void:
 	if not is_dead:
-		# 0.65s aim telegraph laser line
 		if _telegraph_timer > 0.0:
-			var end_pt := _aim_dir * 420.0
-			var is_final_flash := _telegraph_timer <= 0.12
-			if is_final_flash:
-				draw_line(Vector2.ZERO, end_pt, Color(1.0, 1.0, 1.0, 0.95), 4.0, true)
-			else:
-				draw_line(Vector2.ZERO, end_pt, Color(0.980, 0.439, 0.400, 0.78), 2.0, true)
-				draw_line(Vector2.ZERO, end_pt, Color(1.0, 1.0, 1.0, 0.85), 1.0, true)
-
-		var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.055, 0.078, 1.0)
-		# Floating droplet/ring silhouette (32x32px)
-		draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, body_col, 5.0, true)
-		draw_circle(Vector2(0, -14), 4.0, body_col)
-		# Coral core + pure white center
-		draw_circle(Vector2.ZERO, 4.5, Color(0.980, 0.439, 0.400, 0.95))
-		draw_circle(Vector2.ZERO, 2.0, Color.WHITE)
+			var p := 1.0 - (_telegraph_timer / TELEGRAPH_TIME)
+			GothicEnemyVisual.draw_windup_telegraph(self, _aim_dir * 14.0, _aim_dir, 260.0, p, _anim_time)
+		if _gothic_sprite == null or _gothic_sprite.texture == null:
+			var body_col := Color(0.910, 1.0, 1.0, 1.0) if _hit_flash > 0.0 else Color(0.031, 0.055, 0.078, 1.0)
+			draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, body_col, 5.0, true)
+			draw_circle(Vector2(0, -14), 4.0, body_col)
+			draw_circle(Vector2.ZERO, 4.5, Color(0.980, 0.439, 0.400, 0.95))
+			draw_circle(Vector2.ZERO, 2.0, Color.WHITE)
 	else:
-		# Expanding dissolution ring
 		var p := clampf(_death_ring_t / 0.22, 0.0, 1.0)
 		if p < 1.0:
 			draw_arc(Vector2.ZERO, lerpf(14.0, 38.0, p), 0.0, TAU, 24, Color(0.980, 0.439, 0.400, 0.8 * (1.0 - p)), 2.5, true)
