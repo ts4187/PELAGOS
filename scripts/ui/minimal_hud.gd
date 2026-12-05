@@ -48,6 +48,7 @@ var _acq_desc: String = ""
 # Demo complete prompt state
 var _demo_open: bool = false
 var _demo_selected: int = 0
+var _area_tween: Tween = null
 
 @onready var overlay: Control = $Overlay
 @onready var ecg_bar: ColorRect = $Overlay/EcgBar
@@ -61,6 +62,9 @@ var _demo_selected: int = 0
 @onready var demo_prompt: Control = $Overlay/DemoPrompt
 @onready var demo_opt_continue: Label = $Overlay/DemoPrompt/ContinueOpt
 @onready var demo_opt_title: Label = $Overlay/DemoPrompt/TitleOpt
+@onready var area_banner: Control = $Overlay/AreaBanner
+@onready var zone_title_lbl: Label = $Overlay/AreaBanner/ZoneTitle
+@onready var zone_depth_lbl: Label = $Overlay/AreaBanner/ZoneDepth
 
 
 func _ready() -> void:
@@ -75,6 +79,7 @@ func _ready() -> void:
 	GameState.boss_phase_changed.connect(_on_boss_phase_changed)
 	GameState.state_banner_changed.connect(_on_banner_changed)
 	GameState.chapter_intro_requested.connect(_on_chapter_intro)
+	GameState.zone_banner_requested.connect(_on_zone_banner_requested)
 	GameState.acquisition_banner_requested.connect(_on_acquisition_banner)
 	GameState.demo_completed_requested.connect(_on_demo_completed)
 	HitFeel.damage_vignette_requested.connect(_on_vignette)
@@ -250,22 +255,30 @@ func _on_banner_changed(title: String, subtitle: String, show_banner: bool) -> v
 
 
 func _on_chapter_intro(title: String, beat: String) -> void:
-	banner_title.text = title
-	banner_sub.text = beat
-	banner_title.visible = true
-	banner_sub.visible = true
-	banner_title.modulate.a = 0.0
-	banner_sub.modulate.a = 0.0
-	var tw := create_tween()
-	tw.tween_property(banner_title, "modulate:a", 1.0, 0.55)
-	tw.parallel().tween_property(banner_sub, "modulate:a", 1.0, 0.55)
-	tw.tween_interval(2.0)
-	tw.tween_property(banner_title, "modulate:a", 0.0, 0.65)
-	tw.parallel().tween_property(banner_sub, "modulate:a", 0.0, 0.65)
-	tw.finished.connect(func() -> void:
-		banner_title.visible = false
-		banner_sub.visible = false
+	_on_zone_banner_requested(title, beat)
+
+
+func _on_zone_banner_requested(zone_name: String, depth_subtitle: String) -> void:
+	if area_banner == null or zone_title_lbl == null or zone_depth_lbl == null:
+		return
+	if _area_tween != null and _area_tween.is_valid():
+		_area_tween.kill()
+	zone_title_lbl.text = zone_name
+	zone_depth_lbl.text = depth_subtitle
+	area_banner.visible = true
+	area_banner.modulate.a = 0.0
+	_area_tween = create_tween()
+	_area_tween.tween_property(area_banner, "modulate:a", 1.0, 0.40).set_trans(Tween.TRANS_SINE)
+	_area_tween.tween_interval(2.20)
+	_area_tween.tween_property(area_banner, "modulate:a", 0.0, 0.60).set_trans(Tween.TRANS_SINE)
+	_area_tween.finished.connect(func() -> void:
+		if is_instance_valid(area_banner):
+			area_banner.visible = false
 	)
+
+
+func is_zone_banner_visible() -> bool:
+	return area_banner != null and area_banner.visible
 
 
 func _on_acquisition_banner(category: String, item_name: String, description: String) -> void:

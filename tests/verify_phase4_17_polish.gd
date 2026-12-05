@@ -57,7 +57,7 @@ func _run() -> void:
 	var water_src := FileAccess.get_file_as_string("res://scripts/rooms/water_reflection.gdshader")
 	_check(water_src != "" and not water_src.contains("hint_screen_texture"), "WebGL2 safety: water_reflection.gdshader does NOT use hint_screen_texture")
 
-	# 3. Explore room (Ch01Room01Entrance): zoom 2.15x, no BackBufferCopy, GothicTiles present, ch01_intro auto-triggers
+	# 3. Explore room (Ch01Room01Entrance): zoom 4.0x, no BackBufferCopy, GothicTiles present, quiet AreaBanner
 	gs.call("start_new_journey", 3)
 	var ch1_r1_scene := load("res://scenes/rooms/Ch01Room01Entrance.tscn") as PackedScene
 	var ch1_r1 := ch1_r1_scene.instantiate()
@@ -69,9 +69,10 @@ func _run() -> void:
 	_check(ch1_r1.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in explore room")
 	var tiles1 := ch1_r1.get_node_or_null("GothicTiles")
 	_check(tiles1 != null and tiles1.get_node_or_null("GothicStoneFloor") != null and tiles1.get_node_or_null("ForegroundArchLeft") != null, "GothicTiles floor & foreground arches instantiated")
-	_check(bool(gs.call("is_cutscene_seen", "ch01_intro")), "Ch01Room01Entrance auto-triggers ch01_intro cutscene on fresh journey")
-	var cine1 := ch1_r1.get("_cinematic_story") as CanvasLayer
-	_check(cine1 != null and bool(cine1.get("is_open")), "CinematicStoryOverlay is open upon Ch01Room01Entrance first entry")
+	_check(bool(gs.call("is_cutscene_seen", "ch01_intro")), "Ch01Room01Entrance marks ch01_intro progression without blocking")
+	var hud_enter := ch1_r1.get_node_or_null("MinimalHud")
+	var p_enter := ch1_r1.get_node("Player") as CharacterBody2D
+	_check(hud_enter != null and bool(hud_enter.call("is_zone_banner_visible")) and not bool(p_enter.get("input_locked")), "Ch01Room01Entrance shows Hollow Knight quiet AreaBanner without locking player input")
 
 	# Check Player 3-layer hand pivots + MirrorSprite
 	var player := ch1_r1.get_node("Player") as CharacterBody2D

@@ -240,3 +240,46 @@ theme_override_colors/font_color = Color(0.75, 0.88, 0.92, 0.62)
 theme_override_fonts/font = ExtResource("3")
 theme_override_font_sizes/font_size = 13
 horizontal_alignment = 1
+
+[node name="AreaBanner" type="Control" parent="Overlay"]
+visible = false
+layout_mode = 0
+offset_left = 28.0
+offset_top = 86.0
+offset_right = 460.0
+offset_bottom = 162.0
+mouse_filter = 2
+
+[node name="ZoneTitle" type="Label" parent="Overlay/AreaBanner"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 420.0
+offset_bottom = 36.0
+theme_override_colors/font_color = Color(0.961, 0.984, 0.976, 1)
+theme_override_colors/font_shadow_color = Color(0.016, 0.047, 0.075, 0.85)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 26
+text = "깨진 유리 돔"
+
+[node name="ZoneUnderline" type="ColorRect" parent="Overlay/AreaBanner"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 38.0
+offset_right = 210.0
+offset_bottom = 40.0
+mouse_filter = 2
+color = Color(0.549, 0.949, 0.894, 0.92)
+
+[node name="ZoneDepth" type="Label" parent="Overlay/AreaBanner"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 45.0
+offset_right = 420.0
+offset_bottom = 68.0
+theme_override_colors/font_color = Color(0.72, 0.90, 0.92, 0.90)
+theme_override_fonts/font = ExtResource("3")
+theme_override_font_sizes/font_size = 13
+text = "수심 120m · 꺼져가는 제1등대 교차로"

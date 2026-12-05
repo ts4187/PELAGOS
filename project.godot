@@ -5,8 +5,8 @@ config_version=5
 
 [application]
 
-config/name="기억의 레인 (Memory Lanes)"
-config/description="Silhouette & Lanes of Light Metroidvania — Godot 4 Chapter 1 Vertical Slice"
+config/name="PELAGOS"
+config/description="PELAGOS — Sunken Glass City & Singing Whale Deep-Sea Metroidvania"
 run/main_scene="res://scenes/ui/TitleScreen.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 

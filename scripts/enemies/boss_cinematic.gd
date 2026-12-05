@@ -11,17 +11,20 @@ class_name BossCinematic
 signal intro_finished
 signal phase2_cinematic_finished
 signal defeat_cinematic_finished(clear_cutscene_id: String, chapter_num: int)
+signal seal_vision_finished(chapter_num: int)
 
 const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
 const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
+const SEAL_VISION_TEX := preload("res://assets/vfx/seal_vision_whale.png")
 
 const INTRO_FIRST_DURATION := 2.8
 const INTRO_RETRY_DURATION := 0.8
 const PHASE2_DURATION := 1.2
 const DEFEAT_DURATION := 3.5
+const SEAL_VISION_DURATION := 3.0
 const LETTERBOX_HEIGHT := 56.0
 
-enum Mode { NONE, INTRO, PHASE2, DEFEAT }
+enum Mode { NONE, INTRO, PHASE2, DEFEAT, SEAL_VISION }
 
 var _mode: Mode = Mode.NONE
 var _elapsed: float = 0.0
@@ -29,6 +32,8 @@ var _duration: float = 0.0
 var _boss_id: String = ""
 var _boss_name: String = ""
 var _chapter_num: int = 1
+var _seal_title: String = "제1 공명 봉인 해제 — 고래의 기억"
+var _seal_quote: String = "\"우리는 빛을 원했고, 고래는 심장을 내어주었다.\""
 var _boss_node: Node2D = null
 var _player_node: CharacterBody2D = null
 var _camera: Camera2D = null
@@ -37,6 +42,7 @@ var _defeat_screen_pos: Vector2 = Vector2(920.0, 420.0)
 var _just_started: bool = false
 
 var _layer: CanvasLayer = null
+var _seal_sprite: Sprite2D = null
 var _canvas: Control = null
 
 
@@ -55,6 +61,15 @@ func _ready() -> void:
 	_layer.name = "BossCinematicLayer"
 	_layer.layer = 109
 	add_child(_layer)
+
+	_seal_sprite = Sprite2D.new()
+	_seal_sprite.name = "SealVisionSprite"
+	_seal_sprite.texture = SEAL_VISION_TEX
+	_seal_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_seal_sprite.centered = false
+	_seal_sprite.scale = Vector2(4.0, 4.0)
+	_seal_sprite.visible = false
+	_layer.add_child(_seal_sprite)
 
 	_canvas = Control.new()
 	_canvas.name = "CinematicCanvas"
@@ -150,6 +165,37 @@ func play_defeat(boss_id: String, chapter_num: int, defeat_world_pos: Vector2, p
 	if am:
 		am.call("play_sfx", "enemy_death_purify", 0.02, 1.0)
 
+	if _seal_sprite:
+		_seal_sprite.visible = false
+	_layer.visible = true
+	_canvas.queue_redraw()
+
+
+func play_seal_vision(chapter_num: int, player_node: CharacterBody2D = null, cam_node: Camera2D = null) -> void:
+	_chapter_num = clampi(chapter_num, 1, 3)
+	_player_node = player_node
+	_camera = cam_node
+	if cam_node != null:
+		_capture_base_zoom(cam_node)
+	_duration = SEAL_VISION_DURATION
+	_elapsed = 0.0
+	_mode = Mode.SEAL_VISION
+	_just_started = true
+
+	var gs := get_node_or_null("/root/GameState")
+	if gs:
+		var zinfo: Dictionary = gs.call("get_pelagos_zone", _chapter_num)
+		_seal_title = str(zinfo.get("seal_title", "제%d 공명 봉인 해제 — 고래의 기억" % _chapter_num))
+		_seal_quote = str(zinfo.get("seal_quote", "\"우리는 빛을 원했고, 고래는 심장을 내어주었다.\""))
+	else:
+		_seal_title = "제%d 공명 봉인 해제 — 고래의 기억" % _chapter_num
+		_seal_quote = "\"우리는 빛을 원했고, 고래는 심장을 내어주었다.\""
+
+	if is_instance_valid(_player_node):
+		_player_node.input_locked = true
+	if _seal_sprite:
+		_seal_sprite.visible = true
+		_seal_sprite.scale = Vector2(4.0, 4.0)
 	_layer.visible = true
 	_canvas.queue_redraw()
 
@@ -176,10 +222,9 @@ func _process(delta: float) -> void:
 		return
 
 	_elapsed += delta
-	var p := clampf(_elapsed / maxf(0.05, _duration), 0.0, 1.0)
 
 	match _mode:
-		Mode.INTRO, Mode.PHASE2, Mode.DEFEAT:
+		Mode.INTRO, Mode.PHASE2, Mode.DEFEAT, Mode.SEAL_VISION:
 			if is_instance_valid(_camera):
 				_camera.zoom = _base_zoom
 
@@ -192,6 +237,8 @@ func _finish_current() -> void:
 	var finished_mode := _mode
 	_mode = Mode.NONE
 	_layer.visible = false
+	if _seal_sprite:
+		_seal_sprite.visible = false
 
 	# Anti-softlock guarantee: always restore room base zoom, player input, and boss state
 	if is_instance_valid(_camera):
@@ -209,6 +256,23 @@ func _finish_current() -> void:
 		Mode.DEFEAT:
 			var clear_id := "ch%02d_clear" % _chapter_num
 			defeat_cinematic_finished.emit(clear_id, _chapter_num)
+		Mode.SEAL_VISION:
+			seal_vision_finished.emit(_chapter_num)
+
+
+func _draw_four_point_star(center: Vector2, outer_r: float, col: Color) -> void:
+	var inner_r := outer_r * 0.34
+	var pts := PackedVector2Array([
+		center + Vector2(0.0, -outer_r),
+		center + Vector2(inner_r, -inner_r),
+		center + Vector2(outer_r, 0.0),
+		center + Vector2(inner_r, inner_r),
+		center + Vector2(0.0, outer_r),
+		center + Vector2(-inner_r, inner_r),
+		center + Vector2(-outer_r, 0.0),
+		center + Vector2(-inner_r, -inner_r),
+	])
+	_canvas.draw_colored_polygon(pts, col)
 
 
 func _on_canvas_draw() -> void:
@@ -262,3 +326,14 @@ func _on_canvas_draw() -> void:
 				white_a = (1.0 - (p - 0.75) / 0.25) * 0.92
 			if white_a > 0.01:
 				_canvas.draw_rect(Rect2(0.0, 0.0, vp.x, vp.y), Color(1.0, 1.0, 1.0, clampf(white_a, 0.0, 0.95)))
+		Mode.SEAL_VISION:
+			var vis_a := clampf(minf(p / 0.14, 1.0) * minf((1.0 - p) / 0.16, 1.0), 0.0, 1.0)
+			if _seal_sprite:
+				_seal_sprite.modulate.a = vis_a
+			_canvas.draw_rect(Rect2(0.0, 488.0, vp.x, 232.0), Color(0.016, 0.047, 0.075, 0.78 * vis_a))
+			var gold := Color(0.988, 0.824, 0.490, vis_a)
+			_draw_four_point_star(Vector2(vp.x * 0.5 - 230.0, 542.0), 8.0, gold)
+			_draw_four_point_star(Vector2(vp.x * 0.5 + 230.0, 542.0), 8.0, gold)
+			_canvas.draw_string(FONT_SERIF, Vector2(0.0, 550.0), _seal_title, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 22, gold)
+			_canvas.draw_string(FONT_SERIF, Vector2(0.0, 608.0), _seal_quote, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 26, Color(0.94, 0.98, 0.97, vis_a))
+			_canvas.draw_string(FONT_REGULAR, Vector2(0.0, 678.0), "Space / Enter 건너뛰기", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 12, Color(0.68, 0.86, 0.88, 0.60 * vis_a))

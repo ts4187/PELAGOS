@@ -39,6 +39,9 @@ var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 @export var secret_target_spawn: String = "FromLeft"
 @export var secret_wall_id: String = ""
 
+const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
+const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
+
 var _world_env: WorldEnvironment
 var _parallax_bg: ParallaxBackground
 var _mist_draw_node: Node2D = null
@@ -52,6 +55,18 @@ var _boss_cinematic: BossCinematic = null
 var _rain_particles: CPUParticles2D = null
 var _gothic_props_root: Node2D = null
 var _gothic_tiles_root: Node2D = null
+var _glass_tablet: Node2D = null
+var _tablet_prompt: Label = null
+var _tablet_layer: CanvasLayer = null
+var _tablet_panel: Control = null
+var _tablet_open: bool = false
+var _near_tablet: bool = false
+var _rival_coralia: Node2D = null
+var _rival_sprite: Sprite2D = null
+var _rival_mirror: Sprite2D = null
+var _rival_layer: CanvasLayer = null
+var _rival_panel: Control = null
+var _rival_dialogue_shown: bool = false
 var _memory_overlay: CanvasLayer
 var _settings_overlay: CanvasLayer
 var _bench_overlay: CanvasLayer
@@ -90,6 +105,8 @@ func _ready() -> void:
 	_setup_parallax_layers()
 	_setup_gothic_tiles()
 	_setup_gothic_props()
+	_setup_glass_tablet()
+	_setup_rival_coralia()
 	_setup_water_reflection()
 	_setup_post_fx()
 	_setup_overlays()
@@ -103,15 +120,16 @@ func _ready() -> void:
 	if not HitFeel.shake_scale_changed.is_connected(_on_shake_scale_changed):
 		HitFeel.shake_scale_changed.connect(_on_shake_scale_changed)
 
-	# 4-1.5C P1-1 & 4-1.7 Fix: Trigger per-chapter intro cutscene on first entry (Ch1, Ch2, Ch3)
+	# Phase 5-1: Hollow Knight-style quiet top-left Zone Banner (never locks player input)
 	if show_chapter_intro:
 		var intro_id := "ch%02d_intro" % chapter_number
-		if _cinematic_story and not GameState.is_cutscene_seen(intro_id):
-			if _cinematic_story.call("play_cutscene", intro_id, chapter_number, false):
-				_sync_modal_pause()
-			var ch := GameState.get_chapter(chapter_number)
-			if not ch.is_empty():
-				GameState.chapter_intro_requested.emit(str(ch.get("title", "")), str(ch.get("beat", "")))
+		GameState.mark_cutscene_seen(intro_id)
+		if int(GameState.last_banner_chapter) != chapter_number:
+			var zinfo: Dictionary = GameState.get_pelagos_zone(chapter_number)
+			var z_name := str(zinfo.get("name", "깨진 유리 돔"))
+			var z_depth := str(zinfo.get("depth_subtitle", "수심 120m"))
+			GameState.zone_banner_requested.emit(z_name, z_depth)
+			GameState.last_banner_chapter = chapter_number
 		GameState.chapter_intro_shown = true
 
 
@@ -217,29 +235,56 @@ func _setup_parallax_layers() -> void:
 func _draw_parallax_mist(node: Node2D) -> void:
 	var w := int(room_width)
 	var floor_y := int(_get_floor_y())
-	var beam_col := Color(0.804, 0.890, 0.871, 0.38)
+	var y_top := floor_y - 122
+
+	if chapter_number == 1:
+		# Zone 1 (깨진 유리 돔): Single-layer diagonal dithered beam (168px spacing, crisp 1x1 dots)
+		var beam_col := Color(0.784, 0.925, 0.902, 0.42)
+		var bx := 32
+		while bx < w:
+			for yy in range(y_top, floor_y, 2):
+				var dy := yy - y_top
+				var start_x := bx + int(float(dy) * 0.42)
+				for dx in range(0, 32, 2):
+					var xx := start_x + dx
+					if xx >= 0 and xx < w and ((xx + yy) % 4) == 0:
+						node.draw_rect(Rect2(float(xx), float(yy), 1.0, 1.0), beam_col)
+			bx += 168
+	elif chapter_number == 2:
+		# Zone 2 (발광 산호 정원): Floating bioluminescent coral & teal 2x2px spore dots (0 diagonal rays)
+		var spore_teal := Color(0.549, 0.949, 0.894, 0.56)
+		var spore_coral := Color(0.910, 0.490, 0.420, 0.50)
+		var drift_x := int(_lane_time * 3.0)
+		var drift_y := int(_lane_time * 2.0)
+		for i in range(0, 44):
+			var sx := (i * 73 + 29 + drift_x * (1 if i % 2 == 0 else -1)) % maxi(1, w)
+			if sx < 0:
+				sx += w
+			var sy := y_top + 6 + ((i * 41 - drift_y) % 108)
+			if sy < y_top:
+				sy += 108
+			var col := spore_teal if (i % 3 != 0) else spore_coral
+			node.draw_rect(Rect2(float(sx), float(sy), 2.0, 2.0), col)
+	else:
+		# Zone 3 (거대 고래 뼈 묘지): Faint sunken lighthouse rays (220px spacing)
+		var abyss_beam := Color(0.72, 0.84, 0.94, 0.24)
+		var bx := 48
+		while bx < w:
+			for yy in range(y_top, floor_y, 2):
+				var dy := yy - y_top
+				var start_x := bx + int(float(dy) * 0.40)
+				for dx in range(0, 28, 2):
+					var xx := start_x + dx
+					if xx >= 0 and xx < w and ((xx + yy) % 4) == 0:
+						node.draw_rect(Rect2(float(xx), float(yy), 1.0, 1.0), abyss_beam)
+			bx += 220
+
+	# Floor mist dot band (floor_y - 12 .. floor_y, gentle animated 1x1px dot pattern)
 	var mist_col := Color(0.459, 0.659, 0.682, 0.45)
 	if chapter_number == 2:
-		beam_col = Color(0.925, 0.753, 0.471, 0.34)
-		mist_col = Color(0.620, 0.416, 0.231, 0.45)
+		mist_col = Color(0.325, 0.722, 0.706, 0.42)
 	elif chapter_number == 3:
-		beam_col = Color(0.839, 0.902, 0.961, 0.34)
-		mist_col = Color(0.482, 0.596, 0.741, 0.45)
-
-	# 1. Diagonal dithered window light beams (84px spacing, top floor_y-122 to floor_y, slope 0.44, width 36px)
-	var y_top := floor_y - 122
-	var bx := 24
-	while bx < w:
-		for yy in range(y_top, floor_y, 2):
-			var dy := yy - y_top
-			var start_x := bx + int(float(dy) * 0.44)
-			for dx in range(0, 36, 2):
-				var xx := start_x + dx
-				if xx >= 0 and xx < w and ((xx + yy) % 4) == 0:
-					node.draw_rect(Rect2(float(xx), float(yy), 1.0, 1.0), beam_col)
-		bx += 84
-
-	# 2. Floor mist dot band (floor_y - 12 .. floor_y, gentle animated 1x1px dot pattern)
+		mist_col = Color(0.482, 0.596, 0.741, 0.42)
 	var phase := int(_lane_time * 6.0)
 	for yy in range(floor_y - 12, floor_y, 2):
 		for xx in range(0, w, 2):
@@ -375,6 +420,178 @@ func _setup_gothic_props() -> void:
 		spr.z_index = int(spec["z"])
 		spr.modulate = spec["mod"]
 		_gothic_props_root.add_child(spr)
+
+
+func _setup_glass_tablet() -> void:
+	if room_id not in ["ch01_01", "ch02_01", "ch03_01"]:
+		return
+	var floor_y := _get_floor_y()
+	var tablet_x := 300.0
+	var root_node := Node2D.new()
+	root_node.name = "GlassTablet"
+	root_node.position = Vector2(tablet_x, floor_y - 24.0)
+	root_node.z_index = 2
+	add_child(root_node)
+	_glass_tablet = root_node
+
+	var tex := load("res://assets/props_gothic/glass_tablet.png") as Texture2D
+	if tex:
+		var spr := Sprite2D.new()
+		spr.name = "Sprite2D"
+		spr.texture = tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.scale = Vector2.ONE
+		root_node.add_child(spr)
+
+	var prompt := Label.new()
+	prompt.name = "TabletPrompt"
+	prompt.text = "[↑ / E] 조사"
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.position = Vector2(-50.0, -40.0)
+	prompt.size = Vector2(100.0, 20.0)
+	prompt.add_theme_font_override("font", FONT_REGULAR)
+	prompt.add_theme_font_size_override("font_size", 10)
+	prompt.add_theme_color_override("font_color", Color(0.549, 0.949, 0.894, 1.0))
+	prompt.modulate.a = 0.0
+	root_node.add_child(prompt)
+	_tablet_prompt = prompt
+
+	_tablet_layer = CanvasLayer.new()
+	_tablet_layer.name = "TabletUiLayer"
+	_tablet_layer.layer = 98
+	add_child(_tablet_layer)
+
+	var panel := Control.new()
+	panel.name = "TabletPanel"
+	panel.position = Vector2(310.0, 86.0)
+	panel.size = Vector2(660.0, 146.0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.visible = false
+	panel.draw.connect(_on_tablet_panel_draw.bind(panel))
+	_tablet_layer.add_child(panel)
+	_tablet_panel = panel
+
+
+func _on_tablet_panel_draw(panel: Control) -> void:
+	var r := Rect2(Vector2.ZERO, panel.size)
+	panel.draw_rect(r, Color(0.020, 0.055, 0.082, 0.86))
+	panel.draw_rect(r, Color(0.325, 0.659, 0.643, 0.85), false, 1.5)
+	var zinfo: Dictionary = GameState.get_pelagos_zone(chapter_number)
+	var title := str(zinfo.get("tablet_title", "— 균열 난 유리 비석 —"))
+	var lines: Array = zinfo.get("tablet_lines", ["고래가 노래를 멈춘 날, 유리 하늘에 첫 금이 갔다.", "남은 등불을 든 자여, 세 봉인을 넘어 심연으로 내려가라."])
+	panel.draw_string(FONT_REGULAR, Vector2(0.0, 34.0), title, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 15, Color(0.549, 0.949, 0.894, 0.95))
+	var ly := 72.0
+	for ln in lines:
+		panel.draw_string(FONT_SERIF, Vector2(24.0, ly), str(ln), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x - 48.0, 20, Color(0.94, 0.98, 0.97, 0.96))
+		ly += 34.0
+
+
+func open_glass_tablet() -> void:
+	if _tablet_panel == null:
+		return
+	_tablet_open = true
+	_tablet_panel.visible = true
+	_tablet_panel.queue_redraw()
+
+
+func close_glass_tablet() -> void:
+	_tablet_open = false
+	if _tablet_panel:
+		_tablet_panel.visible = false
+
+
+func is_tablet_open() -> bool:
+	return _tablet_open
+
+
+func _setup_rival_coralia() -> void:
+	if room_id != "ch02_01":
+		return
+	var floor_y := _get_floor_y()
+	var rival_x := 490.0
+	var root_node := Node2D.new()
+	root_node.name = "RivalCoralia"
+	root_node.position = Vector2(rival_x, floor_y - 37.0)
+	root_node.z_index = 4
+	add_child(root_node)
+	_rival_coralia = root_node
+
+	var tex := load("res://assets/sprites/enemies_gothic/rival_coralia_sheet.png") as Texture2D
+	if tex:
+		var mirror := Sprite2D.new()
+		mirror.name = "MirrorSprite"
+		mirror.texture = tex
+		mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		mirror.region_enabled = true
+		mirror.region_rect = Rect2(0, 0, 80, 80)
+		mirror.flip_h = true
+		mirror.position = Vector2(0.0, 62.0)
+		mirror.scale = Vector2(1.0, -0.55)
+		mirror.modulate = Color(0.45, 0.72, 0.78, 0.25)
+		mirror.z_index = -6
+		root_node.add_child(mirror)
+		_rival_mirror = mirror
+
+		var spr := Sprite2D.new()
+		spr.name = "Sprite2D"
+		spr.texture = tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.region_enabled = true
+		spr.region_rect = Rect2(0, 0, 80, 80)
+		spr.flip_h = true
+		spr.scale = Vector2.ONE
+		root_node.add_child(spr)
+		_rival_sprite = spr
+
+	var aura := Node2D.new()
+	aura.name = "RivalLanternAura"
+	aura.z_index = 3
+	aura.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	aura.draw.connect(_draw_rival_lantern_aura.bind(aura))
+	root_node.add_child(aura)
+
+	_rival_layer = CanvasLayer.new()
+	_rival_layer.name = "RivalUiLayer"
+	_rival_layer.layer = 97
+	add_child(_rival_layer)
+
+	var rpanel := Control.new()
+	rpanel.name = "RivalDialoguePanel"
+	rpanel.position = Vector2(280.0, 68.0)
+	rpanel.size = Vector2(720.0, 108.0)
+	rpanel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rpanel.visible = false
+	rpanel.draw.connect(_on_rival_panel_draw.bind(rpanel))
+	_rival_layer.add_child(rpanel)
+	_rival_panel = rpanel
+
+
+func _draw_rival_lantern_aura(aura: Node2D) -> void:
+	var lx := floorf(-14.0)
+	var ly := floorf(12.0)
+	var pearl_col := Color(0.549, 0.949, 0.894, 0.28)
+	var r_sq := 22 * 22
+	var dense_sq := int(float(r_sq) * 0.30)
+	for dy in range(-22, 23, 2):
+		for dx in range(-22, 23, 2):
+			var d2 := dx * dx + dy * dy
+			if d2 <= r_sq and (d2 < dense_sq or (((dx + dy) & 2) == 0)):
+				aura.draw_rect(Rect2(lx + float(dx), ly + float(dy), 1.0, 1.0), pearl_col)
+
+
+func _on_rival_panel_draw(rpanel: Control) -> void:
+	var r := Rect2(Vector2.ZERO, rpanel.size)
+	rpanel.draw_rect(r, Color(0.020, 0.055, 0.082, 0.84))
+	rpanel.draw_rect(r, Color(0.325, 0.659, 0.643, 0.85), false, 1.5)
+	var enc: Dictionary = GameState.get_pelagos_rival_encounter("coralia_first")
+	var speaker := str(enc.get("speaker", "산호의 정령 · 코랄리아 (라이벌)"))
+	var line := str(enc.get("line", "\"꺼져가는 등불을 들고 어디까지 내려가려는가, 작은 나그네여.\""))
+	rpanel.draw_string(FONT_REGULAR, Vector2(0.0, 34.0), speaker, HORIZONTAL_ALIGNMENT_CENTER, rpanel.size.x, 15, Color(0.910, 0.490, 0.420, 0.96))
+	rpanel.draw_string(FONT_SERIF, Vector2(20.0, 74.0), line, HORIZONTAL_ALIGNMENT_CENTER, rpanel.size.x - 40.0, 20, Color(0.94, 0.98, 0.97, 0.96))
+
+
+func is_rival_dialogue_visible() -> bool:
+	return _rival_panel != null and _rival_panel.visible
 
 
 func _setup_water_reflection() -> void:
@@ -692,8 +909,10 @@ func _on_shake_scale_changed(_new_scale: float) -> void:
 
 
 func _on_boss_defeat_cinematic_finished(clear_cutscene_id: String, ch_num: int) -> void:
-	if _cinematic_story and not GameState.is_cutscene_seen(clear_cutscene_id):
-		if _cinematic_story.call("play_cutscene", clear_cutscene_id, ch_num, true):
+	if not GameState.is_cutscene_seen(clear_cutscene_id):
+		GameState.mark_cutscene_seen(clear_cutscene_id)
+		if _boss_cinematic:
+			_boss_cinematic.play_seal_vision(ch_num, player, camera)
 			_sync_modal_pause()
 
 
@@ -810,6 +1029,29 @@ func _process(delta: float) -> void:
 		camera.global_position.x = lerpf(camera.global_position.x, target_x, minf(1.0, delta * 9.0))
 		camera.global_position.y = lerpf(camera.global_position.y, target_y, minf(1.0, delta * 9.0))
 
+	if _glass_tablet != null and is_instance_valid(player):
+		var dx := absf(player.global_position.x - _glass_tablet.position.x)
+		var dy := absf(player.global_position.y - _get_floor_y())
+		_near_tablet = dx <= 48.0 and dy <= 76.0
+		if _tablet_prompt:
+			_tablet_prompt.modulate.a = move_toward(_tablet_prompt.modulate.a, 1.0 if (_near_tablet and not _tablet_open) else 0.0, 6.0 * delta)
+		if _tablet_open and dx > 68.0:
+			close_glass_tablet()
+
+	if _rival_coralia != null:
+		var rcol := int(_lane_time * 5.0) % 4
+		if _rival_sprite:
+			_rival_sprite.region_rect = Rect2(rcol * 80, 0, 80, 80)
+		if _rival_mirror:
+			_rival_mirror.region_rect = Rect2(rcol * 80, 0, 80, 80)
+		if is_instance_valid(player) and _rival_panel != null:
+			var rdx := absf(player.global_position.x - _rival_coralia.position.x)
+			if rdx <= 92.0:
+				_rival_dialogue_shown = true
+				_rival_panel.visible = true
+			elif _rival_dialogue_shown and rdx > 136.0:
+				_rival_panel.visible = false
+
 	if _bench_prompt != null:
 		var target_a := 1.0 if _near_bench else 0.0
 		_bench_prompt_alpha = move_toward(_bench_prompt_alpha, target_a, 6.0 * delta)
@@ -825,6 +1067,20 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _tablet_open and (event.is_action_pressed("pause") or event.is_action_pressed("jump") or event.is_action_pressed("ui_accept")):
+		close_glass_tablet()
+		get_viewport().set_input_as_handled()
+		return
+	if _near_tablet and not is_any_modal_open():
+		var key_ev := event as InputEventKey
+		var pressed_e: bool = key_ev != null and key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_E
+		if event.is_action_pressed("move_up") or pressed_e:
+			if _tablet_open:
+				close_glass_tablet()
+			else:
+				open_glass_tablet()
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("toggle_shake"):
 		HitFeel.cycle_shake_scale()
 	elif event.is_action_pressed("toggle_map"):

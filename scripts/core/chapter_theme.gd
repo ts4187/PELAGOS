@@ -7,7 +7,7 @@ signal theme_changed(chapter: int)
 
 const CHAPTER_PALETTES := {
 	1: {
-		"name": "첫 번째 레인",
+		"name": "깨진 유리 돔",
 		"sky_top": Color("395F68"),
 		"sky_bottom": Color("97C4C1"),
 		"fog": Color("567F85"),
@@ -24,7 +24,7 @@ const CHAPTER_PALETTES := {
 		"glow_hdr_threshold": 0.92,
 	},
 	2: {
-		"name": "멈춘 시계",
+		"name": "발광 산호 정원",
 		"sky_top": Color("121C2B"),
 		"sky_bottom": Color("2E4156"),
 		"fog": Color("223247"),
@@ -41,7 +41,7 @@ const CHAPTER_PALETTES := {
 		"glow_hdr_threshold": 0.90,
 	},
 	3: {
-		"name": "끝나지 않은 검사",
+		"name": "거대 고래 뼈 묘지",
 		"sky_top": Color("1B132E"),
 		"sky_bottom": Color("322B52"),
 		"fog": Color("2F3451"),

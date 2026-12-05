@@ -18,6 +18,7 @@ var _slot_idx: int = 0
 var _delete_confirm_slot: int = -1
 
 @onready var title_label: Label = $UiLayer/Root/TitleLabel
+@onready var subtitle_label: Label = $UiLayer/Root/SubtitleLabel
 @onready var divider: Control = $UiLayer/Root/Divider
 @onready var menu_box: VBoxContainer = $UiLayer/Root/MenuBox
 @onready var slot_canvas: Control = $UiLayer/Root/SlotCanvas
@@ -44,7 +45,9 @@ func _ready() -> void:
 
 	_setup_gothic_title_stage()
 
-	title_label.text = str(GameState.story_data.get("title", "기억의 레인"))
+	title_label.text = str(GameState.pelagos_lore.get("title", "PELAGOS"))
+	if subtitle_label:
+		subtitle_label.text = str(GameState.pelagos_lore.get("subtitle", "펠라고스"))
 	hint_label.text = "↑↓ 이동 · Space/Enter 선택 · ESC 설정"
 	divider.draw.connect(_on_divider_draw)
 	slot_canvas.draw.connect(_on_slot_canvas_draw)
@@ -66,9 +69,9 @@ func _setup_gothic_title_stage() -> void:
 		_bg_sprite.z_index = -30
 		add_child(_bg_sprite)
 
-	# Remastered 3.8-head gothic hooded coat + brass lantern protagonist standing at pool edge
-	var hero_pos := Vector2(310.0, 520.0)
-	var hero_scale := Vector2(2.4, 2.4)
+	# PELAGOS whale-bone pilgrim standing on sunken stone shelf (exact 4x integer scale, 0% mixel)
+	var hero_pos := Vector2(260.0, 486.0)
+	var hero_scale := Vector2(4.0, 4.0)
 	var cloak_tex := load("res://assets/sprites/player_gothic/cloak_wet_robe.png") as Texture2D
 	var lantern_tex := load("res://assets/sprites/player_gothic/lantern_layers.png") as Texture2D
 	var weapon_tex := load("res://assets/sprites/player_gothic/weapons_sheet.png") as Texture2D
@@ -80,9 +83,9 @@ func _setup_gothic_title_stage() -> void:
 		_hero_mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_hero_mirror.region_enabled = true
 		_hero_mirror.region_rect = Rect2(0, 0, 64, 64)
-		_hero_mirror.position = Vector2(hero_pos.x, hero_pos.y + 104.0)
-		_hero_mirror.scale = Vector2(hero_scale.x, -hero_scale.y * 0.55)
-		_hero_mirror.modulate = Color(0.55, 0.68, 0.72, 0.24)
+		_hero_mirror.position = Vector2(hero_pos.x, 688.0)
+		_hero_mirror.scale = Vector2(hero_scale.x, -2.0)
+		_hero_mirror.modulate = Color(0.45, 0.65, 0.72, 0.24)
 		_hero_mirror.z_index = -10
 		add_child(_hero_mirror)
 
@@ -121,23 +124,24 @@ func _setup_gothic_title_stage() -> void:
 		_hero_weapon.z_index = 4
 		add_child(_hero_weapon)
 
-	# Warm sunlit dust motes drifting across the gothic pool hall
+	# Crisp 4x4 deep-sea abyssal spore motes floating on the left/right edges
 	_sun_motes = CPUParticles2D.new()
 	_sun_motes.name = "TitleSunMotes"
 	_sun_motes.position = Vector2(640.0, 360.0)
-	_sun_motes.z_index = 5
-	_sun_motes.amount = 28
-	_sun_motes.lifetime = 4.2
+	_sun_motes.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sun_motes.z_index = 1
+	_sun_motes.amount = 18
+	_sun_motes.lifetime = 5.0
 	_sun_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_sun_motes.emission_rect_extents = Vector2(600.0, 320.0)
-	_sun_motes.direction = Vector2(0.35, -0.5)
-	_sun_motes.spread = 35.0
-	_sun_motes.gravity = Vector2(0.0, -4.0)
-	_sun_motes.initial_velocity_min = 6.0
-	_sun_motes.initial_velocity_max = 18.0
-	_sun_motes.scale_amount_min = 1.5
-	_sun_motes.scale_amount_max = 3.2
-	_sun_motes.color = Color(0.95, 0.84, 0.62, 0.36)
+	_sun_motes.emission_rect_extents = Vector2(580.0, 280.0)
+	_sun_motes.direction = Vector2(0.15, -0.6)
+	_sun_motes.spread = 28.0
+	_sun_motes.gravity = Vector2(0.0, -3.0)
+	_sun_motes.initial_velocity_min = 4.0
+	_sun_motes.initial_velocity_max = 10.0
+	_sun_motes.scale_amount_min = 2.0
+	_sun_motes.scale_amount_max = 4.0
+	_sun_motes.color = Color(0.549, 0.949, 0.894, 0.28)
 	add_child(_sun_motes)
 
 
@@ -340,7 +344,7 @@ func _on_slot_canvas_draw() -> void:
 		elif bool(summary.get("exists", false)):
 			var title_col := Color.WHITE if selected else Color(0.824, 0.910, 0.902, 0.82)
 			slot_canvas.draw_string(FONT_SERIF, Vector2(base_x + 24.0, y + 32.0), numerals[i], HORIZONTAL_ALIGNMENT_LEFT, 200.0, 22, title_col)
-			slot_canvas.draw_string(FONT_REGULAR, Vector2(base_x + 24.0, y + 56.0), str(summary.get("zone_name", "1장 · 첫 번째 레인")), HORIZONTAL_ALIGNMENT_LEFT, 260.0, 14, Color(0.620, 0.961, 0.973, 0.90))
+			slot_canvas.draw_string(FONT_REGULAR, Vector2(base_x + 24.0, y + 56.0), str(summary.get("zone_name", "1구역 · 깨진 유리 돔")), HORIZONTAL_ALIGNMENT_LEFT, 260.0, 14, Color(0.620, 0.961, 0.973, 0.90))
 			var right_top := "방문 %d방 · 능력 %d" % [int(summary.get("visited_count", 0)), int(summary.get("ability_count", 0))]
 			var right_sub := "기억 %d/4 · 부적 %d" % [int(summary.get("memory_count", 0)), int(summary.get("charm_count", 0))]
 			slot_canvas.draw_string(FONT_SEMIBOLD, Vector2(base_x + 280.0, y + 32.0), right_top, HORIZONTAL_ALIGNMENT_RIGHT, 256.0, 15, Color(0.910, 1.0, 1.0, 0.92))
@@ -362,14 +366,49 @@ func _on_divider_draw() -> void:
 
 
 func _draw() -> void:
-	# Subtle warm brass lantern glow around protagonist's left hand & gentle top/bottom scrim for serif legibility
-	var pulse := 1.0 + sin(_anim_time * 3.2) * 0.12
-	var lantern_world := Vector2(310.0 - 24.0, 520.0 + 10.0)
-	draw_circle(lantern_world, 52.0 * pulse, Color(0.91, 0.66, 0.32, 0.12))
-	draw_circle(lantern_world, 22.0 * pulse, Color(0.98, 0.85, 0.56, 0.22))
-	# Gentle water ripple below hero's boots
-	var r := 28.0 + sin(_anim_time * 2.0) * 4.0
-	draw_arc(Vector2(310.0, 588.0), r, 0.0, TAU, 24, Color(0.55, 0.64, 0.62, 0.22), 1.4, true)
-	# Soft dark scrim behind title/menu for crisp GowunBatang legibility
-	draw_rect(Rect2(0.0, 0.0, 1280.0, 140.0), Color(0.03, 0.04, 0.06, 0.32))
-	draw_rect(Rect2(0.0, 620.0, 1280.0, 100.0), Color(0.03, 0.04, 0.06, 0.42))
+	# 1. Center readability scrim behind PELAGOS logo & menu (zero beam rays over text)
+	var scrim_col := Color(0.016, 0.047, 0.075, 0.62)
+	if _slot_mode:
+		draw_rect(Rect2(340.0, 118.0, 600.0, 444.0), scrim_col)
+	else:
+		draw_rect(Rect2(390.0, 118.0, 500.0, 412.0), scrim_col)
+
+	# 2. Single top-left diagonal Ordered Bayer dithered beam (strictly x <= 388, zero center rays)
+	var beam_col := Color(0.784, 0.925, 0.902, 0.36)
+	var y_top := 80
+	var y_bot := 604
+	var bx := 112
+	for yy in range(y_top, y_bot, 8):
+		var dy := yy - y_top
+		var start_x := bx + int(float(dy) * 0.36)
+		for dx in range(0, 120, 8):
+			var xx := start_x + dx
+			if xx <= 384 and ((xx + yy) & 8) == 0:
+				draw_rect(Rect2(float(xx), float(yy), 4.0, 4.0), beam_col)
+
+	# 3. 2x2 Ordered Bayer warm brass lantern aura centered on left-hand lantern (4x4 integer grid)
+	var lantern_world := Vector2(222.0, 504.0)
+	var outer_col := Color(0.96, 0.78, 0.44, 0.24)
+	var inner_col := Color(1.0, 0.88, 0.62, 0.40)
+	var r_out := 120
+	var r_out_sq := r_out * r_out
+	var r_out_dense_sq := int(float(r_out_sq) * 0.35)
+	for dy in range(-r_out, r_out + 1, 8):
+		for dx in range(-r_out, r_out + 1, 8):
+			var d2 := dx * dx + dy * dy
+			if d2 <= r_out_sq and (d2 < r_out_dense_sq or (((dx + dy) & 8) == 0)):
+				draw_rect(Rect2(lantern_world.x + float(dx), lantern_world.y + float(dy), 4.0, 4.0), outer_col)
+
+	var r_in := 52
+	var r_in_sq := r_in * r_in
+	var r_in_dense_sq := int(float(r_in_sq) * 0.35)
+	for dy in range(-r_in, r_in + 1, 8):
+		for dx in range(-r_in, r_in + 1, 8):
+			var d2 := dx * dx + dy * dy
+			if d2 <= r_in_sq and (d2 < r_in_dense_sq or (((dx + dy) & 8) == 0)):
+				draw_rect(Rect2(lantern_world.x + float(dx), lantern_world.y + float(dy), 4.0, 4.0), inner_col)
+
+	# 4. Crisp horizontal deep-sea lane dashes along water surface (y = 656)
+	var dash_col := Color(0.32, 0.68, 0.72, 0.42)
+	for rx in range(16, 1260, 56):
+		draw_rect(Rect2(float(rx), 656.0, 20.0, 4.0), dash_col)

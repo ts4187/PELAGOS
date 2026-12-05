@@ -9,6 +9,7 @@ signal boss_stats_changed(boss_name: String, hp: float, max_hp: float, active: b
 signal boss_phase_changed(phase: int)
 signal state_banner_changed(title: String, subtitle: String, visible: bool)
 signal chapter_intro_requested(title: String, beat: String)
+signal zone_banner_requested(zone_name: String, depth_subtitle: String)
 signal acquisition_banner_requested(category: String, item_name: String, description: String)
 signal memory_overlay_requested(chapter_index: int, page_index: int)
 signal cinematic_story_requested(cutscene_id: String, chapter_index: int, is_clear: bool)
@@ -25,6 +26,7 @@ const SAVE_VERSION := 4
 const MAX_SLOTS := 3
 const MAX_CHARM_SLOTS_CAP := 8
 const STORY_KO_PATH := "res://data/story/season1_ko.json"
+const PELAGOS_LORE_PATH := "res://data/story/pelagos_lore_ko.json"
 
 const CHARM_ORDER: Array[String] = [
 	"long_wave",
@@ -142,12 +144,15 @@ var master_volume: float = 1.0
 var bgm_volume: float = 0.85
 var sfx_volume: float = 1.0
 var chapter_intro_shown: bool = false
+var last_banner_chapter: int = 0
 
 var story_data: Dictionary = {}
+var pelagos_lore: Dictionary = {}
 
 
 func _ready() -> void:
 	load_story_data()
+	load_pelagos_lore()
 	load_settings()
 	migrate_legacy_save_if_needed()
 
@@ -159,6 +164,31 @@ func load_story_data() -> void:
 	var parsed = JSON.parse_string(text)
 	if parsed is Dictionary:
 		story_data = parsed
+
+
+func load_pelagos_lore() -> void:
+	if not FileAccess.file_exists(PELAGOS_LORE_PATH):
+		return
+	var text := FileAccess.get_file_as_string(PELAGOS_LORE_PATH)
+	var parsed = JSON.parse_string(text)
+	if parsed is Dictionary:
+		pelagos_lore = parsed
+
+
+func get_pelagos_zone(chapter_index: int) -> Dictionary:
+	var zones: Variant = pelagos_lore.get("zones", {})
+	if zones is Dictionary:
+		var key := "ch%02d" % clampi(chapter_index, 1, 3)
+		if (zones as Dictionary).has(key):
+			return (zones as Dictionary)[key] as Dictionary
+	return {}
+
+
+func get_pelagos_rival_encounter(encounter_id: String = "coralia_first") -> Dictionary:
+	var rivals: Variant = pelagos_lore.get("rival", {})
+	if rivals is Dictionary and (rivals as Dictionary).has(encounter_id):
+		return (rivals as Dictionary)[encounter_id] as Dictionary
+	return {}
 
 
 func get_chapter(index: int) -> Dictionary:
@@ -267,11 +297,11 @@ func get_slot_summary(slot: int) -> Dictionary:
 		if bool(v):
 			charm_count += 1
 	var room_id := str(parsed.get("respawn_room_id", "ch01_01"))
-	var zone_name := "1장 · 첫 번째 레인"
+	var zone_name := "1구역 · 깨진 유리 돔"
 	if room_id.begins_with("ch02"):
-		zone_name = "2장 · 멈춘 시계"
+		zone_name = "2구역 · 발광 산호 정원"
 	elif room_id.begins_with("ch03"):
-		zone_name = "3장 · 끝나지 않은 검사"
+		zone_name = "3구역 · 거대 고래 뼈 묘지"
 	return {
 		"exists": true,
 		"slot": slot,
@@ -334,6 +364,7 @@ func start_new_journey(slot: int = -1) -> void:
 	respawn_spawn_name = "DefaultSpawn"
 	current_room_id = "ch01_01"
 	chapter_intro_shown = false
+	last_banner_chapter = 0
 	stats_changed.emit()
 	for k in CHARM_ORDER:
 		charm_changed.emit(k, false)
