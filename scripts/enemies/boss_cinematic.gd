@@ -179,16 +179,9 @@ func _process(delta: float) -> void:
 	var p := clampf(_elapsed / maxf(0.05, _duration), 0.0, 1.0)
 
 	match _mode:
-		Mode.INTRO:
+		Mode.INTRO, Mode.PHASE2, Mode.DEFEAT:
 			if is_instance_valid(_camera):
-				var zoom_t := sin(p * PI)
-				_camera.zoom = _base_zoom * lerpf(1.0, 1.12, zoom_t)
-		Mode.PHASE2:
-			if is_instance_valid(_camera):
-				_camera.zoom = _base_zoom * lerpf(1.0, 1.06, sin(p * PI))
-		Mode.DEFEAT:
-			if is_instance_valid(_camera):
-				_camera.zoom = _base_zoom * lerpf(1.0, 1.08, sin(p * PI))
+				_camera.zoom = _base_zoom
 
 	_canvas.queue_redraw()
 	if _elapsed >= _duration:

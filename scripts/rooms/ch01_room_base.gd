@@ -15,8 +15,8 @@ const CINEMATIC_STORY_SCENE := preload("res://scenes/ui/CinematicStoryOverlay.ts
 const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
-const EXPLORE_CAMERA_ZOOM := Vector2(2.0, 2.0)
-const BOSS_CAMERA_ZOOM := Vector2(2.0, 2.0)
+const EXPLORE_CAMERA_ZOOM := Vector2(4.0, 4.0)
+const BOSS_CAMERA_ZOOM := Vector2(4.0, 4.0)
 var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 
 @export var room_id: String = "ch01_01"
@@ -41,6 +41,8 @@ var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 
 var _world_env: WorldEnvironment
 var _parallax_bg: ParallaxBackground
+var _mist_draw_node: Node2D = null
+var _mist_redraw_accum: float = 0.0
 var _water_reflection_mat: ShaderMaterial = null
 var _post_fx_layer: CanvasLayer = null
 var _post_fx_rect: ColorRect = null
@@ -144,23 +146,26 @@ func _setup_world_environment() -> void:
 
 
 func _setup_parallax_layers() -> void:
-	# Phase 4-1.8: 0% Mixel 1x scale side-orthographic Gothic Pixel Parallax (640x360 seamless mirroring)
+	# Phase 4-1.8b P0-4 Fix: Lock motion_scale.y = 1.0 & scroll_ignore_camera_zoom = false
+	# and align texture floor line (y=316) directly to floor_y (position.y = floor_y - 316.0)
+	# so bright gothic windows (y=180..316) fill 100% of the 320x180 viewport above floor_y with 0px black void.
 	_parallax_bg = ParallaxBackground.new()
 	_parallax_bg.name = "ParallaxBackground"
 	_parallax_bg.layer = -10
+	_parallax_bg.scroll_ignore_camera_zoom = false
 	add_child(_parallax_bg)
 
 	var ch_clamped := clampi(chapter_number, 1, 3)
 	var far_tex := load("res://assets/backgrounds/ch%02d_far.png" % ch_clamped) as Texture2D
 	var mid_tex := load("res://assets/backgrounds/ch%02d_mid.png" % ch_clamped) as Texture2D
 	var floor_y := _get_floor_y()
-	var bg_y := floor_y - 295.0
+	var bg_y := floor_y - 316.0
 	var tile_w := maxf(640.0, float(room_width))
 
-	# Layer 1: Seamless Far Panorama (640x360 @ scale=1.0, motion_scale 0.18 / 0.06, mirroring 640px)
+	# Layer 1: Seamless Far Panorama (640x360 @ scale=1.0, horizontal parallax 0.18, vertical world-locked 1.0)
 	var far_layer := ParallaxLayer.new()
 	far_layer.name = "FarArchWindows"
-	far_layer.motion_scale = Vector2(0.18, 0.06)
+	far_layer.motion_scale = Vector2(0.18, 1.0)
 	far_layer.motion_mirroring = Vector2(640.0, 0.0)
 	var far_spr := Sprite2D.new()
 	far_spr.name = "FarBackdrop"
@@ -176,10 +181,10 @@ func _setup_parallax_layers() -> void:
 	far_layer.add_child(far_spr)
 	_parallax_bg.add_child(far_layer)
 
-	# Layer 2: Seamless Mid Gothic Arch Corridor (640x360 @ scale=1.0, motion_scale 0.48 / 0.14, mirroring 640px)
+	# Layer 2: Seamless Mid Gothic Arch Corridor (640x360 @ scale=1.0, horizontal parallax 0.48, vertical world-locked 1.0)
 	var mid_layer := ParallaxLayer.new()
 	mid_layer.name = "MidPoolStructure"
-	mid_layer.motion_scale = Vector2(0.48, 0.14)
+	mid_layer.motion_scale = Vector2(0.48, 1.0)
 	mid_layer.motion_mirroring = Vector2(640.0, 0.0)
 	var mid_spr := Sprite2D.new()
 	mid_spr.name = "MidCorridor"
@@ -195,25 +200,51 @@ func _setup_parallax_layers() -> void:
 	mid_layer.add_child(mid_spr)
 	_parallax_bg.add_child(mid_layer)
 
-	# Layer 3: Subtle Atmospheric Mist Band (low alpha, no flat neon blocks)
+	# Layer 3: Master-mockup diagonal dithered window light beams & floor mist dot band (pure 1x1px dots, 0% blur)
 	var mist_layer := ParallaxLayer.new()
 	mist_layer.name = "WaterMist"
-	mist_layer.motion_scale = Vector2(0.65, 0.20)
+	mist_layer.motion_scale = Vector2(0.65, 1.0)
 	var mist_draw := Node2D.new()
 	mist_draw.name = "Visual"
+	mist_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mist_draw.draw.connect(_draw_parallax_mist.bind(mist_draw))
 	mist_layer.add_child(mist_draw)
 	_parallax_bg.add_child(mist_layer)
+	_mist_draw_node = mist_draw
 	mist_draw.queue_redraw()
 
 
 func _draw_parallax_mist(node: Node2D) -> void:
-	var w := float(room_width)
-	var floor_y := _get_floor_y()
-	var mist_col := Color(0.11, 0.16, 0.18, 0.14) if chapter_number == 1 else (
-		Color(0.10, 0.11, 0.15, 0.18) if chapter_number == 2 else Color(0.12, 0.10, 0.16, 0.20)
-	)
-	node.draw_rect(Rect2(0.0, floor_y - 96.0, w, 96.0), mist_col)
+	var w := int(room_width)
+	var floor_y := int(_get_floor_y())
+	var beam_col := Color(0.804, 0.890, 0.871, 0.38)
+	var mist_col := Color(0.459, 0.659, 0.682, 0.45)
+	if chapter_number == 2:
+		beam_col = Color(0.925, 0.753, 0.471, 0.34)
+		mist_col = Color(0.620, 0.416, 0.231, 0.45)
+	elif chapter_number == 3:
+		beam_col = Color(0.839, 0.902, 0.961, 0.34)
+		mist_col = Color(0.482, 0.596, 0.741, 0.45)
+
+	# 1. Diagonal dithered window light beams (84px spacing, top floor_y-122 to floor_y, slope 0.44, width 36px)
+	var y_top := floor_y - 122
+	var bx := 24
+	while bx < w:
+		for yy in range(y_top, floor_y, 2):
+			var dy := yy - y_top
+			var start_x := bx + int(float(dy) * 0.44)
+			for dx in range(0, 36, 2):
+				var xx := start_x + dx
+				if xx >= 0 and xx < w and ((xx + yy) % 4) == 0:
+					node.draw_rect(Rect2(float(xx), float(yy), 1.0, 1.0), beam_col)
+		bx += 84
+
+	# 2. Floor mist dot band (floor_y - 12 .. floor_y, gentle animated 1x1px dot pattern)
+	var phase := int(_lane_time * 6.0)
+	for yy in range(floor_y - 12, floor_y, 2):
+		for xx in range(0, w, 2):
+			if ((xx + yy + phase) % 6) == 0:
+				node.draw_rect(Rect2(float(xx), float(yy), 1.0, 1.0), mist_col)
 
 
 func _setup_gothic_tiles() -> void:
@@ -226,6 +257,7 @@ func _setup_gothic_tiles() -> void:
 	var floor_tex := load("res://assets/tiles/floor_ch%02d.png" % ch_clamped) as Texture2D
 	var plat_tex := load("res://assets/tiles/platform_stone.png") as Texture2D
 	var arch_tex := load("res://assets/tiles/foreground_arch.png") as Texture2D
+	var spike_tex := load("res://assets/tiles/pogo_spike.png") as Texture2D
 
 	# Continuous tiled gothic stone floor aligned to floor_y (z_index = 0; Ch1 lower water region is transparent)
 	if floor_tex:
@@ -242,27 +274,36 @@ func _setup_gothic_tiles() -> void:
 		floor_spr.z_index = 0
 		_gothic_tiles_root.add_child(floor_spr)
 
-	# Replace all Platform* and WallBlock* solids with gothic stone platform tiles
-	if plat_tex:
-		for child in get_children():
-			if child is StaticBody2D and (child.name.begins_with("Platform") or child.name.begins_with("WallBlock")):
-				var plat := child as StaticBody2D
-				var cs := plat.get_node_or_null("CollisionShape2D") as CollisionShape2D
-				if cs and cs.shape is RectangleShape2D:
-					var sz := (cs.shape as RectangleShape2D).size
-					var spr := Sprite2D.new()
-					spr.name = "Tile_%s" % plat.name
-					spr.texture = plat_tex
-					spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-					spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-					spr.centered = false
-					spr.region_enabled = true
-					var tile_h := maxf(24.0, sz.y)
-					spr.region_rect = Rect2(0.0, 0.0, sz.x, minf(tile_h, 48.0))
-					spr.position = plat.position - Vector2(sz.x * 0.5, sz.y * 0.5)
-					spr.scale = Vector2(1.0, tile_h / minf(tile_h, 48.0))
-					spr.z_index = 3
-					_gothic_tiles_root.add_child(spr)
+	# Replace all Platform*, WallBlock*, and pogoable spikes with crisp pixel sprites
+	for child in get_children():
+		if plat_tex and child is StaticBody2D and (child.name.begins_with("Platform") or child.name.begins_with("WallBlock")):
+			var plat := child as StaticBody2D
+			var cs := plat.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			if cs and cs.shape is RectangleShape2D:
+				var sz := (cs.shape as RectangleShape2D).size
+				var spr := Sprite2D.new()
+				spr.name = "Tile_%s" % plat.name
+				spr.texture = plat_tex
+				spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+				spr.centered = false
+				spr.region_enabled = true
+				var tile_h := maxf(24.0, sz.y)
+				spr.region_rect = Rect2(0.0, 0.0, sz.x, minf(tile_h, 48.0))
+				spr.position = plat.position - Vector2(sz.x * 0.5, sz.y * 0.5)
+				spr.scale = Vector2(1.0, tile_h / minf(tile_h, 48.0))
+				spr.z_index = 3
+				_gothic_tiles_root.add_child(spr)
+		elif spike_tex and child is StaticBody2D and child.is_in_group("pogoable"):
+			if child.get_node_or_null("PogoSpikeSprite") == null:
+				var sp := Sprite2D.new()
+				sp.name = "PogoSpikeSprite"
+				sp.texture = spike_tex
+				sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				sp.scale = Vector2.ONE
+				sp.position = Vector2(0.0, 8.0)
+				sp.z_index = 4
+				child.add_child(sp)
 
 	# Phase 4-1.8: Edge-only Foreground Stone Arch Frames (scale=1.0, x<=16 and x>=room_width-16, center 100% open)
 	if arch_tex:
@@ -463,10 +504,12 @@ func _setup_camera() -> void:
 	HitFeel.register_camera(camera)
 	camera.zoom = BASE_CAMERA_ZOOM
 	RoomManager.setup_camera_limits(camera, room_width, room_height)
+	var floor_y := _get_floor_y()
+	camera.limit_bottom = mini(room_height, int(floor_y + 44.0))
 	var half_w := 640.0 / BASE_CAMERA_ZOOM.x
 	var half_h := 360.0 / BASE_CAMERA_ZOOM.y
 	var cx := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
-	var cy := clampf(player.global_position.y, half_h, maxf(half_h, float(room_height) - half_h))
+	var cy := clampf(player.global_position.y + 8.0, half_h, maxf(half_h, float(camera.limit_bottom) - half_h))
 	camera.global_position = Vector2(cx, cy)
 
 
@@ -714,9 +757,7 @@ func _on_player_died() -> void:
 			if _post_fx_mat:
 				_post_fx_mat.set_shader_parameter("vignette_strength", v)
 		, 0.0, 0.45, 0.45)
-	if is_instance_valid(camera):
-		var ztw := create_tween()
-		ztw.tween_property(camera, "zoom", BASE_CAMERA_ZOOM * 1.18, 0.45).set_trans(Tween.TRANS_SINE)
+	# Phase 4-1.8b: Keep integer BASE_CAMERA_ZOOM (4.0) with zero non-integer zoom tween
 
 
 func reset_death_visuals() -> void:
@@ -745,6 +786,11 @@ func get_post_fx_chroma_offset() -> float:
 
 func _process(delta: float) -> void:
 	_lane_time += delta
+	_mist_redraw_accum += delta
+	if _mist_draw_node != null and _mist_redraw_accum >= 0.16:
+		_mist_redraw_accum = 0.0
+		_mist_draw_node.queue_redraw()
+
 	var now_trans := RoomManager.is_transitioning()
 	if _was_transitioning and not now_trans:
 		_sync_modal_pause()
@@ -758,8 +804,9 @@ func _process(delta: float) -> void:
 	if is_instance_valid(player) and is_instance_valid(camera):
 		var half_w := 640.0 / maxf(1.0, camera.zoom.x)
 		var half_h := 360.0 / maxf(1.0, camera.zoom.y)
+		var max_y := maxf(half_h, float(camera.limit_bottom) - half_h)
 		var target_x := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
-		var target_y := clampf(player.global_position.y, half_h, maxf(half_h, float(room_height) - half_h))
+		var target_y := clampf(player.global_position.y + 8.0, half_h, max_y)
 		camera.global_position.x = lerpf(camera.global_position.x, target_x, minf(1.0, delta * 9.0))
 		camera.global_position.y = lerpf(camera.global_position.y, target_y, minf(1.0, delta * 9.0))
 
@@ -838,18 +885,9 @@ func _draw() -> void:
 		var ecg_col := Color(0.82, 0.34, 0.52, 0.85) if (_boss_phase >= 2 or _ecg_spike > 0.2) else Color(gothic_edge.r, gothic_edge.g, gothic_edge.b, 0.65)
 		draw_polyline(pts, ecg_col, 2.2, true)
 
-	# Draw pogo iron spikes and gothic memory window bench (platforms use GothicTiles stone sprites)
+	# Draw gothic memory window bench (platforms & pogo spikes use crisp pixel sprites in GothicTiles)
 	for child in get_children():
-		if child is StaticBody2D and child.is_in_group("pogoable"):
-			var p: Vector2 = (child as StaticBody2D).position
-			var tri := PackedVector2Array([
-				Vector2(p.x - 11.0, p.y + 32.0),
-				Vector2(p.x, p.y - 32.0),
-				Vector2(p.x + 11.0, p.y + 32.0),
-			])
-			draw_colored_polygon(tri, Color(0.56, 0.24, 0.22, 0.94))
-			draw_polyline(tri, Color(0.86, 0.78, 0.72, 0.72), 1.4, true)
-		elif child is Area2D and child.name == "BenchArea":
+		if child is Area2D and child.name == "BenchArea":
 			var bp: Vector2 = (child as Area2D).position
 			draw_rect(Rect2(bp.x - 32.0, bp.y, 64.0, 6.0), Color(0.72, 0.60, 0.42, 0.96))
 			draw_line(Vector2(bp.x - 24.0, bp.y + 6.0), Vector2(bp.x - 24.0, floor_y), Color(0.32, 0.34, 0.38, 0.92), 3.5)

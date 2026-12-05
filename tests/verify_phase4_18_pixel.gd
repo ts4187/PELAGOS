@@ -1,15 +1,19 @@
 extends SceneTree
 
-## Phase 4-1.8 Headless Verification Script (True High-Bit Pixel Restoration):
+## Phase 4-1.8 / 4-1.8b Headless Verification Script (Master Mockup 4x Pixel Alignment):
 ## - project.godot pixel snapping (snap_2d_transforms_to_pixel, snap_2d_vertices_to_pixel, default_texture_filter=0)
 ## - ch01_01, ch01_05 (boss), ch02_01, ch03_01:
-##   - BASE_CAMERA_ZOOM == Vector2(2.0, 2.0) (0% mixel)
+##   - BASE_CAMERA_ZOOM == Vector2(4.0, 4.0) (320x180 world, 0% mixel)
+##   - FarBackdrop & MidCorridor world Y covers [cam_y - 90, floor_y] (136px above floor, 0px black void)
 ##   - FarBackdrop, MidCorridor, ForegroundArchLeft/Right all scale == Vector2.ONE
 ##   - Zero foreground objects (z_index >= 10) inside central combat area (48 < x < room_width - 48)
 ##   - Zero stone_arch props (no HUD overlap)
 ##   - WaterBackdrop (-5) < Player/MirrorSprite (-2, visible=true) < WaterReflection (-1) < GothicStoneFloor (0)
+##   - Player has Ordered Bayer LanternDitherAura node
+## - death_monochrome.gdshader does NOT contain filter_linear_mipmap (WebGL2 warnings == 0)
+## - Ch01Room02Practice pogoable spikes use pogo_spike.png Sprite2D (zero primitive triangles)
 ## - GothicEnemyVisual.compute_windup_vibration(0.3) / (0.8) integer amplitudes (±1 / ±2)
-## - Accessibility: shake_scale == 0.0 guarantees camera shake offset == Vector2.ZERO while enemy sprite vibration works
+## - Accessibility: shake_scale == 0.0 guarantees camera shake == 0.0 while enemy sprite vibration operates
 
 var _failed: int = 0
 
@@ -44,7 +48,11 @@ func _run() -> void:
 	_check(snap_xform, "project.godot snap_2d_transforms_to_pixel == true")
 	_check(snap_vert, "project.godot snap_2d_vertices_to_pixel == true")
 
-	# 2. Verify 4 key rooms (Ch1 entrance, Ch1 boss, Ch2 entrance, Ch3 entrance)
+	# 2. P0-5 Fix: death_monochrome.gdshader must NOT use filter_linear_mipmap
+	var death_shader_src := FileAccess.get_file_as_string("res://scripts/vfx/death_monochrome.gdshader")
+	_check(death_shader_src != "" and not death_shader_src.contains("filter_linear_mipmap"), "P0-5 Fix: death_monochrome.gdshader omits filter_linear_mipmap (WebGL2 warnings == 0)")
+
+	# 3. Verify 4 key rooms (Ch1 entrance, Ch1 boss, Ch2 entrance, Ch3 entrance)
 	var room_paths := [
 		"res://scenes/rooms/Ch01Room01Entrance.tscn",
 		"res://scenes/rooms/Ch01Room05Boss.tscn",
@@ -61,14 +69,29 @@ func _run() -> void:
 
 		var rname := r.name
 		var rw := float(r.get("room_width"))
+		var floor_y := float(r.call("_get_floor_y"))
 		var base_zoom: Vector2 = r.get("BASE_CAMERA_ZOOM")
-		_check(base_zoom == Vector2(2.0, 2.0), "%s BASE_CAMERA_ZOOM == Vector2(2.0, 2.0) (actual=%s)" % [rname, str(base_zoom)])
+		_check(base_zoom == Vector2(4.0, 4.0), "%s BASE_CAMERA_ZOOM == Vector2(4.0, 4.0) (actual=%s)" % [rname, str(base_zoom)])
 
-		var pbg := r.get_node_or_null("ParallaxBackground")
+		var cam := r.get_node("Camera2D") as Camera2D
+		var cam_top := cam.global_position.y - 90.0
+		var cam_bot := cam.global_position.y + 90.0
+		var pbg := r.get_node_or_null("ParallaxBackground") as ParallaxBackground
+		var far_layer := pbg.get_node_or_null("FarArchWindows") as ParallaxLayer if pbg else null
+		var mid_layer := pbg.get_node_or_null("MidPoolStructure") as ParallaxLayer if pbg else null
 		var far_spr := pbg.get_node_or_null("FarArchWindows/FarBackdrop") as Sprite2D if pbg else null
 		var mid_spr := pbg.get_node_or_null("MidPoolStructure/MidCorridor") as Sprite2D if pbg else null
 		_check(far_spr != null and far_spr.scale == Vector2.ONE, "%s FarBackdrop scale == Vector2.ONE" % rname)
 		_check(mid_spr != null and mid_spr.scale == Vector2.ONE, "%s MidCorridor scale == Vector2.ONE" % rname)
+
+		# P0-4 Fix: Verify FarBackdrop & MidCorridor vertical world coverage covers [cam_top, floor_y] (136px above floor)
+		var far_top := far_spr.position.y if far_spr else 9999.0
+		var far_bot := far_top + 360.0
+		var mid_top := mid_spr.position.y if mid_spr else 9999.0
+		var mid_bot := mid_top + 360.0
+		var y_aligned := far_layer != null and is_equal_approx(far_layer.motion_scale.y, 1.0) and mid_layer != null and is_equal_approx(mid_layer.motion_scale.y, 1.0)
+		var covers_view := far_top <= cam_top and far_bot >= floor_y and mid_top <= cam_top and mid_bot >= floor_y and cam_bot >= floor_y + 40.0
+		_check(y_aligned and covers_view, "%s P0-4 Fix: FarBackdrop/MidCorridor cover [cam_top=%.0f..floor_y=%.0f] with motion_scale.y=1.0" % [rname, cam_top, floor_y])
 
 		var tiles := r.get_node_or_null("GothicTiles")
 		var arch_l := tiles.get_node_or_null("ForegroundArchLeft") as Sprite2D if tiles else null
@@ -100,13 +123,32 @@ func _run() -> void:
 		var floor_spr := tiles.get_node_or_null("GothicStoneFloor") as Sprite2D if tiles else null
 		var player := r.get_node_or_null("Player")
 		var p_mirror := player.get_node_or_null("MirrorSprite") as Sprite2D if player else null
+		var p_aura := player.get_node_or_null("LanternDitherAura") as Node2D if player else null
 		_check(w_bg != null and w_bg.z_index == -5 and w_ref != null and w_ref.z_index == -1 and floor_spr != null and floor_spr.z_index == 0, "%s WebGL2-safe water Z-order (-5 < -2 < -1 < 0)" % rname)
 		_check(p_mirror != null and p_mirror.visible and p_mirror.z_index == -2, "%s Player/MirrorSprite is visible at z_index=-2" % rname)
+		_check(p_aura != null, "%s Player has Ordered Bayer LanternDitherAura node" % rname)
 
 		r.queue_free()
 		await process_frame
 
-	# 3. GothicEnemyVisual escalating integer pixel windup vibration + shake_scale=0% camera isolation
+	# 4. P2 Fix: Ch01Room02Practice pogoable spikes use pogo_spike.png Sprite2D
+	var ch1_r2_scene := load("res://scenes/rooms/Ch01Room02Practice.tscn") as PackedScene
+	var ch1_r2 := ch1_r2_scene.instantiate()
+	root.add_child(ch1_r2)
+	await physics_frame
+	var pogo_count := 0
+	var pogo_sprite_ok := true
+	for c in ch1_r2.get_children():
+		if c is StaticBody2D and c.is_in_group("pogoable"):
+			pogo_count += 1
+			var sp := c.get_node_or_null("PogoSpikeSprite") as Sprite2D
+			if sp == null or sp.texture == null or sp.scale != Vector2.ONE:
+				pogo_sprite_ok = false
+	_check(pogo_count > 0 and pogo_sprite_ok, "P2 Fix: Ch01Room02Practice pogoable spikes (%d) have pogo_spike.png Sprite2D at scale=1.0" % pogo_count)
+	ch1_r2.queue_free()
+	await process_frame
+
+	# 5. GothicEnemyVisual escalating integer pixel windup vibration + shake_scale=0% camera isolation
 	var v_early := GothicEnemyVisual.compute_windup_vibration(0.3)
 	var v_late := GothicEnemyVisual.compute_windup_vibration(0.8)
 	_check(is_equal_approx(absf(v_early), 1.0) and is_equal_approx(v_early, roundf(v_early)), "GothicEnemyVisual.compute_windup_vibration(0.3) == ±1 integer px (actual=%.1f)" % v_early)
@@ -124,8 +166,8 @@ func _run() -> void:
 	gs.call("delete_slot", 3)
 
 	if _failed > 0:
-		print("=== PHASE 4-1.8 PIXEL VERIFICATION FAILED (%d failures) ===" % _failed)
+		print("=== PHASE 4-1.8b PIXEL VERIFICATION FAILED (%d failures) ===" % _failed)
 		quit(1)
 	else:
-		print("=== PHASE 4-1.8 PIXEL VERIFICATION PASSED ===")
+		print("=== PHASE 4-1.8b PIXEL VERIFICATION PASSED ===")
 		quit(0)

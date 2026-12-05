@@ -113,6 +113,8 @@ var _spark_tex: Texture2D = null
 var _lantern_sheet_tex: Texture2D = null
 var _weapon_sheet_tex: Texture2D = null
 
+var _lantern_aura: Node2D = null
+
 @onready var melee_area: Area2D = $MeleeArea
 @onready var melee_shape: CollisionShape2D = $MeleeArea/CollisionShape2D
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -149,6 +151,17 @@ func _setup_visuals() -> void:
 		var core_mat := CanvasItemMaterial.new()
 		core_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		chest_core.material = core_mat
+		# Phase 4-1.8b: hide soft radial blur in favor of pure integer Ordered Bayer dithered lantern aura
+		chest_core.self_modulate.a = 0.0
+
+	if get_node_or_null("LanternDitherAura") == null:
+		var aura := Node2D.new()
+		aura.name = "LanternDitherAura"
+		aura.z_index = 4
+		aura.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		aura.draw.connect(_draw_lantern_dither_aura.bind(aura))
+		add_child(aura)
+		_lantern_aura = aura
 
 	if wall_slide_particles and soft_tex:
 		wall_slide_particles.texture = soft_tex
@@ -170,6 +183,35 @@ func _setup_visuals() -> void:
 		animated_sprite.self_modulate.a = 0.0
 
 	_apply_equipment_visuals()
+
+
+func _draw_lantern_dither_aura(aura: Node2D) -> void:
+	if is_dead:
+		return
+	var lx := floorf(-10.0 * float(facing))
+	var ly := floorf(-4.0)
+	var outer_col := Color(0.96, 0.78, 0.44, 0.20)
+	var inner_col := Color(1.0, 0.88, 0.62, 0.36)
+
+	# Outer 32px Ordered Bayer 2x2 pixel dot ring
+	var r_out := 32
+	var r_out_sq := r_out * r_out
+	var r_out_dense_sq := int(float(r_out_sq) * 0.35)
+	for dy in range(-r_out, r_out + 1, 2):
+		for dx in range(-r_out, r_out + 1, 2):
+			var d2 := dx * dx + dy * dy
+			if d2 <= r_out_sq and (d2 < r_out_dense_sq or (((dx + dy) & 2) == 0)):
+				aura.draw_rect(Rect2(lx + float(dx), ly + float(dy), 1.0, 1.0), outer_col)
+
+	# Inner 14px warm core pixel dots
+	var r_in := 14
+	var r_in_sq := r_in * r_in
+	var r_in_dense_sq := int(float(r_in_sq) * 0.35)
+	for dy in range(-r_in, r_in + 1, 2):
+		for dx in range(-r_in, r_in + 1, 2):
+			var d2 := dx * dx + dy * dy
+			if d2 <= r_in_sq and (d2 < r_in_dense_sq or (((dx + dy) & 2) == 0)):
+				aura.draw_rect(Rect2(lx + float(dx), ly + float(dy), 1.0, 1.0), inner_col)
 
 
 func _apply_equipment_visuals() -> void:
@@ -374,6 +416,10 @@ func _update_visuals(delta: float) -> void:
 		chest_core.modulate = Color(lantern_col.r * 1.15, lantern_col.g * 1.15, lantern_col.b * 1.15, 0.72)
 		# Aligned to left-hand brass lantern position (-10, 4) relative to cloak center (0, -8)
 		chest_core.position = Vector2(-10.0 * facing, -4.0)
+
+	if _lantern_aura:
+		_lantern_aura.visible = (not is_dead) and (not blink_hidden)
+		_lantern_aura.queue_redraw()
 
 	if wall_slide_particles:
 		wall_slide_particles.emitting = _is_wall_sliding and not is_dead
