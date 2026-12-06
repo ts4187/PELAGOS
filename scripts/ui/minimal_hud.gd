@@ -376,7 +376,7 @@ func _refresh() -> void:
 
 
 func _update_hint(_scale: float) -> void:
-	controls_hint.text = "이동: A/D · 점프: Space/Z · 공격/포고: X/J · 등불탄: C/K · 무기교체: Q/E · 대시: Shift · 지도: M/Tab · 설정: ESC"
+	controls_hint.text = "이동: A/D · 점프: Space/Z · 공격/포고: X/J · 공명탄: C/K · 무기교체: Q/E · 대시: Shift · 지도: M/Tab · 설정: ESC"
 
 
 func _build_droplet_polygon(center: Vector2, half_w: float, half_h: float) -> PackedVector2Array:

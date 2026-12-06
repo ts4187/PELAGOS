@@ -28,7 +28,6 @@ var _delete_confirm_slot: int = -1
 
 var _bg_sprite: Sprite2D = null
 var _hero_cloak: Sprite2D = null
-var _hero_lantern: Sprite2D = null
 var _hero_weapon: Sprite2D = null
 var _hero_mirror: Sprite2D = null
 var _sun_motes: CPUParticles2D = null
@@ -69,11 +68,10 @@ func _setup_gothic_title_stage() -> void:
 		_bg_sprite.z_index = -30
 		add_child(_bg_sprite)
 
-	# PELAGOS whale-bone pilgrim standing on sunken stone shelf (exact 4x integer scale, 0% mixel)
+	# PELAGOS whale-bone pilgrim standing on sunken stone shelf (exact 4x integer scale, 0% mixel, zero left-hand lantern)
 	var hero_pos := Vector2(260.0, 486.0)
 	var hero_scale := Vector2(4.0, 4.0)
 	var cloak_tex := load("res://assets/sprites/player_gothic/cloak_wet_robe.png") as Texture2D
-	var lantern_tex := load("res://assets/sprites/player_gothic/lantern_layers.png") as Texture2D
 	var weapon_tex := load("res://assets/sprites/player_gothic/weapons_sheet.png") as Texture2D
 
 	if cloak_tex:
@@ -99,18 +97,6 @@ func _setup_gothic_title_stage() -> void:
 		_hero_cloak.scale = hero_scale
 		_hero_cloak.z_index = 2
 		add_child(_hero_cloak)
-
-	if lantern_tex:
-		_hero_lantern = Sprite2D.new()
-		_hero_lantern.name = "TitleHeroLantern"
-		_hero_lantern.texture = lantern_tex
-		_hero_lantern.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_hero_lantern.region_enabled = true
-		_hero_lantern.region_rect = Rect2(0, 0, 64, 64)
-		_hero_lantern.position = hero_pos
-		_hero_lantern.scale = hero_scale
-		_hero_lantern.z_index = 3
-		add_child(_hero_lantern)
 
 	if weapon_tex:
 		_hero_weapon = Sprite2D.new()
@@ -164,6 +150,8 @@ func _build_menu() -> void:
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.add_theme_font_override("font", FONT_SERIF)
 		lbl.add_theme_font_size_override("font_size", 26)
+		lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 0.85))
+		lbl.add_theme_constant_override("outline_size", 3)
 		lbl.mouse_filter = Control.MOUSE_FILTER_STOP
 		var idx := _menu_items.size()
 		lbl.gui_input.connect(func(ev: InputEvent) -> void:
@@ -220,8 +208,6 @@ func _process(delta: float) -> void:
 		_hero_cloak.region_rect = Rect2(idle_col * 64, 0, 64, 64)
 	if _hero_mirror:
 		_hero_mirror.region_rect = Rect2(idle_col * 64, 0, 64, 64)
-	if _hero_lantern:
-		_hero_lantern.region_rect = Rect2(idle_col * 64, 0, 64, 64)
 	if _hero_weapon:
 		_hero_weapon.region_rect = Rect2((idle_col % 2) * 64, 0, 64, 64)
 	queue_redraw()
@@ -366,14 +352,7 @@ func _on_divider_draw() -> void:
 
 
 func _draw() -> void:
-	# 1. Center readability scrim behind PELAGOS logo & menu (zero beam rays over text)
-	var scrim_col := Color(0.016, 0.047, 0.075, 0.62)
-	if _slot_mode:
-		draw_rect(Rect2(340.0, 118.0, 600.0, 444.0), scrim_col)
-	else:
-		draw_rect(Rect2(390.0, 118.0, 500.0, 412.0), scrim_col)
-
-	# 2. Single top-left diagonal Ordered Bayer dithered beam (strictly x <= 388, zero center rays)
+	# 1. Single top-left diagonal Ordered Bayer dithered beam (strictly x <= 388, zero center rays)
 	var beam_col := Color(0.784, 0.925, 0.902, 0.36)
 	var y_top := 80
 	var y_bot := 604
@@ -386,29 +365,7 @@ func _draw() -> void:
 			if xx <= 384 and ((xx + yy) & 8) == 0:
 				draw_rect(Rect2(float(xx), float(yy), 4.0, 4.0), beam_col)
 
-	# 3. 2x2 Ordered Bayer warm brass lantern aura centered on left-hand lantern (4x4 integer grid)
-	var lantern_world := Vector2(222.0, 504.0)
-	var outer_col := Color(0.96, 0.78, 0.44, 0.24)
-	var inner_col := Color(1.0, 0.88, 0.62, 0.40)
-	var r_out := 120
-	var r_out_sq := r_out * r_out
-	var r_out_dense_sq := int(float(r_out_sq) * 0.35)
-	for dy in range(-r_out, r_out + 1, 8):
-		for dx in range(-r_out, r_out + 1, 8):
-			var d2 := dx * dx + dy * dy
-			if d2 <= r_out_sq and (d2 < r_out_dense_sq or (((dx + dy) & 8) == 0)):
-				draw_rect(Rect2(lantern_world.x + float(dx), lantern_world.y + float(dy), 4.0, 4.0), outer_col)
-
-	var r_in := 52
-	var r_in_sq := r_in * r_in
-	var r_in_dense_sq := int(float(r_in_sq) * 0.35)
-	for dy in range(-r_in, r_in + 1, 8):
-		for dx in range(-r_in, r_in + 1, 8):
-			var d2 := dx * dx + dy * dy
-			if d2 <= r_in_sq and (d2 < r_in_dense_sq or (((dx + dy) & 8) == 0)):
-				draw_rect(Rect2(lantern_world.x + float(dx), lantern_world.y + float(dy), 4.0, 4.0), inner_col)
-
-	# 4. Crisp horizontal deep-sea lane dashes along water surface (y = 656)
+	# 2. Crisp horizontal deep-sea lane dashes along water surface (y = 656)
 	var dash_col := Color(0.32, 0.68, 0.72, 0.42)
 	for rx in range(16, 1260, 56):
 		draw_rect(Rect2(float(rx), 656.0, 20.0, 4.0), dash_col)

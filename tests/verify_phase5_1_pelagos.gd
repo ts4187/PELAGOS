@@ -62,7 +62,8 @@ func _run() -> void:
 	_check(str(WeaponData.get_lantern("glass_lantern").get("name", "")) == "심해 황동 등불", "WeaponData lantern renamed to 심해 황동 등불")
 	_check(str(WeaponData.get_cloak("wet_robe").get("name", "")) == "고래뼈 순례복", "WeaponData cloak renamed to 고래뼈 순례복")
 
-	# 3. TitleScreen PELAGOS + integer hero scale + zero smooth circle glow
+	# 3. TitleScreen PELAGOS + integer hero scale + no lantern + display/window/stretch/aspect == keep
+	_check(str(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "keep", "project.godot window/stretch/aspect == 'keep' (no cropping)")
 	var title_scene := load("res://scenes/ui/TitleScreen.tscn") as PackedScene
 	var title := title_scene.instantiate()
 	root.add_child(title)
@@ -74,10 +75,11 @@ func _run() -> void:
 	_check(sub_lbl != null and sub_lbl.text == "펠라고스", "TitleScreen displays Korean subtitle 펠라고스")
 	var scale_ok := hero_cloak != null and is_equal_approx(hero_cloak.scale.x, roundf(hero_cloak.scale.x)) and hero_cloak.scale == Vector2(4.0, 4.0)
 	_check(scale_ok, "TitleScreen hero scale is strictly integer Vector2(4, 4) (zero 2.4 mixel)")
+	_check(title.get_node_or_null("TitleHeroLantern") == null, "TitleScreen removes left-hand TitleHeroLantern")
 	title.queue_free()
 	await process_frame
 
-	# 4. ch01_01: GlassTablet, BASE_CAMERA_ZOOM == (4,4), quiet AreaBanner (unlocked input), death shader clean
+	# 4. ch01_01: GlassTablet, BASE_CAMERA_ZOOM == (4,4), quiet AreaBanner outline, hanging chains, lantern hidden
 	var death_shader := FileAccess.get_file_as_string("res://scripts/vfx/death_monochrome.gdshader")
 	_check(death_shader != "" and not death_shader.contains("filter_linear_mipmap"), "death_monochrome.gdshader omits filter_linear_mipmap (WebGL warnings == 0)")
 
@@ -100,16 +102,29 @@ func _run() -> void:
 
 	var hud := ch1.get_node_or_null("MinimalHud")
 	var player := ch1.get_node("Player") as CharacterBody2D
+	var pl_spr := player.get_node_or_null("LanternSprite") as Sprite2D
+	var pl_aura := player.get_node_or_null("LanternDitherAura") as Node2D
+	var pl_core := player.get_node_or_null("ChestCore") as Sprite2D
+	_check(pl_spr != null and not pl_spr.visible and (pl_aura == null or not pl_aura.visible) and (pl_core == null or not pl_core.visible), "Player left-hand lantern_sprite, _lantern_aura, and chest_core are completely hidden")
+	var hint_lbl := hud.get_node_or_null("Overlay/ControlsHint") as Label if hud else null
+	var zone_title_lbl := hud.get_node_or_null("Overlay/AreaBanner/ZoneTitle") as Label if hud else null
+	_check(hint_lbl != null and hint_lbl.text.contains("공명탄"), "MinimalHud controls hint updated to 공명탄: C/K")
+	_check(zone_title_lbl != null and zone_title_lbl.get_theme_constant("outline_size") >= 3, "AreaBanner ZoneTitle has crisp outline_size >= 3")
 	_check(hud != null and bool(hud.call("is_zone_banner_visible")) and not bool(player.get("input_locked")), "ch01_01 triggers quiet AreaBanner while keeping player movement unlocked")
+	var chains_node := ch1.get_node_or_null("GothicTiles/PlatformHangingChains")
+	var plat_spr := ch1.get_node_or_null("GothicTiles/Tile_PlatformLow1") as Sprite2D
+	_check(chains_node != null and plat_spr != null and plat_spr.scale == Vector2.ONE, "ch01_01 floating platforms supported by PlatformHangingChains at scale=1.0")
 	ch1.queue_free()
 	await process_frame
 
-	# 5. ch02_01: RivalCoralia encounter & proximity dialogue + quiet zone banner update
+	# 5. ch02_01: RivalCoralia encounter + grounded props (zero floating clock/gear)
 	var ch2_scene := load("res://scenes/rooms/Ch02Room01Corridor.tscn") as PackedScene
 	var ch2 := ch2_scene.instantiate()
 	root.add_child(ch2)
 	await physics_frame
 
+	var ch2_props := ch2.get_node_or_null("GothicProps")
+	_check(ch2_props != null and ch2_props.get_node_or_null("wall_clock") == null and ch2_props.get_node_or_null("giant_gear") == null, "ch02_01 removes floating wall_clock and giant_gear props")
 	var rival := ch2.get_node_or_null("RivalCoralia") as Node2D
 	var rival_spr := rival.get_node_or_null("Sprite2D") as Sprite2D if rival else null
 	_check(rival != null and rival_spr != null and rival_spr.texture != null and rival_spr.scale == Vector2.ONE, "ch02_01 has RivalCoralia NPC with rival_coralia_sheet texture at scale=1.0")

@@ -52,6 +52,7 @@ const SHOOT_SPEED := 660.0
 const CLEAR_SHOT_MULT := 1.25        # clear_shot charm: speed 660->825, dmg 11->13.75
 const ECHO_SHOT_DURATION := 3.0      # echo_shot charm window after melee hit
 const ECHO_SHOT_MULT := 1.40         # echo_shot charm: next single shot x1.40
+const RESONANCE_TEAL_LIGHT := Color(0.55, 0.95, 0.89, 1.0)
 
 # Focus Heal & Invulnerability
 const FOCUS_DURATION := 0.80
@@ -148,16 +149,17 @@ func _setup_visuals() -> void:
 	if chest_core:
 		if soft_tex:
 			chest_core.texture = soft_tex
-		var core_mat := CanvasItemMaterial.new()
-		core_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		chest_core.material = core_mat
-		# Phase 4-1.8b: hide soft radial blur in favor of pure integer Ordered Bayer dithered lantern aura
+		chest_core.visible = false
 		chest_core.self_modulate.a = 0.0
+
+	if lantern_sprite:
+		lantern_sprite.visible = false
 
 	if get_node_or_null("LanternDitherAura") == null:
 		var aura := Node2D.new()
 		aura.name = "LanternDitherAura"
 		aura.z_index = 4
+		aura.visible = false
 		aura.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		aura.draw.connect(_draw_lantern_dither_aura.bind(aura))
 		add_child(aura)
@@ -179,44 +181,19 @@ func _setup_visuals() -> void:
 		animated_sprite.sprite_frames = _build_sprite_frames()
 		animated_sprite.play("idle")
 		_current_anim = "idle"
-		# Legacy silhouette stays synced for state queries; 3-layer Gothic Pixel Paperdoll renders on top
+		# Legacy silhouette stays synced for state queries; Paperdoll renders on top
 		animated_sprite.self_modulate.a = 0.0
 
 	_apply_equipment_visuals()
 
 
-func _draw_lantern_dither_aura(aura: Node2D) -> void:
-	if is_dead:
-		return
-	var lx := floorf(-10.0 * float(facing))
-	var ly := floorf(-4.0)
-	var outer_col := Color(0.96, 0.78, 0.44, 0.20)
-	var inner_col := Color(1.0, 0.88, 0.62, 0.36)
-
-	# Outer 32px Ordered Bayer 2x2 pixel dot ring
-	var r_out := 32
-	var r_out_sq := r_out * r_out
-	var r_out_dense_sq := int(float(r_out_sq) * 0.35)
-	for dy in range(-r_out, r_out + 1, 2):
-		for dx in range(-r_out, r_out + 1, 2):
-			var d2 := dx * dx + dy * dy
-			if d2 <= r_out_sq and (d2 < r_out_dense_sq or (((dx + dy) & 2) == 0)):
-				aura.draw_rect(Rect2(lx + float(dx), ly + float(dy), 1.0, 1.0), outer_col)
-
-	# Inner 14px warm core pixel dots
-	var r_in := 14
-	var r_in_sq := r_in * r_in
-	var r_in_dense_sq := int(float(r_in_sq) * 0.35)
-	for dy in range(-r_in, r_in + 1, 2):
-		for dx in range(-r_in, r_in + 1, 2):
-			var d2 := dx * dx + dy * dy
-			if d2 <= r_in_sq and (d2 < r_in_dense_sq or (((dx + dy) & 2) == 0)):
-				aura.draw_rect(Rect2(lx + float(dx), ly + float(dy), 1.0, 1.0), inner_col)
+func _draw_lantern_dither_aura(_aura: Node2D) -> void:
+	# Phase 5-1b: Left-hand lantern & its aura removed for clean hero silhouette
+	return
 
 
 func _apply_equipment_visuals() -> void:
 	var cloak_def := WeaponData.get_cloak(GameState.equipped_cloak)
-	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
 	var weapon_def := WeaponData.get_weapon(GameState.equipped_weapon)
 
 	if cloak_sprite:
@@ -227,11 +204,10 @@ func _apply_equipment_visuals() -> void:
 			if mirror_sprite:
 				mirror_sprite.texture = ctex
 				mirror_sprite.region_enabled = true
-	if lantern_sprite and _lantern_sheet_tex:
-		lantern_sprite.texture = _lantern_sheet_tex
-		lantern_sprite.region_enabled = true
-		var lrow := int(lantern_def["sheet_row"])
-		lantern_sprite.region_rect = Rect2(0, lrow * 64, 64, 64)
+	if lantern_sprite:
+		if _lantern_sheet_tex:
+			lantern_sprite.texture = _lantern_sheet_tex
+		lantern_sprite.visible = false
 	if weapon_sprite and _weapon_sheet_tex:
 		weapon_sprite.texture = _weapon_sheet_tex
 		weapon_sprite.region_enabled = true
@@ -388,47 +364,32 @@ func _update_visuals(delta: float) -> void:
 		mirror_sprite.scale = Vector2(1.0, -0.65)
 		mirror_sprite.modulate = Color(0.62, 0.80, 0.84, 0.34 * fade)
 
-	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
-	var lantern_col: Color = lantern_def.get("light_color", Color(0.95, 0.72, 0.40, 1.0))
 	if lantern_sprite:
-		lantern_sprite.visible = not blink_hidden and not is_dead
-		lantern_sprite.flip_h = (facing == -1)
-		# Hand pivot baked into 64x64 sheet at (22, 36) -> offset (0, 0) relative to cloak (0, -8)
-		lantern_sprite.position = Vector2(0.0, -8.0)
-		lantern_sprite.modulate = sprite_mod
-		var lcol := int(_bob_time * 6.0) % 4
-		lantern_sprite.region_rect = Rect2(lcol * 64, int(lantern_def["sheet_row"]) * 64, 64, 64)
+		lantern_sprite.visible = false
 
 	var weapon_def := WeaponData.get_weapon(GameState.equipped_weapon)
 	if weapon_sprite:
 		weapon_sprite.visible = not blink_hidden and not is_dead
 		weapon_sprite.flip_h = (facing == -1)
-		# Hand pivot baked into 64x64 sheet at (38, 34) -> offset (0, 0) relative to cloak (0, -8)
 		weapon_sprite.position = Vector2(0.0, -8.0)
 		weapon_sprite.modulate = sprite_mod
 		var wcol := 2 if _melee_active_timer > 0.0 else (1 if _melee_startup_timer > 0.0 else (3 if _melee_cd_timer > 0.14 else 0))
 		weapon_sprite.region_rect = Rect2(wcol * 64, int(weapon_def["sheet_row"]) * 64, 64, 64)
 
 	if chest_core:
-		chest_core.visible = (not is_dead) and (not blink_hidden)
-		var pulse := 1.0 + sin(_bob_time * 4.5) * 0.14
-		chest_core.scale = Vector2.ONE * (0.30 * pulse)
-		chest_core.modulate = Color(lantern_col.r * 1.15, lantern_col.g * 1.15, lantern_col.b * 1.15, 0.72)
-		# Aligned to left-hand brass lantern position (-10, 4) relative to cloak center (0, -8)
-		chest_core.position = Vector2(-10.0 * facing, -4.0)
+		chest_core.visible = false
 
 	if _lantern_aura:
-		_lantern_aura.visible = (not is_dead) and (not blink_hidden)
-		_lantern_aura.queue_redraw()
+		_lantern_aura.visible = false
 
 	if wall_slide_particles:
 		wall_slide_particles.emitting = _is_wall_sliding and not is_dead
 		wall_slide_particles.position = Vector2(-facing * 11.0, 0.0)
-		wall_slide_particles.color = lantern_col
+		wall_slide_particles.color = RESONANCE_TEAL_LIGHT
 
 	if focus_particles:
 		focus_particles.emitting = _focus_timer > 0.0 and not is_dead
-		focus_particles.color = lantern_col
+		focus_particles.color = RESONANCE_TEAL_LIGHT
 
 	# Wave Dash afterimages (35ms interval, max 4 layers)
 	if _dash_timer > 0.0 and _dash_ghost_count < DASH_GHOST_MAX:
@@ -436,7 +397,7 @@ func _update_visuals(delta: float) -> void:
 		if _dash_ghost_timer <= 0.0:
 			_dash_ghost_timer = DASH_GHOST_INTERVAL
 			_dash_ghost_count += 1
-			_spawn_dash_ghost(lantern_col)
+			_spawn_dash_ghost(RESONANCE_TEAL_LIGHT)
 
 
 func _spawn_dash_ghost(tint: Color) -> void:
@@ -484,8 +445,7 @@ func _spawn_slash_vfx() -> void:
 	var host := get_parent()
 	if host == null:
 		return
-	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
-	var tint_col: Color = lantern_def.get("light_color", Color(0.95, 0.72, 0.40, 1.0))
+	var tint_col := RESONANCE_TEAL_LIGHT
 	var wdef := get_weapon_def()
 	var reach_mult := get_melee_reach_multiplier()
 	var slash := SLASH_EFFECT_SCENE.instantiate() as Node2D
@@ -498,8 +458,7 @@ func _spawn_slash_vfx() -> void:
 
 
 func _spawn_melee_impact(world_pos: Vector2) -> void:
-	var lantern_def := WeaponData.get_lantern(GameState.equipped_lantern)
-	var core_col: Color = lantern_def.get("light_color", Color(0.95, 0.72, 0.40, 1.0))
+	var core_col := RESONANCE_TEAL_LIGHT
 	if is_instance_valid(_active_slash) and _active_slash.has_method("spawn_impact_burst"):
 		_active_slash.spawn_impact_burst(world_pos, core_col)
 		return
@@ -910,8 +869,7 @@ func _fire_light_shot() -> Area2D:
 	var dmg := get_shoot_damage(true)
 	var spd := get_shoot_speed()
 	var is_echo_boosted := dmg > SHOOT_DAMAGE * CLEAR_SHOT_MULT + 0.1 or (not GameState.is_charm_equipped("clear_shot") and dmg > SHOOT_DAMAGE + 0.1)
-	var lantern_col: Color = WeaponData.get_lantern(GameState.equipped_lantern).get("light_color", Color(0.95, 0.72, 0.40, 1.0))
-	var rim_col := Color(0.98, 0.88, 0.56, 1.0) if is_echo_boosted else lantern_col
+	var rim_col := Color(0.75, 1.0, 0.96, 1.0) if is_echo_boosted else RESONANCE_TEAL_LIGHT
 	var bullet := BulletPool.spawn(
 		global_position + dir * 22.0 + Vector2(0.0, -4.0),
 		dir * spd,

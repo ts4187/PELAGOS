@@ -124,9 +124,10 @@ func _run() -> void:
 		var player := r.get_node_or_null("Player")
 		var p_mirror := player.get_node_or_null("MirrorSprite") as Sprite2D if player else null
 		var p_aura := player.get_node_or_null("LanternDitherAura") as Node2D if player else null
+		var p_lantern := player.get_node_or_null("LanternSprite") as Sprite2D if player else null
 		_check(w_bg != null and w_bg.z_index == -5 and w_ref != null and w_ref.z_index == -1 and floor_spr != null and floor_spr.z_index == 0, "%s WebGL2-safe water Z-order (-5 < -2 < -1 < 0)" % rname)
 		_check(p_mirror != null and p_mirror.visible and p_mirror.z_index == -2, "%s Player/MirrorSprite is visible at z_index=-2" % rname)
-		_check(p_aura != null, "%s Player has Ordered Bayer LanternDitherAura node" % rname)
+		_check(p_aura != null and not p_aura.visible and (p_lantern == null or not p_lantern.visible), "%s Left-hand lantern & dither aura disabled cleanly (Phase 5-1b)" % rname)
 
 		r.queue_free()
 		await process_frame

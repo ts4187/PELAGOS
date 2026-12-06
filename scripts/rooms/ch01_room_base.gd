@@ -55,6 +55,8 @@ var _boss_cinematic: BossCinematic = null
 var _rain_particles: CPUParticles2D = null
 var _gothic_props_root: Node2D = null
 var _gothic_tiles_root: Node2D = null
+var _first_platform_rect: Rect2 = Rect2()
+var _platform_chain_specs: Array[Dictionary] = []
 var _glass_tablet: Node2D = null
 var _tablet_prompt: Label = null
 var _tablet_layer: CanvasLayer = null
@@ -319,7 +321,10 @@ func _setup_gothic_tiles() -> void:
 		floor_spr.z_index = 0
 		_gothic_tiles_root.add_child(floor_spr)
 
-	# Replace all Platform*, WallBlock*, and pogoable spikes with crisp pixel sprites
+	_first_platform_rect = Rect2()
+	_platform_chain_specs.clear()
+
+	# Replace all Platform*, WallBlock*, and pogoable spikes with crisp pixel sprites (scale=1.0, 0% mixel)
 	for child in get_children():
 		if plat_tex and child is StaticBody2D and (child.name.begins_with("Platform") or child.name.begins_with("WallBlock")):
 			var plat := child as StaticBody2D
@@ -333,10 +338,24 @@ func _setup_gothic_tiles() -> void:
 				spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 				spr.centered = false
 				spr.region_enabled = true
-				var tile_h := maxf(24.0, sz.y)
-				spr.region_rect = Rect2(0.0, 0.0, sz.x, minf(tile_h, 48.0))
-				spr.position = plat.position - Vector2(sz.x * 0.5, sz.y * 0.5)
-				spr.scale = Vector2(1.0, tile_h / minf(tile_h, 48.0))
+				var top_left := plat.position - Vector2(sz.x * 0.5, sz.y * 0.5)
+				if child.name.begins_with("Platform"):
+					var plat_h := clampf(maxf(28.0, sz.y), 24.0, 48.0)
+					spr.region_rect = Rect2(0.0, 0.0, sz.x, plat_h)
+					var prect := Rect2(top_left.x, top_left.y, sz.x, sz.y)
+					if _first_platform_rect.size.x <= 0.0 or (prect.position.y > _first_platform_rect.position.y and (floor_y - prect.position.y) <= 120.0):
+						_first_platform_rect = prect
+					var left_x := floorf(top_left.x + 10.0)
+					var right_x := floorf(top_left.x + sz.x - 10.0)
+					var top_y := floorf(top_left.y)
+					var ceil_y := floorf(minf(top_y - 180.0, floor_y - 260.0))
+					_platform_chain_specs.append({"x": left_x, "top_y": top_y, "ceil_y": ceil_y})
+					if right_x - left_x >= 16.0:
+						_platform_chain_specs.append({"x": right_x, "top_y": top_y, "ceil_y": ceil_y})
+				else:
+					spr.region_rect = Rect2(0.0, 0.0, sz.x, maxf(24.0, sz.y))
+				spr.position = top_left
+				spr.scale = Vector2.ONE
 				spr.z_index = 3
 				_gothic_tiles_root.add_child(spr)
 		elif spike_tex and child is StaticBody2D and child.is_in_group("pogoable"):
@@ -349,6 +368,15 @@ func _setup_gothic_tiles() -> void:
 				sp.position = Vector2(0.0, 8.0)
 				sp.z_index = 4
 				child.add_child(sp)
+
+	if not _platform_chain_specs.is_empty():
+		var chains := Node2D.new()
+		chains.name = "PlatformHangingChains"
+		chains.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		chains.z_index = 2
+		chains.draw.connect(_draw_platform_chains.bind(chains))
+		_gothic_tiles_root.add_child(chains)
+		chains.queue_redraw()
 
 	# Phase 4-1.8: Edge-only Foreground Stone Arch Frames (scale=1.0, x<=16 and x>=room_width-16, center 100% open)
 	if arch_tex:
@@ -375,6 +403,32 @@ func _setup_gothic_tiles() -> void:
 		_gothic_tiles_root.add_child(right_arch)
 
 
+func _draw_platform_chains(node: Node2D) -> void:
+	var outline_col := Color(0.035, 0.059, 0.086, 1.0)
+	var iron_col := Color(0.180, 0.267, 0.322, 1.0)
+	var brass_col := Color(0.710, 0.537, 0.275, 1.0)
+	var brass_hi := Color(0.941, 0.792, 0.478, 1.0)
+	for spec in _platform_chain_specs:
+		var cx := float(spec["x"])
+		var top_y := float(spec["top_y"])
+		var ceil_y := float(spec["ceil_y"])
+		var y := int(ceil_y)
+		var end_y := int(top_y)
+		var idx := 0
+		while y < end_y:
+			if (idx % 2) == 0:
+				node.draw_rect(Rect2(cx - 2.0, float(y), 4.0, 4.0), outline_col)
+				node.draw_rect(Rect2(cx - 1.0, float(y + 1), 2.0, 2.0), brass_col if (idx % 4 == 0) else iron_col)
+			else:
+				node.draw_rect(Rect2(cx - 1.0, float(y), 2.0, 4.0), outline_col)
+				node.draw_rect(Rect2(cx, float(y + 1), 1.0, 2.0), iron_col)
+			y += 4
+			idx += 1
+		# Brass anchor lug bolted into platform upper edge
+		node.draw_rect(Rect2(cx - 2.0, top_y - 2.0, 4.0, 4.0), outline_col)
+		node.draw_rect(Rect2(cx - 1.0, top_y - 1.0, 2.0, 2.0), brass_hi)
+
+
 func _setup_gothic_props() -> void:
 	_gothic_props_root = Node2D.new()
 	_gothic_props_root.name = "GothicProps"
@@ -387,21 +441,25 @@ func _setup_gothic_props() -> void:
 	if chapter_number == 1:
 		prop_specs = [
 			{"tex": "starting_block", "x": 140.0, "y": floor_y - 24.0, "z": 2, "mod": Color(0.92, 0.94, 0.96, 0.96)},
-			{"tex": "pool_ladder", "x": w * 0.42, "y": floor_y - 48.0, "z": 2, "mod": Color(0.90, 0.92, 0.96, 0.94)},
 			{"tex": "folded_towel", "x": w * 0.68, "y": floor_y - 16.0, "z": 2, "mod": Color(0.90, 0.88, 0.82, 0.92)},
 		]
+		# Snap pool_ladder flush against first reachable platform right edge (omit in platformless rooms)
+		if _first_platform_rect.size.x > 0.0 and (floor_y - _first_platform_rect.position.y) <= 120.0:
+			var ladder_x := clampf(_first_platform_rect.end.x - 16.0, 64.0, w - 64.0)
+			prop_specs.append({"tex": "pool_ladder", "x": ladder_x, "y": floor_y - 48.0, "z": 2, "mod": Color(0.92, 0.94, 0.96, 0.96)})
 	elif chapter_number == 2:
+		# All Ch2 props strictly grounded on floor_y (zero floating wall_clock/giant_gear)
 		prop_specs = [
-			{"tex": "candelabra", "x": 180.0, "y": floor_y - 48.0, "z": 2, "mod": Color(0.95, 0.86, 0.72, 0.92)},
-			{"tex": "wall_clock", "x": w * 0.35, "y": floor_y - 160.0, "z": 1, "mod": Color(0.82, 0.85, 0.90, 0.82)},
-			{"tex": "giant_gear", "x": w * 0.64, "y": floor_y - 120.0, "z": 1, "mod": Color(0.75, 0.78, 0.84, 0.65)},
-			{"tex": "empty_chair", "x": w * 0.78, "y": floor_y - 32.0, "z": 2, "mod": Color(0.84, 0.84, 0.86, 0.88)},
+			{"tex": "candelabra", "x": 180.0, "y": floor_y - 47.0, "z": 2, "mod": Color(0.95, 0.86, 0.72, 0.92)},
+			{"tex": "starting_block", "x": w * 0.36, "y": floor_y - 24.0, "z": 2, "mod": Color(0.86, 0.90, 0.92, 0.92)},
+			{"tex": "folded_towel", "x": w * 0.64, "y": floor_y - 16.0, "z": 2, "mod": Color(0.88, 0.86, 0.84, 0.92)},
+			{"tex": "empty_chair", "x": w * 0.80, "y": floor_y - 31.0, "z": 2, "mod": Color(0.84, 0.84, 0.86, 0.88)},
 		]
 	else:
 		prop_specs = [
 			{"tex": "iv_stand", "x": 190.0, "y": floor_y - 64.0, "z": 2, "mod": Color(0.82, 0.86, 0.92, 0.88)},
 			{"tex": "ecg_monitor", "x": w * 0.38, "y": floor_y - 32.0, "z": 2, "mod": Color(0.86, 0.88, 0.94, 0.90)},
-			{"tex": "ward_curtain", "x": w * 0.62, "y": floor_y - 72.0, "z": 1, "mod": Color(0.76, 0.78, 0.86, 0.78)},
+			{"tex": "ward_curtain", "x": w * 0.62, "y": floor_y - 71.0, "z": 1, "mod": Color(0.76, 0.78, 0.86, 0.78)},
 			{"tex": "chart_stand", "x": w * 0.80, "y": floor_y - 40.0, "z": 2, "mod": Color(0.84, 0.86, 0.90, 0.88)},
 		]
 
@@ -478,7 +536,7 @@ func _on_tablet_panel_draw(panel: Control) -> void:
 	panel.draw_rect(r, Color(0.325, 0.659, 0.643, 0.85), false, 1.5)
 	var zinfo: Dictionary = GameState.get_pelagos_zone(chapter_number)
 	var title := str(zinfo.get("tablet_title", "— 균열 난 유리 비석 —"))
-	var lines: Array = zinfo.get("tablet_lines", ["고래가 노래를 멈춘 날, 유리 하늘에 첫 금이 갔다.", "남은 등불을 든 자여, 세 봉인을 넘어 심연으로 내려가라."])
+	var lines: Array = zinfo.get("tablet_lines", ["고래가 노래를 멈춘 날, 유리 하늘에 첫 금이 갔다.", "고래의 숨결을 품은 자여, 세 봉인을 넘어 심연으로 내려가라."])
 	panel.draw_string(FONT_REGULAR, Vector2(0.0, 34.0), title, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 15, Color(0.549, 0.949, 0.894, 0.95))
 	var ly := 72.0
 	for ln in lines:
@@ -585,7 +643,7 @@ func _on_rival_panel_draw(rpanel: Control) -> void:
 	rpanel.draw_rect(r, Color(0.325, 0.659, 0.643, 0.85), false, 1.5)
 	var enc: Dictionary = GameState.get_pelagos_rival_encounter("coralia_first")
 	var speaker := str(enc.get("speaker", "산호의 정령 · 코랄리아 (라이벌)"))
-	var line := str(enc.get("line", "\"꺼져가는 등불을 들고 어디까지 내려가려는가, 작은 나그네여.\""))
+	var line := str(enc.get("line", "\"꺼져가는 공명의 빛을 품고 어디까지 내려가려는가, 작은 나그네여.\""))
 	rpanel.draw_string(FONT_REGULAR, Vector2(0.0, 34.0), speaker, HORIZONTAL_ALIGNMENT_CENTER, rpanel.size.x, 15, Color(0.910, 0.490, 0.420, 0.96))
 	rpanel.draw_string(FONT_SERIF, Vector2(20.0, 74.0), line, HORIZONTAL_ALIGNMENT_CENTER, rpanel.size.x - 40.0, 20, Color(0.94, 0.98, 0.97, 0.96))
 
