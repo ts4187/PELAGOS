@@ -1,0 +1,2 @@
+# PELAGOS 2D Pixel Art P0 Gate & Post-Processor (Win/Mac/Linux)
+Pillow>=10.0.0

@@ -13,3 +13,18 @@ mono_crash.*.json
 Thumbs.db
 *.tmp
 *.bak
+
+# Python / Pipeline Tools
+.venv/
+__pycache__/
+*.py[cod]
+
+# Blender & Art Source Temporary Files
+*.blend1
+*.blend2
+art_src/raw_renders/
+
+# Local MCP & Build Outputs
+.mcp_local.json
+build/
+

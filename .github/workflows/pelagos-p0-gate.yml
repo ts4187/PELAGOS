@@ -1,0 +1,53 @@
+name: PELAGOS P0 Pixel Art Gate
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  p0-pixel-gate:
+    name: Validate Pixel Art Assets (P0 Gate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (with Git LFS)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "tools/requirements.txt"
+
+      - name: Install P0 gate dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r tools/requirements.txt
+
+      - name: Run PELAGOS P0 Pixel Gate (Required)
+        run: |
+          python tools/p0_pixel_gate.py check \
+            assets/sprites \
+            assets/backgrounds \
+            assets/props_gothic \
+            assets/tiles \
+            assets/vfx \
+            --exclude "assets/sprites/player/player_sheet.png" \
+            --exclude "assets/vfx/bullet_comet.png" \
+            --exclude "assets/vfx/impact_spark.png" \
+            --exclude "assets/vfx/ripple_ring.png" \
+            --exclude "assets/vfx/slash_arc.png" \
+            --exclude "assets/vfx/soft_particle.png"
+
+      - name: Advisory Audit (Legacy / UI / Soft VFX)
+        continue-on-error: true
+        run: |
+          python tools/p0_pixel_gate.py check assets --only-failures

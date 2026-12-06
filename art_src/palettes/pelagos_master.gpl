@@ -1,0 +1,43 @@
+GIMP Palette
+Name: PELAGOS Master Deep-Sea 32
+Columns: 8
+# PELAGOS (Sunken Glass City x Bioluminescent Deep-Sea) 32-Color Master Palette
+# Synchronized with 5-1 & 5-1b official design guide hex values.
+# [1-6] Abyss Ink & Deep Trench Shadows
+  4   6   8	Abyss Ink (#040608)
+ 11  18  30	Deep Trench Navy (#0B121E)
+ 13  17  28	Pilgrim Ink (#0D111C)
+ 16  27  41	Coat Shadow (#101B29)
+ 11  28  38	Deep Steel Dark (#0B1C26)
+ 22  54  68	Deep Steel Mid (#163644)
+# [7-12] Sunken Glass & Deep Teal Midtones
+ 29  51  71	Robe Mid Slate (#1D3347)
+ 30  62  72	Sunken Tablet Teal (#1E3E48)
+ 27 100 108	Coralia Cloak Teal (#1B646C)
+ 43  90 104	Glass Arch Shadow (#2B5A68)
+ 62 126 138	Sea Mist Teal (#3E7E8A)
+ 91 164 173	Glass Dome Mid (#5BA4AD)
+# [13-17] Bioluminescent Cyan & Skylight Glow
+ 84 232 208	Rune Biolume Cyan (#54E8D0)
+140 226 218	Jade Biolume Edge (#8CE2DA)
+191 232 236	Skylight Glow (#BFE8EC)
+216 240 236	Seafoam Highlight (#D8F0EC)
+244 252 253	Pure Foam White (#F4FCFD)
+# [18-21] Whalebone Mask & Silver Heirloom
+142 163 173	Whalebone Shadow (#8EA3AD)
+186 207 214	Whalebone Mid (#BACFD6)
+216 236 240	Whalebone Mask (#D8ECF0)
+221 242 246	Silver Relic Blade (#DDF2F6)
+# [22-29] Aged Brass, Beacon & Whale Heart Warmth
+ 77  56  34	Tarnished Bronze Dark (#4D3822)
+122  91  50	Aged Brass Shadow (#7A5B32)
+166 130  70	Brass Rivet Mid (#A68246)
+196 148  62	Lantern Brass Rim (#C4943E)
+217 173  84	Relic Gold Trim (#D9AD54)
+255 210 125	Warm Core Amber (#FFD27D)
+255 246 206	Warm Beacon Core (#FFF6CE)
+220 213 180	Whale Heart Ivory (#DCD5B4)
+# [30-32] Coral Accent & Urchin Hazard
+ 94  29  36	Deep Coral Shadow (#5E1D24)
+168  50  56	Urchin Spike Crimson (#A83238)
+224  92  78	Coralia Coral Horn (#E05C4E)
