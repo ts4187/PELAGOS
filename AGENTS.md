@@ -87,3 +87,42 @@
   - **검수 결과 보고(`결과.md`):** 모든 `결과.md` 본문에 **기준 시안 vs 실기 1:1 비교 이미지(`![시안 vs 실기](./00_mockup_vs_live.png)`)**와 **실기 캡처 이미지(`01_*.png`~)**를 직접 임베드해 문서만 열어도 통과/실패 근거를 눈으로 바로 확인할 수 있게 합니다.
 - **표준 템플릿:** `기획/지시서 표준/파트별 지시서 템플릿.md`
 
+---
+
+## 6. Blender 3D→2D 픽셀아트 파이프라인 & P0 자동 게이트
+
+모든 신규 픽셀아트 에셋(주인공 64×64 본체·무기 5종·보스 6종·적·배경·프롭)은 아래 표준 파이프라인과 P0 게이트를 통과해야 합니다. 상세 설치 및 실행 명령어는 `README_PELAGOS_PIPELINE.md`를 따릅니다.
+
+### 핵심 파이프라인 경로
+- 공식 32색 마스터 팔레트: `art_src/palettes/pelagos_master.gpl` (잉크 외곽선 기본값 `#040608`)
+- Blender 원본 임시 렌더 출력(Git 무시): `art_src/raw_renders/`
+- Blender 4.x 헤드리스 정투영 렌더 & 피벗 추출기: `tools/export_pelagos_sprite.py`
+- P0 후처리기(`process`) & 품질 검증기(`check`): `tools/p0_pixel_gate.py` (`tools/requirements.txt`, `Pillow` 단일 의존성)
+- Blender MCP 예시 설정(`uvx blender-mcp`): `tools/mcp_config.example.json` *(실제 로컬 설정은 `.mcp_local.json` 사용, 커밋 금지)*
+- GitHub Actions 자동 게이트: `.github/workflows/pelagos-p0-gate.yml` (PR / `main` push 시 `actions/checkout@v4` + `lfs: true`로 자동 검증)
+
+### 3D→2D 제작 및 P0 검증 필수 규칙
+1. **Blender 정투영 렌더 규칙:** `Filter Size = 0.01`, `View Transform = Standard`, `Look = None`, 정투영 카메라(`ORTHO`), 투명 배경(`RGBA`), `Body`/`Weapon` 컬렉션 분리, `Hand_R` 본 픽셀 좌표를 `pivot.json`(상대 경로만 기록)으로 추출합니다.
+2. **P0 픽셀 규격:**
+   - 반투명 픽셀(`0 < alpha < 255`): **0% (이진 알파 0 또는 255만 허용)**
+   - 색 수 상한: 캐릭터·적·무기 `≤ 24색`, 보스 `≤ 28색`, 배경·프롭·타일 `≤ 32색`
+   - `1px` 잉크 외곽선: 캐릭터·적·무기·보스 기본 ON (`#040608`, 배경·프롭은 `--no-outline` 선택 가능)
+   - 해수 빛줄기·배경 그라데이션: Ordered Bayer 4×4 디더링(`--dither bayer4`) 지원
+3. **Godot 4.3+ 믹셀 0% 유지:** 네이티브 `320×180` 격자(`1280×720` 기준 `Camera2D.zoom=4.0`, `stretch/aspect="keep"`, `default_texture_filter=0 (Nearest)`, 2D Transform/Vertex Pixel Snap ON)를 유지합니다.
+4. **커밋 전 로컬 검증:** 에셋 변경 후 반드시 `.venv` Python으로 `tools/p0_pixel_gate.py check`를 실행해 CI 통과 여부를 사전 확인합니다.
+
+---
+
+## 7. Windows ↔ macOS 크로스 플랫폼 협업 & PC 인수인계 규칙
+
+1. **Git LFS & 줄바꿈:**
+   - `.gitattributes`에 따라 바이너리(`.blend`, `.aseprite`, `.ase`, `.png`, `.wav`, `.ogg`, `.ttf`, `.otf`)는 **Git LFS**로 추적하며, 모든 텍스트/스크립트/씬 파일은 **LF (`eol=lf`)**를 유지합니다(`.bat`/`.cmd`만 CRLF).
+   - 새 PC에서 클론 후 최초 1회 `git lfs install && git lfs pull`을 실행합니다.
+2. **절대 경로 및 로컬 파일 커밋 금지:**
+   - 코드, `pivot.json`, 문서, 설정 파일에 머신별 절대 경로(`C:\Users\...`, `/Users/...`)를 절대 커밋하지 않습니다.
+   - `.godot/`, `.venv/`, `__pycache__/`, `*.blend1`, `*.blend2`, `art_src/raw_renders/`, `.mcp_local.json`, `.DS_Store`, `Thumbs.db`는 커밋에서 제외합니다.
+3. **PC 이동 시 인수인계 루틴 (`PROGRESS.md` 필수):**
+   - **작업 시작 시:** 다른 PC에서 이어서 작업하거나 새 AI 채팅을 열 때는 가장 먼저 `AGENTS.md`와 `PROGRESS.md`를 읽고 `git pull && git lfs pull`로 최신 상태를 동기화합니다.
+   - **작업 종료 시:** `PROGRESS.md`의 제작 체크리스트와 **「PC 이동 인수인계 메모」** 섹션(작업 OS, 마지막 커밋, 완료/진행 중 작업, 다음 PC에서 바로 이어할 작업)을 갱신한 뒤 커밋·푸시합니다.
+
+
