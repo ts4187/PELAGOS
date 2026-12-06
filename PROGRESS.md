@@ -11,12 +11,13 @@
 | **최근 갱신 일시** | 2026-12-07 |
 | **작업 PC / OS** | macOS (Apple Silicon · Blender 5.3.0 + `blender-mcp`) |
 | **현재 브랜치** | `main` |
-| **완료된 작업** | - **긴급 CI 복구:** `art_src/.gdignore` 빈 파일 생성 (Godot 4 Web CI `.blend` 스캔 멈춤 해소)<br/>- **블렌더 A단계 파일럿 완료:** `art_src/blend/boss_pelagia.blend` (`38,556 tris`, 마스터 셰이더 `PELAGOS_DeepSea_Toon` 구축) + `boss_pelagia_sheet.png` (`21/28`색)<br/>- **주인공 A단계 업그레이드 완료:** `art_src/blend/pilgrim.blend` (`18,916 tris`, `PELAGOS_DeepSea_Toon` + 3점 조명 이식, 고래뼈 곡선 가면·2겹 산호 스카프·주름 심해 로브·무기 5종 베벨 세공, `cloak_wet_robe.png` **`17/24`색**, `weapons_sheet.png` **`21/24`색**, `Hand_R` 100% 정합, 등불 0%)<br/>- **코랄리아 A단계 업그레이드 완료:** `art_src/blend/coralia.blend` (`17,816 tris`, `PELAGOS_DeepSea_Toon` 이식, 호넷형 플레어 지느러미 튜닉 스커트 + 테이퍼링 입체 팔다리 + 분기 적산호 뿔 + 다중 주름 망토 + 나선 진주 창, `rival_coralia_sheet.png` **`22/24`색**, `outline_dark=100.0%`, 행 간 변화율 최소 `87.96%`) |
-| **진행 중 작업** | - 블렌더 3순위 보스(노틸라크·아우렐·네레아·오르카노스) A단계 셰이더 확장 및 인게임 씬 연동 대기<br/>- 기존 커밋 바이너리 Git LFS 정규화 여부 확인 (`git add --renormalize .`) |
-| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 `pilgrim.blend`, `coralia.blend`, `boss_pelagia.blend` 및 최신 P0 시트 동기화<br/>2. 개발/검수 파트: A단계 시트(`cloak_wet_robe.png`, `weapons_sheet.png`, `rival_coralia_sheet.png`, `boss_pelagia_sheet.png`) 인게임 연동 & Web CI 확인<br/>3. 블렌더 3순위(나머지 공식 보스 4체: 노틸라크·아우렐·네레아·오르카노스)를 `PELAGOS_DeepSea_Toon` A단계 규격으로 순차 제작 |
+| **완료된 작업** | - **긴급 CI 복구:** `art_src/.gdignore` 빈 파일 생성 (Godot 4 Web CI `.blend` 스캔 멈춤 해소)<br/>- **블렌더 A단계 파일럿 & 주인공·코랄리아 완료:** `boss_pelagia.blend`(`38,556 tris`, `PELAGOS_DeepSea_Toon`), `pilgrim.blend`(`18,916 tris`), `coralia.blend`(`17,816 tris`) 제작·P0 완료<br/>- **3순위-B 보스 #1 「노틸라크」 A단계 완료:** `art_src/blend/boss_nautilarch.blend` (`53,884 tris`, `PELAGOS_DeepSea_Toon` 이식, 나선 앵무조개 껍질 + 붉은 침묵 산호 + 황동 유리 돔·시안 등대 코어 + 육중한 촉수 다리 & 쇠사슬 닻 `Hand_Anchor`)<br/>- `assets/sprites/bosses_gothic/wave_boss.png` (`256×256` 본체 정식 교체, **`21/28`색**, `semi=0`, `iso=5.0%`, `outline_dark=100.0%`) + `boss_nautilarch_sheet.png` (`1024×1024`, 4×4, **`21/28`색**, `iso=4.8%`, `outline_dark=100.0%`, 행 간 변화율 최소 `44.83%`) + `boss_nautilarch_pivot.json` 출력 및 CI 게이트(`51 PNG PASS, FAIL 0`) 통과 |
+| **진행 중 작업** | - 블렌더 3순위-C 나머지 보스 3체(아우렐·네레아·오르카노스) 5-2 상세 외형 시안 확정 대기 및 인게임 씬 연동<br/>- 기존 커밋 바이너리 Git LFS 정규화 여부 확인 (`git add --renormalize .`) |
+| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 `boss_nautilarch.blend`, `wave_boss.png` 정식 교체본, `boss_nautilarch_sheet.png` 동기화<br/>2. 개발/검수 파트: 1장 보스(`wave_boss.png`) 실기 인게임 반영 확인 및 펠라기아/코랄리아 연동<br/>3. 5-2 시안 확정 후 3순위-C(아우렐·네레아·오르카노스)를 `PELAGOS_DeepSea_Toon` A단계 규격으로 순차 제작 |
 | **주의사항 / 블로커** | - **강제 푸시(`--force`) 금지** (`AGENTS.md` 규칙 준수)<br/>- 절대 경로 및 `.mcp_local.json`, `art_src/raw_renders/`, `.venv/` 커밋 금지 |
 
 ### 인수인계 로그 (최신순)
+- **2026-12-07 (macOS #5 · Phase A Boss #1 Nautilarch):** `art_src/blend/boss_nautilarch.blend` (`53,884 tris`, `PELAGOS_DeepSea_Toon`) 제작 + `wave_boss.png`(`256×256`, `21/28`색) 정식 교체 및 `boss_nautilarch_sheet.png`(`1024×1024`, `21/28`색) · `boss_nautilarch_pivot.json` 완료 (`51 PNG PASS`, `FAIL 0`).
 - **2026-12-07 (macOS #4 · Phase A Hero & Coralia):** `pilgrim.blend`(`18,916 tris`) & `coralia.blend`(`17,816 tris`)에 `PELAGOS_DeepSea_Toon` + 3점 심해 조명 이식 및 고밀도 유기적 업그레이드(고래뼈 곡선 가면·주름 스카프·베벨 무기 5종 / 호넷형 지느러미 튜닉·분기 적산호 뿔·나선 진주 창) 완료 (`50 PNG PASS`, `FAIL 0`).
 - **2026-12-07 (macOS #3 · Phase A Pilot):** `art_src/.gdignore` 생성 + `art_src/blend/boss_pelagia.blend` (`38,556 tris`, `PELAGOS_DeepSea_Toon` 셰이더 그룹) + `boss_pelagia_sheet.png` (`21/28`색, `50 PNG PASS`) + `boss_pelagia_pivot.json` 완료.
 - **2026-12-07 (macOS #2):** 블렌더 2순위(`art_src/blend/coralia.blend`, `rival_coralia_sheet.png`, `coralia_pivot.json`) 제작 및 P0 게이트(`49 PNG PASS`)·행 간 변화율(`≥ 89.69%`) 검증 완료.
@@ -53,7 +54,7 @@
 
 | # | 보스명 | 배치 구역 | 역할 / 해금 | 컨셉 시안 | 2D 프로토타입 | Blender `.blend` | P0 스프라이트 & 인게임 |
 | :---: | --- | --- | --- | :---: | :---: | :---: | :---: |
-| **1** | **수문의 나선거수, 노틸라크** *(Nautilarch)* | `① 깨진 유리 돔` | 첫 관문 · **조류 대시** | [ ] | [x] (`wave_boss.png`) | [ ] | [ ] |
+| **1** | **수문의 나선거수, 노틸라크** *(Nautilarch)* | `① 깨진 유리 돔` | 첫 관문 · **조류 대시** | [ ] | [x] (`wave_boss.png` 정식 교체 + `boss_nautilarch_sheet.png`) | [x] (`boss_nautilarch.blend` · A단계) | [x] *(P0 본체 교체 완료 · 멀티프레임 확장 가능)* |
 | **2** | **산호 뿔의 파수꾼, 코랄리아** *(Coralia)* | `④ 진주 해초 온실` | 라이벌 1:1 *(1·2차전)* | [x] | [x] (`rival_coralia_sheet.png`) | [x] (`coralia.blend` · A단계 업그레이드) | [ ] *(P0 시트·피벗 완료, 인게임 대기)* |
 | **3** | **자장가의 베일, 펠라기아** *(Pelagia)* | `⑤ 안개 해파리 협곡` | ✦ 제1 봉인 · **해파리 활공** | [x] (`boss_03_pelagia.jpg`) | [x] (`boss_pelagia_sheet.png`) | [x] (`boss_pelagia.blend` · A단계 파일럿) | [ ] *(P0 시트·피벗 완료, 인게임 대기)* |
 | **4** | **폭우의 유리 대주교, 아우렐** *(Aurel)* | `⑧ 수몰된 대성당` | ✦ 제2 봉인 · **② 찬가** | [ ] | [x] (`signal_boss_body.png` 참고) | [ ] | [ ] |
