@@ -1,0 +1,370 @@
+{
+  "source_blend": "art_src/blend/boss_pelagia.blend",
+  "sprite_sheet": "assets/sprites/bosses_gothic/boss_pelagia_sheet.png",
+  "resolution": {
+    "width": 192,
+    "height": 224
+  },
+  "origin": "top_left",
+  "sheet_layout": {
+    "cols": 4,
+    "rows": 4,
+    "size": [
+      768,
+      896
+    ]
+  },
+  "render_settings": {
+    "engine": "BLENDER_EEVEE",
+    "filter_size": 0.009999999776482582,
+    "view_transform": "Standard",
+    "camera_type": "ORTHO",
+    "ortho_scale": 5.6
+  },
+  "actions": {
+    "idle_float": [
+      {
+        "row": 0,
+        "col": 0,
+        "frame": 1,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 100,
+            "x_float": 96.0,
+            "y_float": 100.0,
+            "depth": 9.64
+          },
+          "Head": {
+            "x": 96,
+            "y": 72,
+            "x_float": 96.0,
+            "y_float": 72.4,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 1,
+        "frame": 2,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 96,
+            "x_float": 96.0,
+            "y_float": 96.0,
+            "depth": 9.64
+          },
+          "Head": {
+            "x": 96,
+            "y": 68,
+            "x_float": 96.0,
+            "y_float": 68.4,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 2,
+        "frame": 3,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 98,
+            "x_float": 96.0,
+            "y_float": 98.4,
+            "depth": 9.64
+          },
+          "Head": {
+            "x": 96,
+            "y": 71,
+            "x_float": 96.0,
+            "y_float": 70.8,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 3,
+        "frame": 4,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 102,
+            "x_float": 96.0,
+            "y_float": 102.4,
+            "depth": 9.64
+          },
+          "Head": {
+            "x": 96,
+            "y": 75,
+            "x_float": 96.0,
+            "y_float": 74.8,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "telegraph": [
+      {
+        "row": 1,
+        "col": 0,
+        "frame": 5,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 104,
+            "x_float": 96.0,
+            "y_float": 104.253,
+            "depth": 9.606
+          },
+          "Head": {
+            "x": 96,
+            "y": 76,
+            "x_float": 96.0,
+            "y_float": 75.716,
+            "depth": 9.91699
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 1,
+        "frame": 6,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 108,
+            "x_float": 96.0,
+            "y_float": 107.799,
+            "depth": 9.57392
+          },
+          "Head": {
+            "x": 96,
+            "y": 78,
+            "x_float": 96.0,
+            "y_float": 78.463,
+            "depth": 9.83438
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 2,
+        "frame": 7,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 110,
+            "x_float": 96.0,
+            "y_float": 110.004,
+            "depth": 9.55865
+          },
+          "Head": {
+            "x": 96,
+            "y": 80,
+            "x_float": 96.0,
+            "y_float": 80.323,
+            "depth": 9.79336
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 3,
+        "frame": 8,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 106,
+            "x_float": 96.0,
+            "y_float": 106.415,
+            "depth": 9.58971
+          },
+          "Head": {
+            "x": 96,
+            "y": 77,
+            "x_float": 96.0,
+            "y_float": 77.461,
+            "depth": 9.87561
+          }
+        }
+      }
+    ],
+    "lullaby_barrage": [
+      {
+        "row": 2,
+        "col": 0,
+        "frame": 9,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 92,
+            "x_float": 96.0,
+            "y_float": 92.204,
+            "depth": 9.69424
+          },
+          "Head": {
+            "x": 96,
+            "y": 66,
+            "x_float": 96.0,
+            "y_float": 66.261,
+            "depth": 10.12439
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 1,
+        "frame": 10,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 88,
+            "x_float": 96.0,
+            "y_float": 88.203,
+            "depth": 9.73229
+          },
+          "Head": {
+            "x": 96,
+            "y": 64,
+            "x_float": 96.0,
+            "y_float": 63.523,
+            "depth": 10.20664
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 2,
+        "frame": 11,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 90,
+            "x_float": 96.0,
+            "y_float": 90.191,
+            "depth": 9.71309
+          },
+          "Head": {
+            "x": 96,
+            "y": 65,
+            "x_float": 96.0,
+            "y_float": 64.863,
+            "depth": 10.16562
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 3,
+        "frame": 12,
+        "pivots": {
+          "Orb_Core": {
+            "x": 96,
+            "y": 96,
+            "x_float": 96.0,
+            "y_float": 96.31,
+            "depth": 9.65767
+          },
+          "Head": {
+            "x": 96,
+            "y": 69,
+            "x_float": 96.0,
+            "y_float": 69.229,
+            "depth": 10.04153
+          }
+        }
+      }
+    ],
+    "phase2_coral": [
+      {
+        "row": 3,
+        "col": 0,
+        "frame": 13,
+        "pivots": {
+          "Orb_Core": {
+            "x": 94,
+            "y": 92,
+            "x_float": 94.452,
+            "y_float": 92.257,
+            "depth": 9.73229
+          },
+          "Head": {
+            "x": 93,
+            "y": 68,
+            "x_float": 92.73,
+            "y_float": 67.637,
+            "depth": 10.20664
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 1,
+        "frame": 14,
+        "pivots": {
+          "Orb_Core": {
+            "x": 98,
+            "y": 88,
+            "x_float": 97.597,
+            "y_float": 87.566,
+            "depth": 9.77166
+          },
+          "Head": {
+            "x": 99,
+            "y": 64,
+            "x_float": 99.222,
+            "y_float": 64.326,
+            "depth": 10.28789
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 2,
+        "frame": 15,
+        "pivots": {
+          "Orb_Core": {
+            "x": 94,
+            "y": 91,
+            "x_float": 94.065,
+            "y_float": 91.488,
+            "depth": 9.73229
+          },
+          "Head": {
+            "x": 92,
+            "y": 67,
+            "x_float": 91.914,
+            "y_float": 66.902,
+            "depth": 10.20664
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 3,
+        "frame": 16,
+        "pivots": {
+          "Orb_Core": {
+            "x": 97,
+            "y": 89,
+            "x_float": 97.181,
+            "y_float": 89.474,
+            "depth": 9.75182
+          },
+          "Head": {
+            "x": 98,
+            "y": 66,
+            "x_float": 98.437,
+            "y_float": 65.504,
+            "depth": 10.24742
+          }
+        }
+      }
+    ]
+  }
+}
