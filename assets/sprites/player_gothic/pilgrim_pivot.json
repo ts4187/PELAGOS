@@ -1,0 +1,850 @@
+{
+  "source_blend": "art_src/blend/pilgrim.blend",
+  "body_sheet": "assets/sprites/player_gothic/cloak_wet_robe.png",
+  "weapons_sheet": "assets/sprites/player_gothic/weapons_sheet.png",
+  "resolution": {
+    "width": 64,
+    "height": 64
+  },
+  "origin": "top_left",
+  "sheet_layout": {
+    "body": {
+      "cols": 6,
+      "rows": 10,
+      "size": [
+        384,
+        640
+      ]
+    },
+    "weapons": {
+      "cols": 4,
+      "rows": 5,
+      "size": [
+        256,
+        320
+      ]
+    }
+  },
+  "render_settings": {
+    "engine": "BLENDER_EEVEE",
+    "filter_size": 0.009999999776482582,
+    "view_transform": "Standard",
+    "camera_type": "ORTHO",
+    "ortho_scale": 2.56
+  },
+  "actions": {
+    "idle": [
+      {
+        "row": 0,
+        "col": 0,
+        "frame": 1,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 40,
+            "x_float": 36.5,
+            "y_float": 39.5,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 1,
+        "frame": 2,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 40,
+            "x_float": 36.5,
+            "y_float": 40.125,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 2,
+        "frame": 3,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 39,
+            "x_float": 36.5,
+            "y_float": 39.125,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 3,
+        "frame": 4,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 39,
+            "x_float": 36.5,
+            "y_float": 38.625,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "run": [
+      {
+        "row": 1,
+        "col": 0,
+        "frame": 5,
+        "pivots": {
+          "Hand_R": {
+            "x": 35,
+            "y": 43,
+            "x_float": 34.813,
+            "y_float": 42.566,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 1,
+        "frame": 6,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 41,
+            "x_float": 35.992,
+            "y_float": 40.77,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 2,
+        "frame": 7,
+        "pivots": {
+          "Hand_R": {
+            "x": 41,
+            "y": 40,
+            "x_float": 40.834,
+            "y_float": 39.522,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 3,
+        "frame": 8,
+        "pivots": {
+          "Hand_R": {
+            "x": 42,
+            "y": 41,
+            "x_float": 41.949,
+            "y_float": 41.269,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 4,
+        "frame": 9,
+        "pivots": {
+          "Hand_R": {
+            "x": 39,
+            "y": 40,
+            "x_float": 38.985,
+            "y_float": 39.919,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 5,
+        "frame": 10,
+        "pivots": {
+          "Hand_R": {
+            "x": 37,
+            "y": 39,
+            "x_float": 36.633,
+            "y_float": 39.284,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "jump_rise": [
+      {
+        "row": 2,
+        "col": 0,
+        "frame": 11,
+        "pivots": {
+          "Hand_R": {
+            "x": 40,
+            "y": 36,
+            "x_float": 39.81,
+            "y_float": 36.32,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 1,
+        "frame": 12,
+        "pivots": {
+          "Hand_R": {
+            "x": 39,
+            "y": 36,
+            "x_float": 38.589,
+            "y_float": 36.159,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 2,
+        "frame": 13,
+        "pivots": {
+          "Hand_R": {
+            "x": 35,
+            "y": 36,
+            "x_float": 34.979,
+            "y_float": 36.407,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "fall": [
+      {
+        "row": 3,
+        "col": 0,
+        "frame": 14,
+        "pivots": {
+          "Hand_R": {
+            "x": 33,
+            "y": 39,
+            "x_float": 32.947,
+            "y_float": 38.887,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 1,
+        "frame": 15,
+        "pivots": {
+          "Hand_R": {
+            "x": 32,
+            "y": 39,
+            "x_float": 32.034,
+            "y_float": 39.441,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 2,
+        "frame": 16,
+        "pivots": {
+          "Hand_R": {
+            "x": 34,
+            "y": 38,
+            "x_float": 33.855,
+            "y_float": 38.309,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "dash": [
+      {
+        "row": 4,
+        "col": 0,
+        "frame": 17,
+        "pivots": {
+          "Hand_R": {
+            "x": 45,
+            "y": 42,
+            "x_float": 44.733,
+            "y_float": 41.596,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 1,
+        "frame": 18,
+        "pivots": {
+          "Hand_R": {
+            "x": 46,
+            "y": 42,
+            "x_float": 46.274,
+            "y_float": 41.618,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 2,
+        "frame": 19,
+        "pivots": {
+          "Hand_R": {
+            "x": 43,
+            "y": 41,
+            "x_float": 43.107,
+            "y_float": 41.237,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 3,
+        "frame": 20,
+        "pivots": {
+          "Hand_R": {
+            "x": 40,
+            "y": 41,
+            "x_float": 39.809,
+            "y_float": 40.714,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "wall_slide": [
+      {
+        "row": 5,
+        "col": 0,
+        "frame": 21,
+        "pivots": {
+          "Hand_R": {
+            "x": 33,
+            "y": 39,
+            "x_float": 33.267,
+            "y_float": 39.049,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 1,
+        "frame": 22,
+        "pivots": {
+          "Hand_R": {
+            "x": 32,
+            "y": 40,
+            "x_float": 32.378,
+            "y_float": 39.99,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 2,
+        "frame": 23,
+        "pivots": {
+          "Hand_R": {
+            "x": 34,
+            "y": 39,
+            "x_float": 34.146,
+            "y_float": 38.687,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "attack": [
+      {
+        "row": 6,
+        "col": 0,
+        "frame": 24,
+        "pivots": {
+          "Hand_R": {
+            "x": 32,
+            "y": 41,
+            "x_float": 32.241,
+            "y_float": 40.772,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 6,
+        "col": 1,
+        "frame": 25,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 31,
+            "x_float": 36.272,
+            "y_float": 31.194,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 6,
+        "col": 2,
+        "frame": 26,
+        "pivots": {
+          "Hand_R": {
+            "x": 39,
+            "y": 40,
+            "x_float": 39.424,
+            "y_float": 40.344,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 6,
+        "col": 3,
+        "frame": 27,
+        "pivots": {
+          "Hand_R": {
+            "x": 35,
+            "y": 41,
+            "x_float": 34.805,
+            "y_float": 41.272,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "focus_heal": [
+      {
+        "row": 7,
+        "col": 0,
+        "frame": 28,
+        "pivots": {
+          "Hand_R": {
+            "x": 40,
+            "y": 44,
+            "x_float": 39.522,
+            "y_float": 43.648,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 7,
+        "col": 1,
+        "frame": 29,
+        "pivots": {
+          "Hand_R": {
+            "x": 40,
+            "y": 42,
+            "x_float": 39.828,
+            "y_float": 41.751,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 7,
+        "col": 2,
+        "frame": 30,
+        "pivots": {
+          "Hand_R": {
+            "x": 40,
+            "y": 43,
+            "x_float": 39.702,
+            "y_float": 43.448,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 7,
+        "col": 3,
+        "frame": 31,
+        "pivots": {
+          "Hand_R": {
+            "x": 39,
+            "y": 45,
+            "x_float": 39.31,
+            "y_float": 45.032,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "hurt": [
+      {
+        "row": 8,
+        "col": 0,
+        "frame": 32,
+        "pivots": {
+          "Hand_R": {
+            "x": 34,
+            "y": 32,
+            "x_float": 33.879,
+            "y_float": 32.34,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 8,
+        "col": 1,
+        "frame": 33,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 35,
+            "x_float": 35.561,
+            "y_float": 35.467,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 8,
+        "col": 2,
+        "frame": 34,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 39,
+            "x_float": 36.399,
+            "y_float": 38.511,
+            "depth": 9.84
+          }
+        }
+      }
+    ],
+    "death": [
+      {
+        "row": 9,
+        "col": 0,
+        "frame": 35,
+        "pivots": {
+          "Hand_R": {
+            "x": 36,
+            "y": 43,
+            "x_float": 36.233,
+            "y_float": 43.023,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 9,
+        "col": 1,
+        "frame": 36,
+        "pivots": {
+          "Hand_R": {
+            "x": 39,
+            "y": 48,
+            "x_float": 39.23,
+            "y_float": 48.159,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 9,
+        "col": 2,
+        "frame": 37,
+        "pivots": {
+          "Hand_R": {
+            "x": 43,
+            "y": 54,
+            "x_float": 42.586,
+            "y_float": 53.951,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 9,
+        "col": 3,
+        "frame": 38,
+        "pivots": {
+          "Hand_R": {
+            "x": 44,
+            "y": 60,
+            "x_float": 44.254,
+            "y_float": 60.347,
+            "depth": 9.84
+          }
+        }
+      },
+      {
+        "row": 9,
+        "col": 4,
+        "frame": 39,
+        "pivots": {
+          "Hand_R": {
+            "x": 45,
+            "y": 62,
+            "x_float": 44.777,
+            "y_float": 62.344,
+            "depth": 9.84
+          }
+        }
+      }
+    ]
+  },
+  "weapons": {
+    "rapier": {
+      "row": 0,
+      "cols": [
+        {
+          "col": 0,
+          "state": "idle",
+          "Hand_R": {
+            "x": 36,
+            "y": 40,
+            "x_float": 36.5,
+            "y_float": 39.5,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 1,
+          "state": "attack_startup",
+          "Hand_R": {
+            "x": 36,
+            "y": 31,
+            "x_float": 36.272,
+            "y_float": 31.194,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 2,
+          "state": "attack_active",
+          "Hand_R": {
+            "x": 39,
+            "y": 40,
+            "x_float": 39.424,
+            "y_float": 40.344,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 3,
+          "state": "attack_recovery",
+          "Hand_R": {
+            "x": 35,
+            "y": 41,
+            "x_float": 34.805,
+            "y_float": 41.272,
+            "depth": 9.84
+          }
+        }
+      ]
+    },
+    "dagger": {
+      "row": 1,
+      "cols": [
+        {
+          "col": 0,
+          "state": "idle",
+          "Hand_R": {
+            "x": 36,
+            "y": 40,
+            "x_float": 36.5,
+            "y_float": 39.5,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 1,
+          "state": "attack_startup",
+          "Hand_R": {
+            "x": 36,
+            "y": 31,
+            "x_float": 36.272,
+            "y_float": 31.194,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 2,
+          "state": "attack_active",
+          "Hand_R": {
+            "x": 39,
+            "y": 40,
+            "x_float": 39.424,
+            "y_float": 40.344,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 3,
+          "state": "attack_recovery",
+          "Hand_R": {
+            "x": 35,
+            "y": 41,
+            "x_float": 34.805,
+            "y_float": 41.272,
+            "depth": 9.84
+          }
+        }
+      ]
+    },
+    "greatsword": {
+      "row": 2,
+      "cols": [
+        {
+          "col": 0,
+          "state": "idle",
+          "Hand_R": {
+            "x": 36,
+            "y": 40,
+            "x_float": 36.5,
+            "y_float": 39.5,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 1,
+          "state": "attack_startup",
+          "Hand_R": {
+            "x": 36,
+            "y": 31,
+            "x_float": 36.272,
+            "y_float": 31.194,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 2,
+          "state": "attack_active",
+          "Hand_R": {
+            "x": 39,
+            "y": 40,
+            "x_float": 39.424,
+            "y_float": 40.344,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 3,
+          "state": "attack_recovery",
+          "Hand_R": {
+            "x": 35,
+            "y": 41,
+            "x_float": 34.805,
+            "y_float": 41.272,
+            "depth": 9.84
+          }
+        }
+      ]
+    },
+    "axe": {
+      "row": 3,
+      "cols": [
+        {
+          "col": 0,
+          "state": "idle",
+          "Hand_R": {
+            "x": 36,
+            "y": 40,
+            "x_float": 36.5,
+            "y_float": 39.5,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 1,
+          "state": "attack_startup",
+          "Hand_R": {
+            "x": 36,
+            "y": 31,
+            "x_float": 36.272,
+            "y_float": 31.194,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 2,
+          "state": "attack_active",
+          "Hand_R": {
+            "x": 39,
+            "y": 40,
+            "x_float": 39.424,
+            "y_float": 40.344,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 3,
+          "state": "attack_recovery",
+          "Hand_R": {
+            "x": 35,
+            "y": 41,
+            "x_float": 34.805,
+            "y_float": 41.272,
+            "depth": 9.84
+          }
+        }
+      ]
+    },
+    "hammer": {
+      "row": 4,
+      "cols": [
+        {
+          "col": 0,
+          "state": "idle",
+          "Hand_R": {
+            "x": 36,
+            "y": 40,
+            "x_float": 36.5,
+            "y_float": 39.5,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 1,
+          "state": "attack_startup",
+          "Hand_R": {
+            "x": 36,
+            "y": 31,
+            "x_float": 36.272,
+            "y_float": 31.194,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 2,
+          "state": "attack_active",
+          "Hand_R": {
+            "x": 39,
+            "y": 40,
+            "x_float": 39.424,
+            "y_float": 40.344,
+            "depth": 9.84
+          }
+        },
+        {
+          "col": 3,
+          "state": "attack_recovery",
+          "Hand_R": {
+            "x": 35,
+            "y": 41,
+            "x_float": 34.805,
+            "y_float": 41.272,
+            "depth": 9.84
+          }
+        }
+      ]
+    }
+  }
+}

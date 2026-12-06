@@ -8,15 +8,16 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| **최근 갱신 일시** | 2026-12-06 |
-| **작업 PC / OS** | Windows (Desktop) |
+| **최근 갱신 일시** | 2026-12-07 |
+| **작업 PC / OS** | macOS (Apple Silicon · Blender 5.3.0 + `blender-mcp`) |
 | **현재 브랜치** | `main` |
-| **완료된 작업** | - PELAGOS 3D→2D 파이프라인 구성 점검 및 `AGENTS.md` 파이프라인/Win↔Mac 협업 규칙 통합<br/>- `PROGRESS.md` 제작 체크리스트 및 인수인계 보드 신설<br/>- Windows 로컬 `.venv`(Pillow) 구축 및 기존 `assets/` P0 품질 게이트 감사 실행 |
+| **완료된 작업** | - **블렌더 1순위 완료:** `art_src/blend/pilgrim.blend` 제작 (`Body`/`Weapon` 컬렉션 분리, 왼손 등불 제거 2레이어 초슬림 실루엣, `Hand_R` 본 피벗 `x=36, y=40` 세팅)<br/>- P0 정투영 렌더·후처리 및 시트 패킹 완료: `cloak_wet_robe.png` (`384×640`, 11/24색, `run` 인접 변화율 최소 `62.95%`), `weapons_sheet.png` (`256×320`, 12/24색, 무기 5종), `pilgrim_pivot.json` (상대 경로)<br/>- `tools/p0_pixel_gate.py check --check-outline` 및 CI 전체 게이트(`49 PNG PASS, FAIL 0`) 통과 + 본체/무기 5종 합성 프리뷰 정합 확인 |
 | **진행 중 작업** | - 기존 커밋 바이너리 Git LFS 정규화 여부 확인 (`git add --renormalize .`)<br/>- `project.godot` 뷰포트 스트레치 모드(`canvas_items` vs `viewport`) 최종 확정 대기 |
-| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 최신 에셋·문서 동기화<br/>2. 레거시 P0 위반 에셋(리포트 참조) 교체 또는 Blender 3D→2D 첫 모델(`pilgrim.blend`) 제작 착수<br/>3. `Hand_R` 본 피벗(`pivot.json`) + `Body`/`Weapon` 분리 렌더 테스트 |
+| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 `pilgrim.blend` 및 최신 P0 시트 동기화<br/>2. 개발/검수 파트: Godot 실기 플레이에서 `cloak_wet_robe.png` + `weapons_sheet.png` 오른손 정합 및 왼손 등불 미노출 확인<br/>3. 블렌더 2순위 작업: `기획/블렌더 3D→2D 제작 지시서/2순위_코랄리아_블렌더_지시서.md` 착수 |
 | **주의사항 / 블로커** | - **강제 푸시(`--force`) 금지** (`AGENTS.md` 규칙 준수)<br/>- 절대 경로 및 `.mcp_local.json`, `art_src/raw_renders/`, `.venv/` 커밋 금지 |
 
 ### 인수인계 로그 (최신순)
+- **2026-12-07 (macOS):** 블렌더 1순위(`art_src/blend/pilgrim.blend`, `cloak_wet_robe.png`, `weapons_sheet.png`, `pilgrim_pivot.json`) 제작 및 P0 게이트(`49 PNG PASS`)·합성 정합 검증 완료.
 - **2026-12-06 (Windows):** 클론 및 파이프라인 점검, `AGENTS.md` 보강, `PROGRESS.md` 생성, 로컬 P0 게이트 검증 완료.
 
 ---
@@ -27,19 +28,19 @@
 
 ### 1-1. 주인공 본체 (`64×64`)
 - [x] 5-1b 2D 시트 프로토타입 제작 (`assets/sprites/player_gothic/cloak_*.png`)
-- [ ] Blender 3D 모델링 (`art_src/blend/pilgrim.blend` — `Body` 컬렉션, 고래뼈 곡선 가면 + 산호 스카프 + 심해 로브)
-- [ ] 리깅 및 `Hand_R` 피벗 본 세팅 + `pivot.json` 추출 검증
-- [ ] 핵심 애니메이션 렌더 & P0 후처리 (Idle / Run / Jump / Fall / Dash / Attack / Focus Heal / Hurt)
+- [x] Blender 3D 모델링 (`art_src/blend/pilgrim.blend` — `Body` 컬렉션, 고래뼈 곡선 가면 + 산호 스카프 + 심해 로브)
+- [x] 리깅 및 `Hand_R` 피벗 본 세팅 + `pivot.json` 추출 검증
+- [x] 핵심 애니메이션 렌더 & P0 후처리 (Idle / Run / Jump / Fall / Dash / Attack / Focus Heal / Hurt / Death)
 - [ ] Godot 씬 연동 및 레거시 `assets/sprites/player/player_sheet.png` 완전 제거
 
 ### 1-2. 오른손 심해 유물 무기 5종 (`Weapon` 컬렉션, `≤ 24색`)
 | 행 (`row`) | ID | 공식 명칭 *(연결 인물)* | 2D 프로토타입 | Blender `.blend` | P0 렌더 & 피벗 연동 | 인게임 검수 |
 | :---: | --- | --- | :---: | :---: | :---: | :---: |
-| `0` | `rapier` | **작살 세검 · 조류의 바늘** *(오르페)* | [x] (`weapons_sheet.png`) | [ ] | [ ] | [ ] |
-| `1` | `dagger` | **산호 쌍단검 · 잔파의 이빨** *(코랄리아)* | [x] (`weapons_sheet.png`) | [ ] | [ ] | [ ] |
-| `2` | `greatsword` | **선박 닻 대검 · 침몰선의 무게** *(아우렐)* | [x] (`weapons_sheet.png`) | [ ] | [ ] | [ ] |
-| `3` | `axe` | **수압 도끼 · 갑각 가르기** *(브론)* | [x] (`weapons_sheet.png`) | [ ] | [ ] | [ ] |
-| `4` | `hammer` | **심해종 망치 · 오르카노스의 종** *(네레아)* | [x] (`weapons_sheet.png`) | [ ] | [ ] | [ ] |
+| `0` | `rapier` | **작살 세검 · 조류의 바늘** *(오르페)* | [x] (`weapons_sheet.png`) | [x] (`Wpn_0_Rapier`) | [x] | [ ] |
+| `1` | `dagger` | **산호 쌍단검 · 잔파의 이빨** *(코랄리아)* | [x] (`weapons_sheet.png`) | [x] (`Wpn_1_Dagger`) | [x] | [ ] |
+| `2` | `greatsword` | **선박 닻 대검 · 침몰선의 무게** *(아우렐)* | [x] (`weapons_sheet.png`) | [x] (`Wpn_2_Greatsword`) | [x] | [ ] |
+| `3` | `axe` | **수압 도끼 · 갑각 가르기** *(브론)* | [x] (`weapons_sheet.png`) | [x] (`Wpn_3_Axe`) | [x] | [ ] |
+| `4` | `hammer` | **심해종 망치 · 오르카노스의 종** *(네레아)* | [x] (`weapons_sheet.png`) | [x] (`Wpn_4_Hammer`) | [x] | [ ] |
 
 ---
 
