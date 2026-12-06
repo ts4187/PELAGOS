@@ -1,0 +1,374 @@
+{
+  "source_blend": "art_src/blend/coralia.blend",
+  "sprite_sheet": "assets/sprites/enemies_gothic/rival_coralia_sheet.png",
+  "resolution": {
+    "width": 80,
+    "height": 80
+  },
+  "origin": "top_left",
+  "sheet_layout": {
+    "cols": 4,
+    "rows": 6,
+    "size": [
+      320,
+      480
+    ]
+  },
+  "render_settings": {
+    "engine": "BLENDER_EEVEE",
+    "filter_size": 0.009999999776482582,
+    "view_transform": "Standard",
+    "camera_type": "ORTHO",
+    "ortho_scale": 3.2
+  },
+  "actions": {
+    "idle": [
+      {
+        "row": 0,
+        "col": 0,
+        "frame": 1,
+        "pivots": {
+          "Hand_R": {
+            "x": 47,
+            "y": 46,
+            "x_float": 46.855,
+            "y_float": 46.076,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 1,
+        "frame": 2,
+        "pivots": {
+          "Hand_R": {
+            "x": 47,
+            "y": 47,
+            "x_float": 46.691,
+            "y_float": 46.682,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 2,
+        "frame": 3,
+        "pivots": {
+          "Hand_R": {
+            "x": 47,
+            "y": 44,
+            "x_float": 47.115,
+            "y_float": 43.856,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 3,
+        "frame": 4,
+        "pivots": {
+          "Hand_R": {
+            "x": 47,
+            "y": 44,
+            "x_float": 47.309,
+            "y_float": 44.344,
+            "depth": 9.86
+          }
+        }
+      }
+    ],
+    "move": [
+      {
+        "row": 1,
+        "col": 0,
+        "frame": 5,
+        "pivots": {
+          "Hand_R": {
+            "x": 42,
+            "y": 46,
+            "x_float": 41.754,
+            "y_float": 45.922,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 1,
+        "frame": 6,
+        "pivots": {
+          "Hand_R": {
+            "x": 42,
+            "y": 46,
+            "x_float": 41.562,
+            "y_float": 46.372,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 2,
+        "frame": 7,
+        "pivots": {
+          "Hand_R": {
+            "x": 43,
+            "y": 44,
+            "x_float": 42.903,
+            "y_float": 43.527,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 3,
+        "frame": 8,
+        "pivots": {
+          "Hand_R": {
+            "x": 42,
+            "y": 45,
+            "x_float": 41.861,
+            "y_float": 45.493,
+            "depth": 9.86
+          }
+        }
+      }
+    ],
+    "windup": [
+      {
+        "row": 2,
+        "col": 0,
+        "frame": 9,
+        "pivots": {
+          "Hand_R": {
+            "x": 37,
+            "y": 49,
+            "x_float": 36.643,
+            "y_float": 48.657,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 1,
+        "frame": 10,
+        "pivots": {
+          "Hand_R": {
+            "x": 33,
+            "y": 50,
+            "x_float": 33.443,
+            "y_float": 49.633,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 2,
+        "frame": 11,
+        "pivots": {
+          "Hand_R": {
+            "x": 31,
+            "y": 50,
+            "x_float": 31.189,
+            "y_float": 50.489,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 3,
+        "frame": 12,
+        "pivots": {
+          "Hand_R": {
+            "x": 30,
+            "y": 51,
+            "x_float": 29.672,
+            "y_float": 50.727,
+            "depth": 9.86
+          }
+        }
+      }
+    ],
+    "attack": [
+      {
+        "row": 3,
+        "col": 0,
+        "frame": 13,
+        "pivots": {
+          "Hand_R": {
+            "x": 52,
+            "y": 48,
+            "x_float": 51.86,
+            "y_float": 47.861,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 1,
+        "frame": 14,
+        "pivots": {
+          "Hand_R": {
+            "x": 53,
+            "y": 47,
+            "x_float": 52.667,
+            "y_float": 47.131,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 2,
+        "frame": 15,
+        "pivots": {
+          "Hand_R": {
+            "x": 50,
+            "y": 34,
+            "x_float": 49.748,
+            "y_float": 33.542,
+            "depth": 9.77088
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 3,
+        "frame": 16,
+        "pivots": {
+          "Hand_R": {
+            "x": 43,
+            "y": 48,
+            "x_float": 42.879,
+            "y_float": 48.03,
+            "depth": 9.86
+          }
+        }
+      }
+    ],
+    "air_dive_hurt": [
+      {
+        "row": 4,
+        "col": 0,
+        "frame": 17,
+        "pivots": {
+          "Hand_R": {
+            "x": 53,
+            "y": 45,
+            "x_float": 52.506,
+            "y_float": 44.841,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 1,
+        "frame": 18,
+        "pivots": {
+          "Hand_R": {
+            "x": 55,
+            "y": 47,
+            "x_float": 54.913,
+            "y_float": 47.359,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 2,
+        "frame": 19,
+        "pivots": {
+          "Hand_R": {
+            "x": 39,
+            "y": 34,
+            "x_float": 39.245,
+            "y_float": 33.81,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 3,
+        "frame": 20,
+        "pivots": {
+          "Hand_R": {
+            "x": 44,
+            "y": 41,
+            "x_float": 44.109,
+            "y_float": 40.973,
+            "depth": 9.86
+          }
+        }
+      }
+    ],
+    "defeat_retreat": [
+      {
+        "row": 5,
+        "col": 0,
+        "frame": 21,
+        "pivots": {
+          "Hand_R": {
+            "x": 48,
+            "y": 55,
+            "x_float": 48.123,
+            "y_float": 55.068,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 1,
+        "frame": 22,
+        "pivots": {
+          "Hand_R": {
+            "x": 49,
+            "y": 56,
+            "x_float": 48.947,
+            "y_float": 55.646,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 2,
+        "frame": 23,
+        "pivots": {
+          "Hand_R": {
+            "x": 40,
+            "y": 53,
+            "x_float": 40.365,
+            "y_float": 53.008,
+            "depth": 9.86
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 3,
+        "frame": 24,
+        "pivots": {
+          "Hand_R": {
+            "x": 43,
+            "y": 33,
+            "x_float": 42.641,
+            "y_float": 32.714,
+            "depth": 9.86
+          }
+        }
+      }
+    ]
+  }
+}

@@ -11,13 +11,14 @@
 | **최근 갱신 일시** | 2026-12-07 |
 | **작업 PC / OS** | macOS (Apple Silicon · Blender 5.3.0 + `blender-mcp`) |
 | **현재 브랜치** | `main` |
-| **완료된 작업** | - **블렌더 1순위 완료:** `art_src/blend/pilgrim.blend` 제작 (`Body`/`Weapon` 컬렉션 분리, 왼손 등불 제거 2레이어 초슬림 실루엣, `Hand_R` 본 피벗 `x=36, y=40` 세팅)<br/>- P0 정투영 렌더·후처리 및 시트 패킹 완료: `cloak_wet_robe.png` (`384×640`, 11/24색, `run` 인접 변화율 최소 `62.95%`), `weapons_sheet.png` (`256×320`, 12/24색, 무기 5종), `pilgrim_pivot.json` (상대 경로)<br/>- `tools/p0_pixel_gate.py check --check-outline` 및 CI 전체 게이트(`49 PNG PASS, FAIL 0`) 통과 + 본체/무기 5종 합성 프리뷰 정합 확인 |
+| **완료된 작업** | - **블렌더 1순위 완료:** `art_src/blend/pilgrim.blend`, `cloak_wet_robe.png` (`384×640`), `weapons_sheet.png` (`256×320`), `pilgrim_pivot.json` 제작 및 P0 게이트 통과<br/>- **블렌더 2순위 완료:** `art_src/blend/coralia.blend` 제작 (상아 정령 얼굴 + 적산호 뿔 2개 + 3단 리깅 청록 지느러미 망토 `#54E8D0` 림 + `Hand_R` 진주 바늘 창)<br/>- `rival_coralia_sheet.png` (`320×480`, 4열×6행, 80×80/셀, 17/24색, 행 간 변화율 최소 `89.69%`) + `coralia_pivot.json` (상대 경로) 출력 및 P0 게이트(`49 PNG PASS, FAIL 0`) 통과 |
 | **진행 중 작업** | - 기존 커밋 바이너리 Git LFS 정규화 여부 확인 (`git add --renormalize .`)<br/>- `project.godot` 뷰포트 스트레치 모드(`canvas_items` vs `viewport`) 최종 확정 대기 |
-| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 `pilgrim.blend` 및 최신 P0 시트 동기화<br/>2. 개발/검수 파트: Godot 실기 플레이에서 `cloak_wet_robe.png` + `weapons_sheet.png` 오른손 정합 및 왼손 등불 미노출 확인<br/>3. 블렌더 2순위 작업: `기획/블렌더 3D→2D 제작 지시서/2순위_코랄리아_블렌더_지시서.md` 착수 |
+| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 `coralia.blend` 및 최신 P0 시트 동기화<br/>2. 블렌더 3순위 작업: `기획/블렌더 3D→2D 제작 지시서/3순위_수문보스_노틸라크_블렌더_지시서.md` 착수<br/>3. 개발/검수 파트: Godot 실기 플레이에서 주인공·코랄리아 P0 시트 정합 및 왼손 등불 미노출 검수 |
 | **주의사항 / 블로커** | - **강제 푸시(`--force`) 금지** (`AGENTS.md` 규칙 준수)<br/>- 절대 경로 및 `.mcp_local.json`, `art_src/raw_renders/`, `.venv/` 커밋 금지 |
 
 ### 인수인계 로그 (최신순)
-- **2026-12-07 (macOS):** 블렌더 1순위(`art_src/blend/pilgrim.blend`, `cloak_wet_robe.png`, `weapons_sheet.png`, `pilgrim_pivot.json`) 제작 및 P0 게이트(`49 PNG PASS`)·합성 정합 검증 완료.
+- **2026-12-07 (macOS #2):** 블렌더 2순위(`art_src/blend/coralia.blend`, `rival_coralia_sheet.png`, `coralia_pivot.json`) 제작 및 P0 게이트(`49 PNG PASS`)·행 간 변화율(`≥ 89.69%`) 검증 완료.
+- **2026-12-07 (macOS #1):** 블렌더 1순위(`art_src/blend/pilgrim.blend`, `cloak_wet_robe.png`, `weapons_sheet.png`, `pilgrim_pivot.json`) 제작 및 P0 게이트(`49 PNG PASS`)·합성 정합 검증 완료.
 - **2026-12-06 (Windows):** 클론 및 파이프라인 점검, `AGENTS.md` 보강, `PROGRESS.md` 생성, 로컬 P0 게이트 검증 완료.
 
 ---
@@ -51,7 +52,7 @@
 | # | 보스명 | 배치 구역 | 역할 / 해금 | 컨셉 시안 | 2D 프로토타입 | Blender `.blend` | P0 스프라이트 & 인게임 |
 | :---: | --- | --- | --- | :---: | :---: | :---: | :---: |
 | **1** | **수문의 나선거수, 노틸라크** *(Nautilarch)* | `① 깨진 유리 돔` | 첫 관문 · **조류 대시** | [ ] | [x] (`wave_boss.png`) | [ ] | [ ] |
-| **2** | **산호 뿔의 파수꾼, 코랄리아** *(Coralia)* | `④ 진주 해초 온실` | 라이벌 1:1 *(1·2차전)* | [x] | [x] (`rival_coralia_sheet.png`) | [ ] | [ ] |
+| **2** | **산호 뿔의 파수꾼, 코랄리아** *(Coralia)* | `④ 진주 해초 온실` | 라이벌 1:1 *(1·2차전)* | [x] | [x] (`rival_coralia_sheet.png`) | [x] (`coralia.blend`) | [ ] *(P0 시트·피벗 완료, 인게임 대기)* |
 | **3** | **자장가의 베일, 펠라기아** *(Pelagia)* | `⑤ 안개 해파리 협곡` | ✦ 제1 봉인 · **해파리 활공** | [x] (`boss_03_pelagia.jpg`) | [ ] | [ ] | [ ] |
 | **4** | **폭우의 유리 대주교, 아우렐** *(Aurel)* | `⑧ 수몰된 대성당` | ✦ 제2 봉인 · **② 찬가** | [ ] | [x] (`signal_boss_body.png` 참고) | [ ] | [ ] |
 | **5** | **묘지의 등대지기, 네레아** *(Nerea)* | `⑨ 거대 고래 뼈 묘지` | ✦ 제3 봉인 · **고래 음파** | [ ] *(참고 시안 2종)* | [ ] | [ ] | [ ] |
