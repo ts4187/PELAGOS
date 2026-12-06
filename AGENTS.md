@@ -17,9 +17,20 @@
    - `data/story/season1_ko.json`은 초기 시즌 1 실화 서사 원본 아카이브입니다. **문구를 임의로 수정하거나 삭제하지 마세요.** 본편 PELAGOS 서사는 별도 `data/story/pelagos_lore_ko.json`을 사용합니다.
 4. **검증 투명성**
    - 작업 보고 시 **직접 검증한 항목**과 **미검증 항목**(예: macOS/Godot 에디터 실기 플레이, 게임패드, Web 내보내기, Steam Deck 등)을 반드시 명확히 구분해 표기합니다.
-5. **Git 규칙**
+5. **Git & Git LFS 필수 동기화 규칙 (Windows PC · macOS 맥북 · 5개 AI 채팅 전 환경 공통)**
    - **강제 푸시(`git push --force`, `--force-with-lease` 포함)는 절대 금지합니다.**
-   - 작업 전 `git status`와 최신 브랜치 상태를 확인하고, 사용자 변경사항을 덮어쓰지 않습니다.
+   - **작업 시작 전 필수:** `git-lfs` 미설치 환경(Linux/AI 원격 VM 등)은 먼저 `git-lfs` 설치 및 `git lfs install`을 완료한 뒤, **모든 상황에서 반드시 아래 동기화를 선행**합니다. (로컬 PC/맥북 Blender 작업 푸시본 포함)
+     ```bash
+     git pull
+     git lfs pull
+     ```
+   - 작업 전 `git status`를 확인해 사용자 변경사항을 덮어쓰지 않습니다.
+   - **작업 완료 후 필수:** `git status`로 권한 밖 파일 수정 및 `data/story/season1_ko.json` 무수정 여부를 확인한 뒤, **모든 작업 마지막에 반드시 아래 순서로 커밋·푸시**합니다.
+     ```bash
+     git add .
+     git commit -m "<작업 내용 요약>"
+     git push
+     ```
 
 ---
 
@@ -32,7 +43,7 @@
 | **캐릭터 · 전투** | **플레이어:** 고래뼈 가면의 순례자(고래뼈 곡선 가면·산호 스카프·심해 로브, **왼손 등불 삭제 — 2레이어 초슬림 실루엣**) + **라이벌/조력자:** 산호·진주 정령 `코랄리아` + **오른손 심해 유물 무기 5종**(작살 세검·산호 쌍단검·선박 닻 대검·수압 도끼·심해종 망치, 실크송식 벤치 교체 + 4버튼 전투, `C/K`는 고래 공명 집중 회복·3방향 주문) |
 | **화풍·UI** | **심해 수몰 문명 × 발광 생물 하이비트 픽셀** (`320×180` 4× 정수 픽셀 격자, `1280×720` 기준 `zoom=4.0`, `aspect="keep"`, 월드 에셋 `scale=1.0`, **믹셀 0%**, 큰 색 덩어리 + Ordered Bayer 디더링(단일 레이어 해수 빛줄기) + 깊은 심해 암부 60~70% + 밝은 유리 돔·발광 산호·해파리 + `1px` 잉크 외곽선, 뻔한 중세 고딕·현대 일상 프롭·부유 발판 0%), 무테두리 유리병 HUD (전장 85%+) |
 | **오디오** | 합성음 0% 원칙 — 3단 무게감 레이어(서브베이스 `40~90Hz` + 재질 폴리 + 금속 어택 + 심해 홀 리버브) SFX + 4버스(`Master/BGM/SFX/Ambience`), BGM은 추후 최종 확정 |
-| **플랫폼** | Godot 4.3+ (개발 환경 macOS, 테스트 공유용 Web 내보내기, 정식 출시 Steam Windows/macOS/Steam Deck) |
+| **플랫폼** | Godot 4.3+ (개발 환경 macOS/Windows, 테스트 공유용 Web 내보내기, 정식 출시 Steam Windows/macOS/Steam Deck) |
 
 ---
 
@@ -42,6 +53,7 @@
 - PELAGOS 스토리 아카이브 (스토리 파트 확정본): `기획/서사 및 세계관/PELAGOS 스토리/`
 - 1차 리부트 작업 지시서 & 기준 시안: `기획/5-1 PELAGOS 리부트 및 심해 1차 전환/`
 - 5-1b 비주얼 핫픽스 & 등불 제거 지시서: `기획/5-1b PELAGOS 비주얼 핫픽스 및 등불 제거/`
+- Blender 3D→2D 파이프라인 & P0 픽셀 게이트: `README_PELAGOS_PIPELINE.md`, `art_src/palettes/pelagos_master.gpl`, `tools/export_pelagos_sprite.py`, `tools/p0_pixel_gate.py`, `.github/workflows/pelagos-p0-gate.yml`
 - 구 시즌 1 실화 서사 아카이브(훼손 금지): `data/story/season1_ko.json`
 - PELAGOS 환경 서사 데이터(신규): `data/story/pelagos_lore_ko.json`
 - 엔진 설정 및 본편 코드: `project.godot`, `scenes/`, `scripts/`
@@ -64,8 +76,8 @@
 | --- | --- | --- |
 | **기획 채팅** | `기획/` *(단, `기획/서사 및 세계관/`은 스토리 채팅과 협의)*, `AGENTS.md` | `기획/<주제>/기획서.md` 및 필요한 파트별 지시서·시안 생성·상태 갱신 |
 | **스토리 채팅** | `기획/서사 및 세계관/` *(코드·에셋·`data/story/season1_ko.json` 직접 수정 금지)* | 세계관·구역 역사·보스/NPC/무기 서사·비석 비문·멀티 엔딩 문서 커밋 |
-| **디자인 채팅** | `기획/실루엣 빛의 레인/`, `assets/` | 시안·에셋·비주얼 가이드(프리뷰 이미지 임베드) 커밋 |
-| **개발 채팅** | `project.godot`, `scenes/`, `scripts/`, `tests/`, `data/story/pelagos_lore_ko.json` | 코드 커밋·자동 테스트 결과·빌드 보고 |
+| **디자인 채팅** | `기획/실루엣 빛의 레인/`, `assets/`, `art_src/` *(로컬 PC/맥북 Blender 작업 포함)* | 시안·에셋·비주얼 가이드(프리뷰 이미지 임베드) 커밋 + `p0_pixel_gate.py check` 통과 |
+| **개발 채팅** | `project.godot`, `scenes/`, `scripts/`, `tests/`, `tools/`, `.github/`, `data/story/pelagos_lore_ko.json` | 코드 커밋·자동 테스트 결과·빌드 보고 |
 | **검수 채팅** | `게임 검수/<날짜>/<주제>/` *(코드·에셋·기획서 직접 수정 금지)* | `게임 검수/<날짜>/<주제>/결과.md`에 비교·실기 이미지 임베드 및 합격 판정·이슈 리포트 작성 |
 
 - **지시서 저장 구조:** `기획/<주제>/` 폴더 안에 `기획서.md`와 필요한 파트별 파일(`개발 지시서.md`, `디자인 지시서.md`, `검수 지시서.md`)을 분리 저장합니다.
