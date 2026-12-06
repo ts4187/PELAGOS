@@ -39,19 +39,26 @@ touch art_src/.gdignore
 
 ---
 
-## 3. STEP 1 — 고디테일 3D 메쉬 확보 (3가지 경로 중 최상위 사용)
+## 3. STEP 1 — 100% 무료(0원) 고디테일 3D 메쉬 확보 (유료 툴 절대 금지!)
 
+> **비용 원칙:** Tripo3D·Meshy·Hyper3D Rodin 유료 크레딧 등 **결제가 필요한 툴은 사용하지 않습니다.** 아래 **100% 무료·오픈소스 경로**만 사용합니다.  
 > **금지 규칙:** 단순 `Cylinder` / `UV Sphere` / `Cone` 몇 개만 이어 붙이는 로우폴리 원시 조형은 이번 파일럿에서 **불합격** 처리합니다. 반드시 옷 주름·해파리 갓 주름·나뭇가지형 산호·물결치는 촉수가 입체적으로 드러나는 **유기적 메쉬(`≥ 5,000 tris`)**로 제작하세요.
 
-### 경로 1 (최우선): `blender-mcp` 내 Hyper3D Rodin Image-to-3D 연동
-- `blender-mcp`에서 `Hyper3D Rodin` 도구가 활성화되어 있다면, `기획/블렌더 3D→2D 제작 지시서/시안/03_boss_pelagia_concept.jpg`를 이미지 입력으로 넣어 고디테일 3D 메쉬를 생성·임포트합니다.
+### 경로 1 (최우선 · 100% 무료 · MIT 상업 이용 가능): Microsoft `TRELLIS.2` Hugging Face Space
+- 공식 무료 웹 데모: `https://huggingface.co/spaces/microsoft/TRELLIS.2` *(회원가입/결제 불필요, MIT 라이선스)*
+- **사용법 (1분 컷):**
+  1. `기획/블렌더 3D→2D 제작 지시서/시안/03_boss_pelagia_concept.jpg` 업로드
+  2. **`Generate GLB`** 클릭 → 완료 후 **`Download GLB`**
+  3. 내려받은 파일을 `art_src/raw_renders/pelagia_raw.glb`에 저장
+  4. Blender에서 `bpy.ops.import_scene.gltf(filepath="art_src/raw_renders/pelagia_raw.glb")`로 임포트 후 `PELAGOS_DeepSea_Toon` 셰이더·리깅 적용!
 
-### 경로 2 (로컬 웹 Image-to-3D `.glb` 임포트 — 1분 컷 강력 추천!)
-- `blender-mcp` Rodin이 꺼져 있다면, 사용자가 `03_boss_pelagia_concept.jpg`를 **Tripo3D (`tripo3d.ai`)** 또는 **Meshy (`meshy.ai`)**에 올려 `.glb`를 내려받은 뒤 `art_src/raw_renders/pelagia_raw.glb`에 넣고, Blender에서 `bpy.ops.import_scene.gltf()`로 임포트합니다.
-- *(※ 블렌더 채팅은 시작 시 `art_src/raw_renders/pelagia_raw.glb` 존재 여부를 먼저 확인하고, Rodin도 `.glb`도 없다면 사용자에게 1분간 Tripo3D/Meshy `.glb` 추출을 요청하거나, 바로 경로 3의 고밀도 유기적 모델링으로 진행할지 짧게 확인하세요!)*
+### 경로 2 (100% 무료 백업 — TRELLIS.2 대기열이 길 때): Tencent `Hunyuan3D-2.1` Hugging Face Space
+- 공식 무료 웹 데모: `https://huggingface.co/spaces/tencent/Hunyuan3D-2.1` *(또는 `tencent/Hunyuan3D-2`)*
+- 동일하게 `03_boss_pelagia_concept.jpg` 업로드 → `.glb` 무료 다운로드 → `art_src/raw_renders/pelagia_raw.glb`로 임포트.
+- *(※ 블렌더 채팅은 시작 시 `art_src/raw_renders/pelagia_raw.glb`가 이미 있는지 먼저 확인하고, 없으면 사용자에게 위 무료 Hugging Face 링크에서 1분간 `.glb`를 받아 넣어줄지, 아니면 바로 경로 3의 100% 오프라인 Blender 고밀도 모델링으로 진행할지 짧게 확인하세요!)*
 
-### 경로 3 (완전 로컬 Blender 고밀도 프로시저럴·스컬프팅 조형)
-- 외부 3D 생성기 없이 Blender 내부에서 제작해야 할 경우, 단순 원시 도형 대신 반드시 아래 기법을 조합합니다:
+### 경로 3 (100% 무료 · 완전 오프라인 Blender 고밀도 프로시저럴·스컬프팅 조형)
+- 외부 웹 없이 Blender 내부에서 0원으로 제작할 경우, 단순 원시 도형 대신 반드시 아래 기법을 조합합니다:
   - **해파리 면사포(`Veil_Coral`):** 고분할(`Subdivision 3+`) 벨 돔에 방사형 주름(`Wave`/`Displace` + `Solidify`) + 양어깨로 흘러내리는 **주름진 베일 커튼 메쉬** + `Skin` / `Curve(Bevel)` 분기형 **붉은 침묵의 산호 가지 2다발**(비대칭 우측 돌파)
   - **진주 반가면 & 손(`Body`):** 매끈한 곡선 얼굴 조형 + 이마 진주 보석 + 두 손바닥이 가슴 앞 구체를 감싸는 형태(호러 해골 0건!)
   - **찢어진 심해 로브 & 하부 촉수(`Body`):** 주름진 긴 소매 + 불규칙하게 찢어진 밑단(`Displace`/컷아웃) + 하부로 길게 물결치는 **리본형 발광 해파리 촉수 10~14가닥**(`Curve` + `Taper` + `Wave`)
