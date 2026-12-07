@@ -66,6 +66,9 @@ const DASH_GHOST_MAX := 4
 const LAND_ANIM_DURATION := 0.12
 const HURT_ANIM_DURATION := 0.25
 const SHOOT_ANIM_DURATION := 0.14
+const MELEE_COMBO_WINDOW := 0.75
+
+signal rare_idle_triggered()
 
 const SLASH_EFFECT_SCENE := preload("res://scenes/vfx/SlashEffect.tscn")
 const DASH_GHOST_SCENE := preload("res://scenes/vfx/DashGhost.tscn")
@@ -91,6 +94,8 @@ var _melee_startup_timer: float = 0.0
 var _melee_active_timer: float = 0.0
 var _melee_dir: Vector2 = Vector2.RIGHT
 var _melee_hit_targets: Array = []
+var _melee_combo_step: int = 0
+var _melee_combo_window_timer: float = 0.0
 var _active_slash: Node2D = null
 var _is_pogo_bounce: bool = false
 var _shoot_cd_timer: float = 0.0
@@ -109,6 +114,11 @@ var _bob_time: float = 0.0
 var _near_bench: bool = false
 var _bench_room_id: String = ""
 var _current_anim: String = "idle"
+var _prev_idle_frame: int = 0
+var _idle_variant: int = 0
+var _idle_variant_timer: float = 0.0
+var rare_idle_count: int = 0
+var last_idle_variant_key: String = "idle_breathe"
 var _ripple_tex: Texture2D = null
 var _spark_tex: Texture2D = null
 var _lantern_sheet_tex: Texture2D = null
@@ -220,10 +230,10 @@ func _on_equipment_changed(_slot_type: String, _item_id: String) -> void:
 	_apply_melee_reach()
 
 
-func _play_sfx(sfx_id: String, jitter: float = 0.05, vol_db: float = 0.0) -> void:
+func _play_sfx(sfx_id: String, jitter: float = 0.05, vol_db: float = 0.0, pitch_override: float = -1.0) -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am:
-		am.call("play_sfx", sfx_id, jitter, vol_db)
+		am.call("play_sfx", sfx_id, jitter, vol_db, pitch_override)
 
 
 func _build_sprite_frames() -> SpriteFrames:
@@ -332,8 +342,17 @@ func _update_visuals(delta: float) -> void:
 		animated_sprite.flip_h = (facing == -1)
 		if target_anim != _current_anim:
 			_current_anim = target_anim
+			_prev_idle_frame = 0
+			if target_anim != "idle":
+				_idle_variant = 0
+				_idle_variant_timer = 0.0
 			if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(_current_anim):
 				animated_sprite.play(_current_anim)
+		elif _current_anim == "idle" and animated_sprite.is_playing():
+			var cur_idle_frame := animated_sprite.frame
+			if cur_idle_frame < _prev_idle_frame:
+				trigger_idle_loop_transition()
+			_prev_idle_frame = cur_idle_frame
 		animated_sprite.visible = not blink_hidden
 		animated_sprite.modulate = sprite_mod
 
@@ -344,8 +363,15 @@ func _update_visuals(delta: float) -> void:
 	if cloak_sprite:
 		cloak_sprite.visible = not blink_hidden
 		cloak_sprite.flip_h = (facing == -1)
-		cloak_sprite.position = Vector2(0.0, -8.0)
-		cloak_sprite.modulate = sprite_mod
+		var cloak_y := -8.0
+		if _current_anim == "idle":
+			if _idle_variant == 1:
+				cloak_y = -9.0
+			elif _idle_variant == 2:
+				cloak_y = -7.0
+		cloak_sprite.position = Vector2(0.0, cloak_y)
+		var idle_tint := Color(0.90, 1.06, 1.08, 1.0) if (_current_anim == "idle" and _idle_variant == 3 and _hit_flash_timer <= 0.0 and not is_dead) else sprite_mod
+		cloak_sprite.modulate = idle_tint
 		cloak_sprite.region_rect = cloak_region
 
 	if mirror_sprite:
@@ -371,7 +397,9 @@ func _update_visuals(delta: float) -> void:
 	if weapon_sprite:
 		weapon_sprite.visible = not blink_hidden and not is_dead
 		weapon_sprite.flip_h = (facing == -1)
-		weapon_sprite.position = Vector2(0.0, -8.0)
+		var is_side_swing := (_melee_active_timer > 0.0 or _melee_startup_timer > 0.0) and _melee_dir.y == 0.0
+		weapon_sprite.flip_v = is_side_swing and (_melee_combo_step == 1)
+		weapon_sprite.position = Vector2(0.0, -10.0 if (is_side_swing and _melee_combo_step == 1) else -8.0)
 		weapon_sprite.modulate = sprite_mod
 		var wcol := 2 if _melee_active_timer > 0.0 else (1 if _melee_startup_timer > 0.0 else (3 if _melee_cd_timer > 0.14 else 0))
 		weapon_sprite.region_rect = Rect2(wcol * 64, int(weapon_def["sheet_row"]) * 64, 64, 64)
@@ -441,6 +469,44 @@ func _spawn_ripple_ring(world_pos: Vector2, start_scale: float, end_scale: float
 	tw.finished.connect(ring.queue_free)
 
 
+func get_melee_combo_step() -> int:
+	return _melee_combo_step
+
+
+func trigger_idle_loop_transition(forced_roll: int = -1) -> String:
+	if _idle_variant != 0:
+		_idle_variant = 0
+		_idle_variant_timer = 0.0
+		last_idle_variant_key = "idle_breathe"
+		return last_idle_variant_key
+
+	var roll := forced_roll if (forced_roll >= 1 and forced_roll <= 100) else randi_range(1, 100)
+	if roll == 100:
+		_idle_variant = 3
+		_idle_variant_timer = 0.90
+		rare_idle_count += 1
+		last_idle_variant_key = "idle_rare_resonance"
+		_spawn_ripple_ring(global_position + Vector2(0.0, -8.0), 0.16, 1.35, 0.72, Color("66E6F2"))
+		_play_sfx("focus_complete", 0.0, -7.0, 0.58)
+		rare_idle_triggered.emit()
+		return last_idle_variant_key
+	elif roll >= 96:
+		_idle_variant = 2
+		_idle_variant_timer = 0.56
+		last_idle_variant_key = "idle_nod"
+		return last_idle_variant_key
+	elif roll >= 86:
+		_idle_variant = 1
+		_idle_variant_timer = 0.48
+		last_idle_variant_key = "idle_adjust"
+		return last_idle_variant_key
+
+	_idle_variant = 0
+	_idle_variant_timer = 0.0
+	last_idle_variant_key = "idle_breathe"
+	return last_idle_variant_key
+
+
 func _spawn_slash_vfx() -> void:
 	var host := get_parent()
 	if host == null:
@@ -452,7 +518,7 @@ func _spawn_slash_vfx() -> void:
 	if slash == null:
 		return
 	host.add_child(slash)
-	slash.setup(global_position + _melee_dir * (34.0 * reach_mult), _melee_dir, reach_mult, tint_col, str(wdef["slash_tex"]))
+	slash.setup(global_position + _melee_dir * (34.0 * reach_mult), _melee_dir, reach_mult, tint_col, str(wdef["slash_tex"]), _melee_combo_step == 1)
 	_active_slash = slash
 	_play_sfx(str(wdef["swing_sfx"]), 0.06, -2.0)
 
@@ -741,6 +807,9 @@ func _tick_timers(delta: float) -> void:
 	_dash_timer = maxf(0.0, _dash_timer - delta)
 	_dash_cd_timer = maxf(0.0, _dash_cd_timer - delta)
 	_melee_cd_timer = maxf(0.0, _melee_cd_timer - delta)
+	_melee_combo_window_timer = maxf(0.0, _melee_combo_window_timer - delta)
+	if _melee_combo_window_timer <= 0.0 and _melee_startup_timer <= 0.0 and _melee_active_timer <= 0.0:
+		_melee_combo_step = 0
 	if _melee_startup_timer > 0.0:
 		_melee_startup_timer = maxf(0.0, _melee_startup_timer - delta)
 		if _melee_startup_timer <= 0.0:
@@ -765,9 +834,18 @@ func _tick_timers(delta: float) -> void:
 	_hurt_anim_timer = maxf(0.0, _hurt_anim_timer - delta)
 	_land_timer = maxf(0.0, _land_timer - delta)
 	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
+	if _idle_variant_timer > 0.0:
+		_idle_variant_timer = maxf(0.0, _idle_variant_timer - delta)
+		if _idle_variant_timer <= 0.0:
+			_idle_variant = 0
 
 
 func _start_melee(forced_dir: Vector2 = Vector2.ZERO) -> void:
+	if _melee_combo_window_timer > 0.0:
+		_melee_combo_step = 1 - _melee_combo_step
+	else:
+		_melee_combo_step = 0
+	_melee_combo_window_timer = MELEE_COMBO_WINDOW
 	_melee_cd_timer = get_melee_cooldown()
 	_melee_startup_timer = get_melee_startup()
 	_melee_active_timer = 0.0
@@ -985,6 +1063,11 @@ func _draw() -> void:
 		var glint_pos := _melee_dir * (20.0 * reach_mult)
 		draw_circle(glint_pos, 6.0, Color(0.75, 0.98, 1.0, 0.65))
 		draw_circle(glint_pos, 2.5, Color(1.0, 1.0, 1.0, 0.95))
+
+	# 1% Rare Whale Resonance Idle glow around mask/chest
+	if _idle_variant == 3 and _idle_variant_timer > 0.0:
+		var rp := clampf(1.0 - (_idle_variant_timer / 0.90), 0.0, 1.0)
+		draw_arc(Vector2(0, -6), 12.0 + rp * 18.0, 0.0, TAU, 24, Color(0.42, 0.90, 0.96, 0.65 * (1.0 - rp)), 1.5, true)
 
 	# Muzzle flash
 	if _muzzle_flash_timer > 0.0:

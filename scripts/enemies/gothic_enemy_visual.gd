@@ -7,7 +7,36 @@ class_name GothicEnemyVisual
 ## and WaveKnight high-visibility pogo weakness chevron signifier.
 
 
-static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, offset: Vector2) -> Sprite2D:
+const WHITE_FLASH_SHADER := preload("res://scripts/vfx/white_flash.gdshader")
+
+
+static func compute_mirror_y(frame_size: int, feet_y: float = -1.0) -> float:
+	if feet_y >= 0.0:
+		return (feet_y - float(frame_size) * 0.5) * 1.65
+	return float(frame_size) * 0.72
+
+
+static func apply_white_flash_shader(spr: Sprite2D) -> ShaderMaterial:
+	if spr == null:
+		return null
+	var mat := spr.material as ShaderMaterial
+	if mat == null or mat.shader != WHITE_FLASH_SHADER:
+		mat = ShaderMaterial.new()
+		mat.shader = WHITE_FLASH_SHADER
+		spr.material = mat
+	mat.set_shader_parameter("flash_amount", 0.0)
+	return mat
+
+
+static func set_flash_amount(spr: Sprite2D, amount: float) -> void:
+	if spr == null:
+		return
+	var mat := spr.material as ShaderMaterial
+	if mat:
+		mat.set_shader_parameter("flash_amount", clampf(amount, 0.0, 1.0))
+
+
+static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, offset: Vector2, feet_y: float = -1.0) -> Sprite2D:
 	var tex := load(sheet_path) as Texture2D
 	var spr := Sprite2D.new()
 	spr.name = "GothicSprite"
@@ -17,6 +46,7 @@ static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, off
 	spr.region_rect = Rect2(0, 0, frame_size, frame_size)
 	spr.position = offset
 	spr.z_index = 4
+	apply_white_flash_shader(spr)
 	host.add_child(spr)
 
 	var mirror := Sprite2D.new()
@@ -25,7 +55,7 @@ static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, off
 	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mirror.region_enabled = true
 	mirror.region_rect = Rect2(0, 0, frame_size, frame_size)
-	mirror.position = Vector2(0.0, float(frame_size) * 0.72)
+	mirror.position = Vector2(0.0, compute_mirror_y(frame_size, feet_y))
 	mirror.scale = Vector2(1.0, -0.65)
 	mirror.modulate = Color(0.62, 0.80, 0.84, 0.34)
 	mirror.z_index = -2
@@ -41,9 +71,8 @@ static func update_sprite(spr: Sprite2D, frame_size: int, row: int, col: int, fl
 	spr.flip_h = flip_h
 	var reg := Rect2((col % 4) * frame_size, clampi(row, 0, 5) * frame_size, frame_size, frame_size)
 	spr.region_rect = reg
-	if is_hit:
-		spr.modulate = Color(2.2, 2.2, 2.2, 1.0)
-	elif is_stunned:
+	set_flash_amount(spr, 1.0 if is_hit else 0.0)
+	if is_stunned and not is_hit:
 		spr.modulate = Color(0.85, 0.78, 0.55, 0.92)
 	else:
 		spr.modulate = Color.WHITE

@@ -13,7 +13,7 @@ var _tint: Color = Color("9EF5F8")
 @onready var core_sprite: Sprite2D = $CoreSprite
 
 
-func setup(pos: Vector2, dir: Vector2, reach_mult: float = 1.0, tint_color: Color = Color("9EF5F8"), custom_tex_path: String = "") -> void:
+func setup(pos: Vector2, dir: Vector2, reach_mult: float = 1.0, tint_color: Color = Color("9EF5F8"), custom_tex_path: String = "", flip_v: bool = false) -> void:
 	global_position = pos
 	rotation = dir.angle()
 	_base_scale = reach_mult
@@ -29,6 +29,8 @@ func setup(pos: Vector2, dir: Vector2, reach_mult: float = 1.0, tint_color: Colo
 		core_sprite.texture = tex
 		arc_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		core_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	arc_sprite.flip_v = flip_v
+	core_sprite.flip_v = flip_v
 
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD

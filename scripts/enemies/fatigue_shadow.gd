@@ -157,7 +157,7 @@ func apply_damage(amount: float, _is_heavy: bool) -> void:
 	if is_dead:
 		return
 	hp = maxf(0.0, hp - amount)
-	_hit_flash = 0.08
+	_hit_flash = 0.06
 	velocity.x = -_dir * 90.0
 	if hp <= 0.0:
 		_die()

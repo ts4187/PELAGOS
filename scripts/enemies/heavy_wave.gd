@@ -138,7 +138,7 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 	if is_dead:
 		return
 	hp = maxf(0.0, hp - amount)
-	_hit_flash = 0.10
+	_hit_flash = 0.06
 	if is_heavy:
 		_ripples.append({"pos": Vector2(0, -48), "r": 8.0, "max_r": 42.0, "life": 0.28, "max_life": 0.28})
 		HitFeel.trigger_hitstop(45, 100)

@@ -18,14 +18,24 @@ var phase: int = 1
 var is_defeated: bool = false
 var cinematic_paused: bool = false
 
+const NAUTILARCH_SHEET_PATH := "res://assets/sprites/bosses_gothic/boss_nautilarch_sheet.png"
+const NAUTILARCH_FRAME_SIZE := 256
+const NAUTILARCH_COLS := 4
+const ROW_IDLE := 0
+const ROW_TELEGRAPH := 1
+const ROW_ATTACK := 2
+const ROW_PHASE2 := 3
+const ATTACK_ANIM_DURATION := 0.42
+
 var _pattern_index: int = 0
+var _last_pattern_id: int = -1
 var _pattern_timer: float = 1.5
 var _phase_stagger_timer: float = 0.0
 var _followup_fan_timer: float = 0.0
-
 var _telegraph_kind: String = ""  # "lane", "dual_lane", "aim", "crest"
 var _telegraph_timer: float = 0.0
 var _telegraph_duration: float = 0.85
+var _attack_anim_timer: float = 0.0
 var _telegraph_ys: Array[float] = []
 var _aim_dir: Vector2 = Vector2.LEFT
 
@@ -43,35 +53,89 @@ func _ready() -> void:
 	phase = 1
 	_boss_sprite = Sprite2D.new()
 	_boss_sprite.name = "GothicBossSprite"
-	_boss_sprite.texture = load("res://assets/sprites/bosses_gothic/wave_boss.png") as Texture2D
+	var sheet_tex := load(NAUTILARCH_SHEET_PATH) as Texture2D
+	if sheet_tex == null:
+		sheet_tex = load("res://assets/sprites/bosses_gothic/wave_boss.png") as Texture2D
+	_boss_sprite.texture = sheet_tex
 	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_boss_sprite.region_enabled = true
+	_boss_sprite.region_rect = Rect2(0, 0, NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE)
+	_boss_sprite.scale = Vector2.ONE
 	_boss_sprite.position = Vector2(0.0, -10.0)
 	_boss_sprite.z_index = 4
+	GothicEnemyVisual.apply_white_flash_shader(_boss_sprite)
 	add_child(_boss_sprite)
 
 	var mirror := Sprite2D.new()
 	mirror.name = "BossMirrorSprite"
 	mirror.texture = _boss_sprite.texture
 	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	mirror.position = Vector2(0.0, 178.0)
+	mirror.region_enabled = true
+	mirror.region_rect = Rect2(0, 0, NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE)
+	mirror.position = Vector2(0.0, GothicEnemyVisual.compute_mirror_y(NAUTILARCH_FRAME_SIZE, 236.0))
 	mirror.scale = Vector2(1.0, -0.65)
 	mirror.modulate = Color(0.62, 0.80, 0.84, 0.34)
 	mirror.z_index = -2
 	mirror.z_as_relative = false
 	_boss_sprite.add_child(mirror)
+
 	GameState.boss_phase_changed.emit(1)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
+
+
+func get_current_anim_row() -> int:
+	if _attack_anim_timer > 0.0:
+		return ROW_ATTACK
+	if _telegraph_timer > 0.0:
+		return ROW_TELEGRAPH
+	if phase >= 2:
+		return ROW_PHASE2
+	return ROW_IDLE
+
+
+func _resolve_anim_col(row: int) -> int:
+	match row:
+		ROW_TELEGRAPH:
+			var prog := 1.0 - clampf(_telegraph_timer / maxf(0.05, _telegraph_duration), 0.0, 1.0)
+			return clampi(int(prog * float(NAUTILARCH_COLS)), 0, NAUTILARCH_COLS - 1)
+		ROW_ATTACK:
+			var prog := 1.0 - clampf(_attack_anim_timer / ATTACK_ANIM_DURATION, 0.0, 1.0)
+			return clampi(int(prog * float(NAUTILARCH_COLS)), 0, NAUTILARCH_COLS - 1)
+		ROW_PHASE2:
+			return int(_anim_time * 7.5) % NAUTILARCH_COLS
+		_:
+			return int(_anim_time * 6.0) % NAUTILARCH_COLS
+
+
+func get_last_pattern_id() -> int:
+	return _last_pattern_id
 
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
+	_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
 	_update_vfx(delta)
 
 	if _boss_sprite:
 		_boss_sprite.visible = not is_defeated
-		_boss_sprite.position.y = -10.0 + sin(_anim_time * 2.4) * 5.0
-		_boss_sprite.modulate = Color(2.4, 2.4, 2.4, 1.0) if _hit_flash_timer > 0.0 else (Color(1.0, 0.82, 0.80, 1.0) if phase >= 2 else Color.WHITE)
+		var row := get_current_anim_row()
+		var col := _resolve_anim_col(row)
+		var reg := Rect2(col * NAUTILARCH_FRAME_SIZE, row * NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE)
+		_boss_sprite.region_rect = reg
+		_boss_sprite.scale = Vector2.ONE
+		if _telegraph_timer > 0.0:
+			var windup_p := 1.0 - clampf(_telegraph_timer / maxf(0.05, _telegraph_duration), 0.0, 1.0)
+			GothicEnemyVisual.apply_windup_vibration(_boss_sprite, Vector2(0.0, -10.0), windup_p, _anim_time)
+		else:
+			_boss_sprite.position = Vector2(0.0, -10.0)
+		GothicEnemyVisual.set_flash_amount(_boss_sprite, 1.0 if _hit_flash_timer > 0.0 else 0.0)
+		_boss_sprite.modulate = Color(1.0, 0.82, 0.80, 1.0) if (phase >= 2 and _hit_flash_timer <= 0.0) else Color.WHITE
+		var mirror := _boss_sprite.get_node_or_null("BossMirrorSprite") as Sprite2D
+		if mirror:
+			mirror.visible = not is_defeated
+			mirror.region_rect = reg
+			mirror.position.x = roundf(sin(_anim_time * 4.5) * 1.0)
 
 	if is_defeated or cinematic_paused:
 		queue_redraw()
@@ -85,6 +149,7 @@ func _physics_process(delta: float) -> void:
 	if _followup_fan_timer > 0.0:
 		_followup_fan_timer -= delta
 		if _followup_fan_timer <= 0.0:
+			_attack_anim_timer = ATTACK_ANIM_DURATION
 			_fire_fan_spread(6, 300.0, 0.07)
 
 	if _telegraph_timer > 0.0:
@@ -99,13 +164,46 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+func pick_next_pattern(rng_roll: int = -1) -> int:
+	var roll := rng_roll if rng_roll >= 1 and rng_roll <= 100 else randi_range(1, 100)
+	var chosen := 0
+	if phase == 1:
+		if roll <= 45:
+			chosen = 0
+		elif roll <= 80:
+			chosen = 1
+		else:
+			chosen = 2
+	else:
+		if roll <= 30:
+			chosen = 0
+		elif roll <= 70:
+			chosen = 1
+		else:
+			chosen = 2
+
+	if chosen == _last_pattern_id:
+		var alternatives: Array[int] = []
+		for candidate in [0, 1, 2]:
+			if candidate != _last_pattern_id:
+				alternatives.append(candidate)
+		if rng_roll >= 1:
+			chosen = alternatives[rng_roll % alternatives.size()]
+		else:
+			chosen = alternatives[randi() % alternatives.size()]
+
+	_last_pattern_id = chosen
+	return chosen
+
+
 func _run_next_pattern() -> void:
-	var p := _pattern_index % 3
+	var p := pick_next_pattern()
 	_pattern_index += 1
 
 	if phase == 1:
 		match p:
 			0:
+				_attack_anim_timer = ATTACK_ANIM_DURATION
 				_fire_fan_spread(7, 280.0, 0.0)
 				_pattern_timer = 1.9
 			1:
@@ -126,6 +224,7 @@ func _run_next_pattern() -> void:
 		match p:
 			0:
 				# double_fan: 7 bullets + 0.45s later staggered 6 bullets at 300 px/s
+				_attack_anim_timer = ATTACK_ANIM_DURATION
 				_fire_fan_spread(7, 300.0, 0.0)
 				_followup_fan_timer = 0.45
 				_pattern_timer = 1.75
@@ -149,6 +248,7 @@ func _run_next_pattern() -> void:
 
 
 func _execute_telegraphed_attack() -> void:
+	_attack_anim_timer = ATTACK_ANIM_DURATION
 	match _telegraph_kind:
 		"lane":
 			HitFeel.trigger_shake(8.0, 0.22)
@@ -209,7 +309,7 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 	if is_defeated:
 		return
 	hp = maxf(0.0, hp - amount)
-	_hit_flash_timer = 0.09
+	_hit_flash_timer = 0.06
 	_spawn_hit_vfx(is_heavy)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
 

@@ -114,7 +114,7 @@ func get_bus_names() -> Array[String]:
 	return names
 
 
-func play_sfx(sfx_id: String, pitch_jitter: float = 0.05, volume_db: float = 0.0) -> bool:
+func play_sfx(sfx_id: String, pitch_jitter: float = 0.05, volume_db: float = 0.0, pitch_override: float = -1.0) -> bool:
 	var stream: AudioStream = _sfx_streams.get(sfx_id, null)
 	if stream == null or _sfx_pool.is_empty():
 		return false
@@ -131,7 +131,10 @@ func play_sfx(sfx_id: String, pitch_jitter: float = 0.05, volume_db: float = 0.0
 	chosen.stream = stream
 	chosen.volume_db = volume_db
 	var jitter := clampf(pitch_jitter, 0.0, 0.35)
-	chosen.pitch_scale = randf_range(1.0 - jitter, 1.0 + jitter) if jitter > 0.0 else 1.0
+	if pitch_override > 0.0:
+		chosen.pitch_scale = clampf(pitch_override, 0.25, 2.5)
+	else:
+		chosen.pitch_scale = randf_range(1.0 - jitter, 1.0 + jitter) if jitter > 0.0 else 1.0
 	if DisplayServer.get_name() != "headless":
 		chosen.play()
 	return true

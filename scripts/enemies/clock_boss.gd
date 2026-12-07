@@ -45,6 +45,7 @@ func _ready() -> void:
 	_boss_sprite.texture = load("res://assets/sprites/bosses_gothic/clock_boss_body.png") as Texture2D
 	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_boss_sprite.z_index = 4
+	GothicEnemyVisual.apply_white_flash_shader(_boss_sprite)
 	add_child(_boss_sprite)
 
 	var mirror := Sprite2D.new()
@@ -64,6 +65,7 @@ func _ready() -> void:
 	_hands_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_hands_sprite.position = Vector2(0.0, -34.0)
 	_hands_sprite.z_index = 5
+	GothicEnemyVisual.apply_white_flash_shader(_hands_sprite)
 	add_child(_hands_sprite)
 
 	GameState.boss_phase_changed.emit(1)
@@ -77,9 +79,11 @@ func _physics_process(delta: float) -> void:
 
 	if _boss_sprite:
 		_boss_sprite.visible = not is_defeated
-		_boss_sprite.modulate = Color(2.4, 2.4, 2.4, 1.0) if _hit_flash > 0.0 else (Color(1.0, 0.88, 0.72, 1.0) if phase >= 2 else Color.WHITE)
+		GothicEnemyVisual.set_flash_amount(_boss_sprite, 1.0 if _hit_flash > 0.0 else 0.0)
+		_boss_sprite.modulate = Color(1.0, 0.88, 0.72, 1.0) if (phase >= 2 and _hit_flash <= 0.0) else Color.WHITE
 	if _hands_sprite:
 		_hands_sprite.visible = not is_defeated
+		GothicEnemyVisual.set_flash_amount(_hands_sprite, 1.0 if _hit_flash > 0.0 else 0.0)
 		_hands_sprite.rotation += delta * (-1.8 if phase >= 2 else 0.75)
 
 	if is_defeated or cinematic_paused:
@@ -200,7 +204,7 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 	if is_defeated:
 		return
 	hp = maxf(0.0, hp - amount)
-	_hit_flash = 0.09
+	_hit_flash = 0.06
 	_spawn_hit_vfx(is_heavy)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
 	if is_heavy:
