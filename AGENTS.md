@@ -124,6 +124,7 @@
    - 해수 빛줄기·배경 그라데이션: Ordered Bayer 4×4 디더링(`--dither bayer4`) 지원
 3. **Godot 4.3+ 믹셀 0% 유지:** 네이티브 `320×180` 격자(`1280×720` 기준 `Camera2D.zoom=4.0`, `stretch/aspect="keep"`, `default_texture_filter=0 (Nearest)`, 2D Transform/Vertex Pixel Snap ON)를 유지합니다.
 4. **커밋 전 로컬 검증:** 에셋 변경 후 반드시 `.venv` Python으로 `tools/p0_pixel_gate.py check`를 실행해 CI 통과 여부를 사전 확인합니다.
+5. **2단계 퀄리티 마감 원칙 (`A단계 → 마무리 B단계`):** 100% 무료 워크플로우 기준으로 **A단계(고밀도 유기적 메쉬 + `PELAGOS_DeepSea_Toon` 4단 셀·AO·림라이트)**로 전 캐릭터·보스·맵을 빠르게 구축한 뒤, **마무리 단계(Phase 5-4 · B단계)**에서 전 디자인 에셋(주인공·무기 5종·보스 6인·배경·UI)을 최종 상용 명작급(★★★★★)으로 일괄 리터칭·고퀄리티 업그레이드합니다.
 
 ---
 
