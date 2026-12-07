@@ -11,12 +11,13 @@
 | **최근 갱신 일시** | 2026-12-07 |
 | **작업 PC / OS** | macOS (Apple Silicon · Blender 5.3.0 + `blender-mcp`) |
 | **현재 브랜치** | `main` |
-| **완료된 작업** | - **긴급 CI 복구:** `art_src/.gdignore` 빈 파일 생성 (Godot 4 Web CI `.blend` 스캔 멈춤 해소)<br/>- **블렌더 A단계 파일럿 & 주인공·코랄리아 완료:** `boss_pelagia.blend`(`38,556 tris`, `PELAGOS_DeepSea_Toon`), `pilgrim.blend`(`18,916 tris`), `coralia.blend`(`17,816 tris`) 제작·P0 완료<br/>- **3순위-B 보스 #1 「노틸라크」 A단계 완료:** `art_src/blend/boss_nautilarch.blend` (`53,884 tris`, `PELAGOS_DeepSea_Toon` 이식, 나선 앵무조개 껍질 + 붉은 침묵 산호 + 황동 유리 돔·시안 등대 코어 + 육중한 촉수 다리 & 쇠사슬 닻 `Hand_Anchor`)<br/>- `assets/sprites/bosses_gothic/wave_boss.png` (`256×256` 본체 정식 교체, **`21/28`색**, `semi=0`, `iso=5.0%`, `outline_dark=100.0%`) + `boss_nautilarch_sheet.png` (`1024×1024`, 4×4, **`21/28`색**, `iso=4.8%`, `outline_dark=100.0%`, 행 간 변화율 최소 `44.83%`) + `boss_nautilarch_pivot.json` 출력 및 CI 게이트(`51 PNG PASS, FAIL 0`) 통과 |
-| **진행 중 작업** | - 블렌더 3순위-C 나머지 보스 3체(아우렐·네레아·오르카노스) 5-2 상세 외형 시안 확정 대기 및 인게임 씬 연동<br/>- 기존 커밋 바이너리 Git LFS 정규화 여부 확인 (`git add --renormalize .`) |
-| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 `boss_nautilarch.blend`, `wave_boss.png` 정식 교체본, `boss_nautilarch_sheet.png` 동기화<br/>2. 개발/검수 파트: 1장 보스(`wave_boss.png`) 실기 인게임 반영 확인 및 펠라기아/코랄리아 연동<br/>3. 5-2 시안 확정 후 3순위-C(아우렐·네레아·오르카노스)를 `PELAGOS_DeepSea_Toon` A단계 규격으로 순차 제작 |
+| **완료된 작업** | - **긴급 CI 복구:** `art_src/.gdignore` 빈 파일 생성 (Godot 4 Web CI `.blend` 스캔 멈춤 해소)<br/>- **주인공 · 코랄리아 · 보스 6/6 전원 A단계 완성 (`PELAGOS_DeepSea_Toon` 통일!):**<br/>&nbsp;&nbsp;• `pilgrim.blend` (`18,916 tris`), `coralia.blend` (`17,816 tris`), `boss_nautilarch.blend` (`53,884 tris`, `wave_boss.png` 정식 교체), `boss_pelagia.blend` (`38,556 tris`)<br/>&nbsp;&nbsp;• **④ 아우렐:** `art_src/blend/boss_aurel.blend` (`20,772 tris`) → `boss_aurel_sheet.png` (`768×896`, 4×4, **`22/28`색**, `iso=9.9%`, `outline_dark=100.0%`, `Hand_R`/`Bell_Core`)<br/>&nbsp;&nbsp;• **⑤ 네레아:** `art_src/blend/boss_nerea.blend` (`22,272 tris`) → `boss_nerea_sheet.png` (`896×1024`, 4×4, **`22/28`색**, `iso=9.0%`, `outline_dark=100.0%`, `Hand_Staff`/`Beacon_Core`)<br/>&nbsp;&nbsp;• **⑥ 오르카노스:** `art_src/blend/boss_orkanos.blend` (`40,160 tris`, 고래 본체 투명 RGBA · 3페이즈 3컬렉션 분리) → `boss_orkanos_sheet.png` (`1280×1024`, 4×4, **`19/28`색**, `iso=5.1%`, `outline_dark=100.0%`)<br/>- CI 전체 P0 게이트 **`54 PNG PASS, FAIL 0`** 통과 |
+| **진행 중 작업** | - 완성된 공식 보스 6종 P0 시트·피벗 JSON 인게임 씬 연동(② 코랄리아 · ③ 펠라기아 · ④ 아우렐 · ⑤ 네레아 · ⑥ 오르카노스)<br/>- Phase 5-2~5-3 확장 보스/신규 심해 일반 적/배경·프롭 확장 및 Phase 5-4 최종 B단계 리터칭 대기 |
+| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 공식 보스 6종 `.blend` 및 P0 스프라이트 시트 전체(`boss_aurel`, `boss_nerea`, `boss_orkanos` 포함) 동기화<br/>2. 개발/검수 파트: `boss_pelagia_sheet.png`, `boss_aurel_sheet.png`, `boss_nerea_sheet.png`, `boss_orkanos_sheet.png` 및 `*_pivot.json` 인게임 씬 연동<br/>3. 아트 파트: 일반 적 신규 3D→2D 리뉴얼(3-1) 및 구버전 병원/수영장 현대 프롭 교체(3-3) 착수 |
 | **주의사항 / 블로커** | - **강제 푸시(`--force`) 금지** (`AGENTS.md` 규칙 준수)<br/>- 절대 경로 및 `.mcp_local.json`, `art_src/raw_renders/`, `.venv/` 커밋 금지 |
 
 ### 인수인계 로그 (최신순)
+- **2026-12-07 (macOS #6 · Phase A Bosses #4~#6 & 6/6 Complete):** `boss_aurel.blend`(`20,772 tris`), `boss_nerea.blend`(`22,272 tris`), `boss_orkanos.blend`(`40,160 tris`) 제작 + `boss_aurel_sheet.png`(`22/28`색), `boss_nerea_sheet.png`(`22/28`색), `boss_orkanos_sheet.png`(`19/28`색) 및 `*_pivot.json` 출력 완료 — **공식 보스 6인 A단계 100% 완성** (`54 PNG PASS`, `FAIL 0`).
 - **2026-12-07 (macOS #5 · Phase A Boss #1 Nautilarch):** `art_src/blend/boss_nautilarch.blend` (`53,884 tris`, `PELAGOS_DeepSea_Toon`) 제작 + `wave_boss.png`(`256×256`, `21/28`색) 정식 교체 및 `boss_nautilarch_sheet.png`(`1024×1024`, `21/28`색) · `boss_nautilarch_pivot.json` 완료 (`51 PNG PASS`, `FAIL 0`).
 - **2026-12-07 (macOS #4 · Phase A Hero & Coralia):** `pilgrim.blend`(`18,916 tris`) & `coralia.blend`(`17,816 tris`)에 `PELAGOS_DeepSea_Toon` + 3점 심해 조명 이식 및 고밀도 유기적 업그레이드(고래뼈 곡선 가면·주름 스카프·베벨 무기 5종 / 호넷형 지느러미 튜닉·분기 적산호 뿔·나선 진주 창) 완료 (`50 PNG PASS`, `FAIL 0`).
 - **2026-12-07 (macOS #3 · Phase A Pilot):** `art_src/.gdignore` 생성 + `art_src/blend/boss_pelagia.blend` (`38,556 tris`, `PELAGOS_DeepSea_Toon` 셰이더 그룹) + `boss_pelagia_sheet.png` (`21/28`색, `50 PNG PASS`) + `boss_pelagia_pivot.json` 완료.
@@ -57,9 +58,9 @@
 | **1** | **수문의 나선거수, 노틸라크** *(Nautilarch)* | `① 깨진 유리 돔` | 첫 관문 · **조류 대시** | [ ] | [x] (`wave_boss.png` 정식 교체 + `boss_nautilarch_sheet.png`) | [x] (`boss_nautilarch.blend` · A단계) | [x] *(P0 본체 교체 완료 · 멀티프레임 확장 가능)* |
 | **2** | **산호 뿔의 파수꾼, 코랄리아** *(Coralia)* | `④ 진주 해초 온실` | 라이벌 1:1 *(1·2차전)* | [x] | [x] (`rival_coralia_sheet.png`) | [x] (`coralia.blend` · A단계 업그레이드) | [ ] *(P0 시트·피벗 완료, 인게임 대기)* |
 | **3** | **자장가의 베일, 펠라기아** *(Pelagia)* | `⑤ 안개 해파리 협곡` | ✦ 제1 봉인 · **해파리 활공** | [x] (`boss_03_pelagia.jpg`) | [x] (`boss_pelagia_sheet.png`) | [x] (`boss_pelagia.blend` · A단계 파일럿) | [ ] *(P0 시트·피벗 완료, 인게임 대기)* |
-| **4** | **폭우의 유리 대주교, 아우렐** *(Aurel)* | `⑧ 수몰된 대성당` | ✦ 제2 봉인 · **② 찬가** | [ ] | [x] (`signal_boss_body.png` 참고) | [ ] | [ ] |
-| **5** | **묘지의 등대지기, 네레아** *(Nerea)* | `⑨ 거대 고래 뼈 묘지` | ✦ 제3 봉인 · **고래 음파** | [ ] *(참고 시안 2종)* | [ ] | [ ] | [ ] |
-| **6** | **묶인 심연의 노래, 오르카노스** *(Orkanos)* | `★ 고래의 심장 성소` | ★ 최종 보스 · **3페이즈** | [x] (`seal_vision_whale.png`) | [ ] | [ ] | [ ] |
+| **4** | **폭우의 유리 대주교, 아우렐** *(Aurel)* | `⑧ 수몰된 대성당` | ✦ 제2 봉인 · **② 찬가** | [x] (`08_boss_04_aurel_final.jpg`) | [x] (`boss_aurel_sheet.png`) | [x] (`boss_aurel.blend` · A단계) | [ ] *(P0 시트·피벗 완료, 인게임 대기)* |
+| **5** | **묘지의 등대지기, 네레아** *(Nerea)* | `⑨ 거대 고래 뼈 묘지` | ✦ 제3 봉인 · **고래 음파** | [x] (`09_boss_05_nerea_final.jpg`) | [x] (`boss_nerea_sheet.png`) | [x] (`boss_nerea.blend` · A단계) | [ ] *(P0 시트·피벗 완료, 인게임 대기)* |
+| **6** | **묶인 심연의 노래, 오르카노스** *(Orkanos)* | `★ 고래의 심장 성소` | ★ 최종 보스 · **3페이즈** | [x] (`10_boss_06_orkanos_final.jpg`) | [x] (`boss_orkanos_sheet.png`) | [x] (`boss_orkanos.blend` · A단계) | [ ] *(P0 시트·피벗 완료, 인게임 대기)* |
 
 <details>
 <summary>참고: Phase 5-2 ~ 5-3 확장 보스 6체 백로그 (13구역 확장)</summary>
