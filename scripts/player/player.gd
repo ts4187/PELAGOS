@@ -67,6 +67,8 @@ const LAND_ANIM_DURATION := 0.12
 const HURT_ANIM_DURATION := 0.25
 const SHOOT_ANIM_DURATION := 0.14
 const MELEE_COMBO_WINDOW := 0.75
+const FEET_PIVOT_DIST := 26.0
+const CHARGE_HITSTOP_MS := 55
 
 signal rare_idle_triggered()
 
@@ -125,6 +127,9 @@ var _lantern_sheet_tex: Texture2D = null
 var _weapon_sheet_tex: Texture2D = null
 
 var _lantern_aura: Node2D = null
+var _juice: AnimationJuice = AnimationJuice.new()
+var _run_lean: float = 0.0
+var _melee_is_charged: bool = false
 
 @onready var melee_area: Area2D = $MeleeArea
 @onready var melee_shape: CollisionShape2D = $MeleeArea/CollisionShape2D
@@ -280,6 +285,24 @@ func get_current_anim_state() -> String:
 	return _current_anim
 
 
+func get_animation_juice() -> AnimationJuice:
+	return _juice
+
+
+func get_hand_r_slash_offset(dir: Vector2, reach_mult: float) -> Vector2:
+	if dir == Vector2.UP:
+		return Vector2(0.0, -34.0 * reach_mult - 6.0)
+	if dir == Vector2.DOWN:
+		return Vector2(0.0, 30.0 * reach_mult)
+	# Align horizontal slash VFX to Hand_R weapon center height (fixes airborne jump-attack waist offset)
+	var base_y := weapon_sprite.position.y if weapon_sprite else -8.0
+	var hand_rel_y := 2.0 if not is_on_floor() else 4.0
+	if weapon_sprite and weapon_sprite.flip_v:
+		hand_rel_y = -2.0
+	var weapon_center_y := base_y + hand_rel_y * _juice.current_scale.y
+	return Vector2(dir.x * (30.0 * reach_mult), roundf(weapon_center_y))
+
+
 func _resolve_anim_state() -> String:
 	if is_dead:
 		return "death"
@@ -356,6 +379,27 @@ func _update_visuals(delta: float) -> void:
 		animated_sprite.visible = not blink_hidden
 		animated_sprite.modulate = sprite_mod
 
+	var target_lean := 0.0
+	if is_on_floor() and absf(velocity.x) > 10.0 and _dash_timer <= 0.0 and _melee_startup_timer <= 0.0 and _melee_active_timer <= 0.0 and not is_dead and not input_locked:
+		target_lean = clampf(velocity.x / MOVE_SPEED, -1.0, 1.0) * deg_to_rad(6.0)
+	if target_lean == 0.0:
+		if absf(_run_lean) < 0.003 or absf(velocity.x) <= 10.0:
+			_run_lean = 0.0
+		else:
+			_run_lean = lerpf(_run_lean, 0.0, 1.0 - exp(-22.0 * delta))
+			if absf(_run_lean) < 0.003:
+				_run_lean = 0.0
+	else:
+		_run_lean = lerpf(_run_lean, target_lean, 1.0 - exp(-18.0 * delta))
+
+	var final_scale := _juice.current_scale
+	var final_rot := _juice.current_rot + _run_lean
+	if absf(final_rot) < 0.003:
+		final_rot = 0.0
+	var recoil_x := _juice.get_recoil_px()
+	var pivot_dx := (sin(final_rot) * FEET_PIVOT_DIST if final_rot != 0.0 else 0.0) + recoil_x
+	var pivot_dy := FEET_PIVOT_DIST * (1.0 - final_scale.y)
+
 	var cloak_row := _get_gothic_cloak_row(_current_anim)
 	var max_cols := _get_gothic_cloak_frame_count(cloak_row)
 	var anim_col := (animated_sprite.frame % max_cols) if animated_sprite else 0
@@ -369,7 +413,9 @@ func _update_visuals(delta: float) -> void:
 				cloak_y = -9.0
 			elif _idle_variant == 2:
 				cloak_y = -7.0
-		cloak_sprite.position = Vector2(0.0, cloak_y)
+		cloak_sprite.scale = final_scale
+		cloak_sprite.rotation = final_rot
+		cloak_sprite.position = Vector2(pivot_dx, cloak_y + pivot_dy)
 		var idle_tint := Color(0.90, 1.06, 1.08, 1.0) if (_current_anim == "idle" and _idle_variant == 3 and _hit_flash_timer <= 0.0 and not is_dead) else sprite_mod
 		cloak_sprite.modulate = idle_tint
 		cloak_sprite.region_rect = cloak_region
@@ -386,8 +432,9 @@ func _update_visuals(delta: float) -> void:
 		mirror_sprite.z_as_relative = false
 		mirror_sprite.z_index = -2
 		var wave_x: float = roundf(sin(_bob_time * 4.5) * 1.0)
-		mirror_sprite.position = Vector2(wave_x, (floor_y - global_position.y) + 22.0 + height_above * 0.35)
-		mirror_sprite.scale = Vector2(1.0, -0.65)
+		mirror_sprite.position = Vector2(wave_x + recoil_x, (floor_y - global_position.y) + 22.0 + height_above * 0.35)
+		mirror_sprite.scale = Vector2(final_scale.x, -0.65 * final_scale.y)
+		mirror_sprite.rotation = -final_rot
 		mirror_sprite.modulate = Color(0.62, 0.80, 0.84, 0.34 * fade)
 
 	if lantern_sprite:
@@ -399,7 +446,10 @@ func _update_visuals(delta: float) -> void:
 		weapon_sprite.flip_h = (facing == -1)
 		var is_side_swing := (_melee_active_timer > 0.0 or _melee_startup_timer > 0.0) and _melee_dir.y == 0.0
 		weapon_sprite.flip_v = is_side_swing and (_melee_combo_step == 1)
-		weapon_sprite.position = Vector2(0.0, -10.0 if (is_side_swing and _melee_combo_step == 1) else -8.0)
+		var w_base_y := -10.0 if (is_side_swing and _melee_combo_step == 1) else (-10.0 if (not is_on_floor() and _melee_active_timer > 0.0) else -8.0)
+		weapon_sprite.scale = final_scale
+		weapon_sprite.rotation = final_rot
+		weapon_sprite.position = Vector2(pivot_dx, w_base_y + pivot_dy)
 		weapon_sprite.modulate = sprite_mod
 		var wcol := 2 if _melee_active_timer > 0.0 else (1 if _melee_startup_timer > 0.0 else (3 if _melee_cd_timer > 0.14 else 0))
 		weapon_sprite.region_rect = Rect2(wcol * 64, int(weapon_def["sheet_row"]) * 64, 64, 64)
@@ -429,22 +479,47 @@ func _update_visuals(delta: float) -> void:
 
 
 func _spawn_dash_ghost(tint: Color) -> void:
-	if not animated_sprite or not animated_sprite.sprite_frames:
-		return
-	var anim_name := animated_sprite.animation
-	if not animated_sprite.sprite_frames.has_animation(anim_name):
-		return
-	var tex := animated_sprite.sprite_frames.get_frame_texture(anim_name, animated_sprite.frame)
-	if tex == null:
-		return
 	var host := get_parent()
 	if host == null:
 		return
 	var ghost := DASH_GHOST_SCENE.instantiate() as Sprite2D
 	if ghost == null:
 		return
+	if cloak_sprite and cloak_sprite.texture:
+		host.add_child(ghost)
+		ghost.setup(
+			cloak_sprite.global_position,
+			cloak_sprite.texture,
+			cloak_sprite.flip_h,
+			tint,
+			z_index - 1,
+			cloak_sprite.region_rect,
+			cloak_sprite.scale,
+			cloak_sprite.rotation
+		)
+		return
+	if not animated_sprite or not animated_sprite.sprite_frames:
+		ghost.queue_free()
+		return
+	var anim_name := animated_sprite.animation
+	if not animated_sprite.sprite_frames.has_animation(anim_name):
+		ghost.queue_free()
+		return
+	var tex := animated_sprite.sprite_frames.get_frame_texture(anim_name, animated_sprite.frame)
+	if tex == null:
+		ghost.queue_free()
+		return
 	host.add_child(ghost)
 	ghost.setup(animated_sprite.global_position, tex, animated_sprite.flip_h, tint, z_index - 1)
+
+
+func _spawn_water_land_splash(world_pos: Vector2) -> void:
+	var host := get_parent()
+	if host == null:
+		return
+	var splash := WaterLandSplash.new()
+	host.add_child(splash)
+	splash.setup(world_pos, RESONANCE_TEAL_LIGHT)
 
 
 func _spawn_ripple_ring(world_pos: Vector2, start_scale: float, end_scale: float, duration: float, tint: Color) -> void:
@@ -511,14 +586,25 @@ func _spawn_slash_vfx() -> void:
 	var host := get_parent()
 	if host == null:
 		return
-	var tint_col := RESONANCE_TEAL_LIGHT
+	var tint_col := Color("FFD27D") if _melee_is_charged else RESONANCE_TEAL_LIGHT
 	var wdef := get_weapon_def()
-	var reach_mult := get_melee_reach_multiplier()
+	var reach_mult := get_melee_reach_multiplier() * (1.35 if _melee_is_charged else 1.0)
 	var slash := SLASH_EFFECT_SCENE.instantiate() as Node2D
 	if slash == null:
 		return
 	host.add_child(slash)
-	slash.setup(global_position + _melee_dir * (34.0 * reach_mult), _melee_dir, reach_mult, tint_col, str(wdef["slash_tex"]), _melee_combo_step == 1)
+	var slash_offset := get_hand_r_slash_offset(_melee_dir, reach_mult)
+	slash.setup(
+		global_position + slash_offset,
+		_melee_dir,
+		reach_mult,
+		tint_col,
+		str(wdef["slash_tex"]),
+		_melee_combo_step == 1,
+		_melee_is_charged,
+		self,
+		slash_offset
+	)
 	_active_slash = slash
 	_play_sfx(str(wdef["swing_sfx"]), 0.06, -2.0)
 
@@ -620,6 +706,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_bob_time += delta
+	_juice.step(delta)
 	_tick_timers(delta)
 
 	if input_locked:
@@ -682,6 +769,8 @@ func _physics_process(delta: float) -> void:
 		_dash_ghost_timer = 0.0
 		_dash_ghost_count = 0
 		velocity = Vector2(facing * DASH_SPEED, 0.0)
+		_juice.trigger_squash(1.26, 0.78, 14.0)
+		_juice.trigger_tilt(float(facing) * deg_to_rad(7.0), 16.0)
 		_play_sfx("dash_wave", 0.05, -1.0)
 		HitFeel.trigger_shake(2.0, 0.08, Vector2(-facing * 3.0, 0.0))
 
@@ -721,6 +810,7 @@ func _physics_process(delta: float) -> void:
 				_coyote_timer = 0.0
 				_jump_buffer_timer = 0.0
 				_is_pogo_bounce = false
+				_juice.trigger_squash(0.84, 1.18, 12.0)
 				_play_sfx("jump", 0.06, -3.0)
 			elif (_is_wall_sliding or (not is_on_floor() and is_on_wall())) and bool(GameState.abilities.get("pulse_echo", false)):
 				var nx := wall_n.x if absf(wall_n.x) > 0.1 else float(-facing)
@@ -756,9 +846,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		_footstep_timer = 0.08
 
-	# Detect landing transition for land animation + subtle ripple + SFX
+	# Detect landing transition for land animation + water splash + subtle ripple + SFX
 	if not _was_on_floor and now_on_floor:
 		_land_timer = LAND_ANIM_DURATION
+		_juice.trigger_squash(1.22, 0.80, 14.0)
+		_spawn_water_land_splash(global_position + Vector2(0.0, 18.0))
 		_spawn_ripple_ring(global_position + Vector2(0.0, 18.0), 0.16, 0.52, 0.18, Color(0.75, 0.96, 0.98, 0.70))
 		_play_sfx("land_heavy", 0.06, -4.0)
 	_was_on_floor = now_on_floor
@@ -775,6 +867,7 @@ func try_air_leap() -> bool:
 	_jump_buffer_timer = 0.0
 	_is_pogo_bounce = false
 	_air_leap_vfx_timer = 0.28
+	_juice.trigger_squash(0.84, 1.18, 12.0)
 	_spawn_ripple_ring(global_position + Vector2(0.0, 18.0), 0.20, 0.85, 0.24, Color("8CC8F5"))
 	_play_sfx("jump", 0.08, -2.0)
 	HitFeel.trigger_shake(1.2, 0.05)
@@ -793,6 +886,7 @@ func try_wall_jump(wall_normal_x: float) -> bool:
 	_is_pogo_bounce = false
 	_wall_jump_vfx_timer = 0.26
 	_wall_jump_vfx_dir = dir_x
+	_juice.trigger_squash(0.84, 1.18, 12.0)
 	_play_sfx("jump", 0.06, -2.0)
 	HitFeel.trigger_shake(1.5, 0.06, Vector2(dir_x * 2.0, -1.5))
 	return true
@@ -814,11 +908,15 @@ func _tick_timers(delta: float) -> void:
 		_melee_startup_timer = maxf(0.0, _melee_startup_timer - delta)
 		if _melee_startup_timer <= 0.0:
 			_melee_active_timer = MELEE_ACTIVE_TIME
+			_juice.trigger_squash(1.14, 0.90, 14.0)
+			_juice.trigger_tilt(deg_to_rad(10.0) * float(facing), 14.0)
 			_spawn_slash_vfx()
 			if bool(get_weapon_def().get("double_hit", false)):
 				_dagger_followup_timer = 0.08
 	elif _melee_active_timer > 0.0:
 		_melee_active_timer = maxf(0.0, _melee_active_timer - delta)
+		if _melee_active_timer <= 0.0:
+			_melee_is_charged = false
 	if _dagger_followup_timer > 0.0:
 		_dagger_followup_timer = maxf(0.0, _dagger_followup_timer - delta)
 		if _dagger_followup_timer <= 0.0:
@@ -840,17 +938,20 @@ func _tick_timers(delta: float) -> void:
 			_idle_variant = 0
 
 
-func _start_melee(forced_dir: Vector2 = Vector2.ZERO) -> void:
+func _start_melee(forced_dir: Vector2 = Vector2.ZERO, is_charged: bool = false) -> void:
 	if _melee_combo_window_timer > 0.0:
 		_melee_combo_step = 1 - _melee_combo_step
 	else:
 		_melee_combo_step = 0
+	_melee_is_charged = is_charged
 	_melee_combo_window_timer = MELEE_COMBO_WINDOW
 	_melee_cd_timer = get_melee_cooldown()
 	_melee_startup_timer = get_melee_startup()
 	_melee_active_timer = 0.0
 	_dagger_followup_timer = 0.0
 	_melee_hit_targets.clear()
+	_juice.trigger_squash(0.92, 1.08, 16.0)
+	_juice.trigger_tilt(deg_to_rad(-8.0) * float(facing), 16.0)
 
 	if forced_dir != Vector2.ZERO:
 		_melee_dir = forced_dir.normalized()
@@ -861,7 +962,12 @@ func _start_melee(forced_dir: Vector2 = Vector2.ZERO) -> void:
 	else:
 		_melee_dir = Vector2(facing, 0.0)
 
-	melee_area.position = _melee_dir * get_melee_offset()
+	var reach_scale := 1.35 if _melee_is_charged else 1.0
+	if _melee_dir.y == 0.0:
+		var hand_off := get_hand_r_slash_offset(_melee_dir, get_melee_reach_multiplier() * reach_scale)
+		melee_area.position = Vector2(_melee_dir.x * get_melee_offset() * reach_scale, hand_off.y)
+	else:
+		melee_area.position = _melee_dir * (get_melee_offset() * reach_scale)
 
 
 func _apply_pogo_rebound() -> void:
@@ -899,9 +1005,9 @@ func _trigger_hammer_shockwave(origin: Vector2, exclude_body: Node = null) -> vo
 
 func _check_melee_hits() -> void:
 	var wdef := get_weapon_def()
-	var dmg := float(wdef["damage"])
-	var kb_mult := float(wdef["knockback_mult"])
-	var hitstop_ms := int(wdef["hitstop_ms"])
+	var dmg := float(wdef["damage"]) * (1.8 if _melee_is_charged else 1.0)
+	var kb_mult := float(wdef["knockback_mult"]) * (1.35 if _melee_is_charged else 1.0)
+	var hitstop_ms := CHARGE_HITSTOP_MS if _melee_is_charged else int(wdef["hitstop_ms"])
 	var is_axe := bool(wdef.get("shield_break", false))
 	var is_hammer := bool(wdef.get("shockwave", false))
 
@@ -914,7 +1020,7 @@ func _check_melee_hits() -> void:
 			if is_axe and body.has_method("shatter_shield"):
 				body.shatter_shield(1.5)
 				_play_sfx("wpn_axe_shatter", 0.04, 1.0)
-			body.apply_damage(dmg, is_pogo or is_axe)
+			body.apply_damage(dmg, is_pogo or is_axe or _melee_is_charged)
 			_on_melee_damage_landed(is_pogo)
 			var hit_pos: Vector2 = (global_position + body.global_position) * 0.5 if body is Node2D else melee_area.global_position
 			_spawn_melee_impact(hit_pos)

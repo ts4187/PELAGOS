@@ -34,6 +34,7 @@ var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
 var _boss_sprite: Sprite2D = null
 var _rings_sprite: Sprite2D = null
+var _juice: AnimationJuice = AnimationJuice.new()
 
 
 func _ready() -> void:
@@ -76,10 +77,14 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
+	_juice.step(delta)
 	_update_vfx(delta)
 
 	if _boss_sprite:
 		_boss_sprite.visible = not is_defeated
+		_boss_sprite.scale = _juice.current_scale
+		_boss_sprite.rotation = _juice.current_rot
+		_boss_sprite.position = Vector2(_juice.get_recoil_px(), _juice.sample_float_bob(_anim_time, 3.0, 2.6))
 		GothicEnemyVisual.set_flash_amount(_boss_sprite, 1.0 if _hit_flash > 0.0 else 0.0)
 		_boss_sprite.modulate = Color(1.0, 0.80, 0.90, 1.0) if (phase >= 2 and _hit_flash <= 0.0) else Color.WHITE
 	if _rings_sprite:
@@ -213,7 +218,8 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 	if is_defeated:
 		return
 	hp = maxf(0.0, hp - amount)
-	_hit_flash = 0.06
+	_hit_flash = 0.09
+	_juice.trigger_recoil(2.0, 18.0)
 	_spawn_hit_vfx(is_heavy)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
 	if is_heavy:

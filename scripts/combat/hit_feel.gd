@@ -41,8 +41,17 @@ func cycle_shake_scale() -> void:
 	shake_scale_changed.emit(shake_scale)
 
 
+func clear_shake() -> void:
+	_shake_intensity = 0.0
+	_shake_time_left = 0.0
+	_kick_offset = Vector2.ZERO
+	if is_instance_valid(_camera):
+		_camera.offset = Vector2.ZERO
+
+
 func trigger_shake(intensity: float, duration_sec: float, kick: Vector2 = Vector2.ZERO) -> void:
 	if shake_scale <= 0.0:
+		clear_shake()
 		return
 	var scaled_intensity := intensity * shake_scale
 	if scaled_intensity >= _shake_intensity or _shake_time_left <= 0.0:
@@ -119,7 +128,12 @@ func _process(delta: float) -> void:
 
 	var unscaled_dt := delta / maxf(0.02, Engine.time_scale)
 	if is_instance_valid(_camera):
-		if _shake_time_left > 0.0 and shake_scale > 0.0:
+		if shake_scale <= 0.0:
+			_shake_intensity = 0.0
+			_shake_time_left = 0.0
+			_kick_offset = Vector2.ZERO
+			_camera.offset = Vector2.ZERO
+		elif _shake_time_left > 0.0:
 			_shake_time_left = maxf(0.0, _shake_time_left - unscaled_dt)
 			var ratio := _shake_time_left / _shake_duration
 			var mag := _shake_intensity * ratio
@@ -127,4 +141,5 @@ func _process(delta: float) -> void:
 			_camera.offset = jitter + _kick_offset
 		else:
 			_camera.offset = _kick_offset
-		_kick_offset = _kick_offset.lerp(Vector2.ZERO, minf(1.0, unscaled_dt * 18.0))
+		if shake_scale > 0.0:
+			_kick_offset = _kick_offset.lerp(Vector2.ZERO, minf(1.0, unscaled_dt * 18.0))

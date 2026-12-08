@@ -26,6 +26,8 @@ const ROW_TELEGRAPH := 1
 const ROW_ATTACK := 2
 const ROW_PHASE2 := 3
 const ATTACK_ANIM_DURATION := 0.42
+const HIT_FLASH_DURATION := 0.09
+const BOSS_BASE_OFFSET := Vector2(0.0, -10.0)
 
 var _pattern_index: int = 0
 var _last_pattern_id: int = -1
@@ -44,6 +46,7 @@ var _anim_time: float = 0.0
 var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
 var _boss_sprite: Sprite2D = null
+var _juice: AnimationJuice = AnimationJuice.new()
 
 
 func _ready() -> void:
@@ -111,10 +114,15 @@ func get_last_pattern_id() -> int:
 	return _last_pattern_id
 
 
+func get_animation_juice() -> AnimationJuice:
+	return _juice
+
+
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
+	_juice.step(delta)
 	_update_vfx(delta)
 
 	if _boss_sprite:
@@ -123,12 +131,22 @@ func _physics_process(delta: float) -> void:
 		var col := _resolve_anim_col(row)
 		var reg := Rect2(col * NAUTILARCH_FRAME_SIZE, row * NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE)
 		_boss_sprite.region_rect = reg
-		_boss_sprite.scale = Vector2.ONE
+		var bob_y := _juice.sample_float_bob(_anim_time, 3.0, 2.2)
+		var recoil_x := _juice.get_recoil_px()
+		var base_pos := BOSS_BASE_OFFSET + Vector2(recoil_x, bob_y)
 		if _telegraph_timer > 0.0:
 			var windup_p := 1.0 - clampf(_telegraph_timer / maxf(0.05, _telegraph_duration), 0.0, 1.0)
-			GothicEnemyVisual.apply_windup_vibration(_boss_sprite, Vector2(0.0, -10.0), windup_p, _anim_time)
+			GothicEnemyVisual.apply_windup_vibration(_boss_sprite, base_pos, windup_p, _anim_time)
+			var prof := AnimationJuice.get_boss_profile("nautilarch")
+			var tg_scale: Vector2 = prof.get("telegraph_scale", Vector2(1.05, 0.96))
+			_boss_sprite.scale = Vector2(
+				lerpf(1.0, tg_scale.x, windup_p) * _juice.current_scale.x,
+				lerpf(1.0, tg_scale.y, windup_p) * _juice.current_scale.y
+			)
 		else:
-			_boss_sprite.position = Vector2(0.0, -10.0)
+			_boss_sprite.position = base_pos
+			_boss_sprite.scale = _juice.current_scale
+		_boss_sprite.rotation = _juice.current_rot
 		GothicEnemyVisual.set_flash_amount(_boss_sprite, 1.0 if _hit_flash_timer > 0.0 else 0.0)
 		_boss_sprite.modulate = Color(1.0, 0.82, 0.80, 1.0) if (phase >= 2 and _hit_flash_timer <= 0.0) else Color.WHITE
 		var mirror := _boss_sprite.get_node_or_null("BossMirrorSprite") as Sprite2D
@@ -136,6 +154,7 @@ func _physics_process(delta: float) -> void:
 			mirror.visible = not is_defeated
 			mirror.region_rect = reg
 			mirror.position.x = roundf(sin(_anim_time * 4.5) * 1.0)
+			mirror.scale = Vector2(_boss_sprite.scale.x, -0.65 * _boss_sprite.scale.y)
 
 	if is_defeated or cinematic_paused:
 		queue_redraw()
@@ -249,6 +268,7 @@ func _run_next_pattern() -> void:
 
 func _execute_telegraphed_attack() -> void:
 	_attack_anim_timer = ATTACK_ANIM_DURATION
+	_juice.trigger_squash(1.18, 0.84, 14.0)
 	match _telegraph_kind:
 		"lane":
 			HitFeel.trigger_shake(8.0, 0.22)
@@ -309,7 +329,10 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 	if is_defeated:
 		return
 	hp = maxf(0.0, hp - amount)
-	_hit_flash_timer = 0.06
+	_hit_flash_timer = HIT_FLASH_DURATION
+	var player := _get_player()
+	var recoil_sign := 1.0 if (player == null or player.global_position.x <= global_position.x) else -1.0
+	_juice.trigger_recoil(recoil_sign * 2.0, 18.0)
 	_spawn_hit_vfx(is_heavy)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
 

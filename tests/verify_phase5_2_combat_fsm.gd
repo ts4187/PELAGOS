@@ -93,12 +93,12 @@ func _test_nautilarch_boss_sheet_and_fsm() -> void:
 	_check(spr != null and spr.scale == Vector2.ONE and spr.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "WaveBoss maintains Nearest filter and scale=(1,1) 0% mixel")
 	_check(mirror != null and mirror.region_enabled and mirror.region_rect.size == Vector2(256, 256), "WaveBoss mirror uses synced 256x256 region")
 
-	# Row 0 Idle & no static float bob
+	# Row 0 Idle & integer-snapped hydro float bob (±3px, 2.2s period — Phase 5-2c)
 	boss._physics_process(0.1)
 	var idle_y := spr.position.y
 	boss._physics_process(0.37)
 	_check(boss.call("get_current_anim_row") == 0, "WaveBoss idle uses Row 0")
-	_check(is_equal_approx(idle_y, -10.0) and is_equal_approx(spr.position.y, -10.0), "WaveBoss discards continuous sin float bobbing")
+	_check(is_equal_approx(idle_y, roundf(idle_y)) and is_equal_approx(spr.position.y, roundf(spr.position.y)) and spr.position.y >= -13.0 and spr.position.y <= -7.0, "WaveBoss idle hydro float bob snaps to integer pixels within [-13, -7]")
 
 	# Row 1 Telegraph + 0% Hitstun + White Flash Shader
 	boss._telegraph_kind = "lane"
@@ -111,12 +111,12 @@ func _test_nautilarch_boss_sheet_and_fsm() -> void:
 	var tg_before: float = boss._telegraph_timer
 	boss.apply_damage(10.0, true)
 	_check(is_equal_approx(boss._telegraph_timer, tg_before), "WaveBoss retains 0% hitstun on damage during telegraph")
-	_check(is_equal_approx(boss._hit_flash_timer, 0.06), "WaveBoss sets 0.06s hit flash on damage")
+	_check(is_equal_approx(boss._hit_flash_timer, 0.09), "WaveBoss sets 0.09s hit flash on damage")
 	boss._physics_process(0.01)
 	var bmat := spr.material as ShaderMaterial
-	_check(bmat != null and is_equal_approx(float(bmat.get_shader_parameter("flash_amount")), 1.0), "WaveBoss white_flash shader flash_amount=1.0 during 0.06s hit window")
-	boss._physics_process(0.06)
-	_check(bmat != null and is_equal_approx(float(bmat.get_shader_parameter("flash_amount")), 0.0), "WaveBoss white_flash shader resets flash_amount=0.0 after 0.06s")
+	_check(bmat != null and is_equal_approx(float(bmat.get_shader_parameter("flash_amount")), 1.0), "WaveBoss white_flash shader flash_amount=1.0 during 0.09s hit window")
+	boss._physics_process(0.09)
+	_check(bmat != null and is_equal_approx(float(bmat.get_shader_parameter("flash_amount")), 0.0), "WaveBoss white_flash shader resets flash_amount=0.0 after 0.09s")
 
 	# Row 2 Anchor Slam Attack
 	boss._telegraph_timer = 0.0

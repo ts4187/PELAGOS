@@ -149,6 +149,16 @@ var last_banner_chapter: int = 0
 var story_data: Dictionary = {}
 var pelagos_lore: Dictionary = {}
 
+var shake_scale: float:
+	get:
+		return HitFeel.shake_scale if is_instance_valid(HitFeel) else 1.0
+	set(value):
+		if is_instance_valid(HitFeel):
+			HitFeel.shake_scale = clampf(value, 0.0, 1.0)
+			if HitFeel.shake_scale <= 0.0:
+				HitFeel.clear_shake()
+			HitFeel.shake_scale_changed.emit(HitFeel.shake_scale)
+
 
 func _ready() -> void:
 	load_story_data()

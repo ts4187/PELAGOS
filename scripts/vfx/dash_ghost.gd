@@ -8,10 +8,18 @@ var _age: float = 0.0
 var _start_alpha: float = 0.48
 
 
-func setup(pos: Vector2, tex: Texture2D, flip: bool, tint: Color, target_z: int = 4) -> void:
+func setup(pos: Vector2, tex: Texture2D, flip: bool, tint: Color, target_z: int = 4, src_region: Rect2 = Rect2(), src_scale: Vector2 = Vector2.ONE, src_rot: float = 0.0) -> void:
 	global_position = pos
 	texture = tex
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if src_region.size.x > 0.0 and src_region.size.y > 0.0:
+		region_enabled = true
+		region_rect = src_region
+	else:
+		region_enabled = false
 	flip_h = flip
+	scale = src_scale
+	rotation = src_rot
 	z_index = target_z
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD

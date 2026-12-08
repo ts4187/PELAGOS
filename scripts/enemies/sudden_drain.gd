@@ -24,6 +24,7 @@ var _telegraph_glint_played: bool = false
 var _death_ring_t: float = 0.0
 var _shards: Array[Dictionary] = []
 var _gothic_sprite: Sprite2D = null
+var _juice: AnimationJuice = AnimationJuice.new()
 
 @onready var contact_area: Area2D = $ContactArea
 
@@ -51,6 +52,7 @@ func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
 	_stun_timer = maxf(0.0, _stun_timer - delta)
+	_juice.step(delta)
 	_update_shards(delta)
 
 	if is_dead:
@@ -85,7 +87,7 @@ func _physics_process(delta: float) -> void:
 	var row := 2 if _telegraph_timer > 0.0 else 0
 	var windup_p := (1.0 - (_telegraph_timer / TELEGRAPH_TIME)) if _telegraph_timer > 0.0 else 0.0
 	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 7.0), _aim_dir.x < 0.0, _hit_flash > 0.0, false, false, _anim_time)
-	GothicEnemyVisual.apply_windup_vibration(_gothic_sprite, Vector2.ZERO, windup_p, _anim_time)
+	GothicEnemyVisual.apply_juice_to_sprite(_gothic_sprite, Vector2.ZERO, _juice, windup_p, _anim_time)
 	queue_redraw()
 
 
@@ -130,6 +132,7 @@ func apply_damage(amount: float, _is_heavy: bool) -> void:
 		return
 	hp = maxf(0.0, hp - amount)
 	_hit_flash = 0.06
+	GothicEnemyVisual.apply_hit_juice(_juice, -signf(_aim_dir.x) if absf(_aim_dir.x) > 0.01 else 1.0)
 	if hp <= 0.0:
 		_die()
 

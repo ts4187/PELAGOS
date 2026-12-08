@@ -26,6 +26,7 @@ var _anim_time: float = 0.0
 var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
 var _gothic_sprite: Sprite2D = null
+var _juice: AnimationJuice = AnimationJuice.new()
 
 @onready var contact_area: Area2D = $ContactArea
 
@@ -66,6 +67,7 @@ func _physics_process(delta: float) -> void:
 	_stagger_timer = maxf(0.0, _stagger_timer - delta)
 	_stun_timer = maxf(0.0, _stun_timer - delta)
 	_shield_shatter_timer = maxf(0.0, _shield_shatter_timer - delta)
+	_juice.step(delta)
 	_update_vfx(delta)
 
 	if is_dead:
@@ -91,6 +93,7 @@ func _physics_process(delta: float) -> void:
 
 	var row := 4 if (_stun_timer > 0.0 or _shield_shatter_timer > 0.0) else 1
 	GothicEnemyVisual.update_sprite(_gothic_sprite, 96, row, int(_anim_time * 6.0), _dir < 0, _hit_flash > 0.0, _stun_timer > 0.0, false, _anim_time)
+	GothicEnemyVisual.apply_juice_to_sprite(_gothic_sprite, Vector2(0.0, -40.0), _juice, 0.0, _anim_time)
 	queue_redraw()
 
 
@@ -139,6 +142,7 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 		return
 	hp = maxf(0.0, hp - amount)
 	_hit_flash = 0.06
+	GothicEnemyVisual.apply_hit_juice(_juice, float(-_dir))
 	if is_heavy:
 		_ripples.append({"pos": Vector2(0, -48), "r": 8.0, "max_r": 42.0, "life": 0.28, "max_life": 0.28})
 		HitFeel.trigger_hitstop(45, 100)

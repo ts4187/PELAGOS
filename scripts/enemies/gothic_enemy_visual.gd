@@ -103,6 +103,27 @@ static func apply_windup_vibration(spr: Sprite2D, base_offset: Vector2, progress
 		spr.position = Vector2(base_offset.x + compute_windup_vibration(progress, anim_time), base_offset.y)
 
 
+static func apply_hit_juice(juice: AnimationJuice, knock_dir_x: float = 1.0) -> void:
+	if juice == null:
+		return
+	var dir_sign := 1.0 if knock_dir_x >= 0.0 else -1.0
+	juice.trigger_squash(0.86, 1.16, 16.0)
+	juice.trigger_recoil(dir_sign * 3.0, 18.0)
+
+
+static func apply_juice_to_sprite(spr: Sprite2D, base_offset: Vector2, juice: AnimationJuice, windup_progress: float = 0.0, anim_time: float = 0.0) -> void:
+	if spr == null or juice == null:
+		return
+	var vib_x := compute_windup_vibration(windup_progress, anim_time) if windup_progress > 0.0 else 0.0
+	spr.scale = juice.current_scale
+	spr.rotation = juice.current_rot
+	spr.position = Vector2(base_offset.x + vib_x + juice.get_recoil_px(), base_offset.y + juice.bob_offset_y)
+	var mirror := spr.get_node_or_null("MirrorSprite") as Sprite2D
+	if mirror:
+		mirror.scale = Vector2(juice.current_scale.x, -0.65 * juice.current_scale.y)
+		mirror.rotation = -juice.current_rot
+
+
 static func draw_cross_glint(canvas: Node2D, pos: Vector2, progress: float, col: Color = Color("FFE4A8")) -> void:
 	# 4-way crisp pixel cross-star glint (pure white core + warm gold outer, 0% neon)
 	var p := clampf(progress, 0.0, 1.0)
