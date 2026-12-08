@@ -1,0 +1,140 @@
+{
+  "source_blend": "art_src/blend/npc_cast.blend",
+  "sprite_sheet": "assets/sprites/npcs_gothic/npc_marina_sheet.png",
+  "resolution": {
+    "width": 64,
+    "height": 64
+  },
+  "origin": "top_left",
+  "sheet_layout": {
+    "cols": 4,
+    "rows": 1,
+    "size": [
+      256,
+      64
+    ]
+  },
+  "render_settings": {
+    "engine": "BLENDER_EEVEE",
+    "filter_size": 0.009999999776482582,
+    "view_transform": "Standard",
+    "camera_type": "ORTHO",
+    "ortho_scale": 2.559999942779541
+  },
+  "actions": {
+    "idle": [
+      {
+        "row": 0,
+        "col": 0,
+        "frame": 1,
+        "pivots": {
+          "Ground_Center": {
+            "x": 32,
+            "y": 60,
+            "x_float": 32.0,
+            "y_float": 60.0,
+            "depth": 10.0
+          },
+          "Scroll_Hands": {
+            "x": 41,
+            "y": 31,
+            "x_float": 40.563,
+            "y_float": 31.403,
+            "depth": 9.94
+          },
+          "Head": {
+            "x": 30,
+            "y": 22,
+            "x_float": 29.901,
+            "y_float": 21.524,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 1,
+        "frame": 2,
+        "pivots": {
+          "Ground_Center": {
+            "x": 32,
+            "y": 60,
+            "x_float": 32.0,
+            "y_float": 60.0,
+            "depth": 10.0
+          },
+          "Scroll_Hands": {
+            "x": 41,
+            "y": 27,
+            "x_float": 41.313,
+            "y_float": 27.1,
+            "depth": 9.94
+          },
+          "Head": {
+            "x": 29,
+            "y": 19,
+            "x_float": 28.897,
+            "y_float": 19.49,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 2,
+        "frame": 3,
+        "pivots": {
+          "Ground_Center": {
+            "x": 32,
+            "y": 60,
+            "x_float": 32.0,
+            "y_float": 60.0,
+            "depth": 10.0
+          },
+          "Scroll_Hands": {
+            "x": 42,
+            "y": 25,
+            "x_float": 41.624,
+            "y_float": 25.381,
+            "depth": 9.94
+          },
+          "Head": {
+            "x": 28,
+            "y": 19,
+            "x_float": 28.496,
+            "y_float": 18.75,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 3,
+        "frame": 4,
+        "pivots": {
+          "Ground_Center": {
+            "x": 32,
+            "y": 60,
+            "x_float": 32.0,
+            "y_float": 60.0,
+            "depth": 10.0
+          },
+          "Scroll_Hands": {
+            "x": 41,
+            "y": 30,
+            "x_float": 41.0,
+            "y_float": 29.5,
+            "depth": 9.94
+          },
+          "Head": {
+            "x": 30,
+            "y": 21,
+            "x_float": 29.5,
+            "y_float": 20.5,
+            "depth": 10.0
+          }
+        }
+      }
+    ]
+  }
+}

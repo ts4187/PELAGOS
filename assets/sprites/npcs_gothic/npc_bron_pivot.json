@@ -1,0 +1,238 @@
+{
+  "source_blend": "art_src/blend/npc_cast.blend",
+  "sprite_sheet": "assets/sprites/npcs_gothic/npc_bron_sheet.png",
+  "resolution": {
+    "width": 96,
+    "height": 80
+  },
+  "origin": "top_left",
+  "sheet_layout": {
+    "cols": 6,
+    "rows": 1,
+    "size": [
+      576,
+      80
+    ]
+  },
+  "render_settings": {
+    "engine": "BLENDER_EEVEE",
+    "filter_size": 0.009999999776482582,
+    "view_transform": "Standard",
+    "camera_type": "ORTHO",
+    "ortho_scale": 3.8399999141693115
+  },
+  "actions": {
+    "forge_loop": [
+      {
+        "row": 0,
+        "col": 0,
+        "frame": 1,
+        "pivots": {
+          "Ground_Center": {
+            "x": 48,
+            "y": 76,
+            "x_float": 48.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Hand_R": {
+            "x": 47,
+            "y": 32,
+            "x_float": 46.599,
+            "y_float": 32.053,
+            "depth": 9.56
+          },
+          "Anvil_Hit": {
+            "x": 67,
+            "y": 51,
+            "x_float": 67.0,
+            "y_float": 50.5,
+            "depth": 10.0
+          },
+          "Head": {
+            "x": 34,
+            "y": 30,
+            "x_float": 34.318,
+            "y_float": 30.405,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 1,
+        "frame": 2,
+        "pivots": {
+          "Ground_Center": {
+            "x": 48,
+            "y": 76,
+            "x_float": 48.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Hand_R": {
+            "x": 35,
+            "y": 21,
+            "x_float": 34.836,
+            "y_float": 21.402,
+            "depth": 9.56
+          },
+          "Anvil_Hit": {
+            "x": 67,
+            "y": 51,
+            "x_float": 67.0,
+            "y_float": 50.5,
+            "depth": 10.0
+          },
+          "Head": {
+            "x": 29,
+            "y": 30,
+            "x_float": 29.47,
+            "y_float": 29.742,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 2,
+        "frame": 3,
+        "pivots": {
+          "Ground_Center": {
+            "x": 48,
+            "y": 76,
+            "x_float": 48.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Hand_R": {
+            "x": 49,
+            "y": 39,
+            "x_float": 49.46,
+            "y_float": 38.955,
+            "depth": 9.56
+          },
+          "Anvil_Hit": {
+            "x": 67,
+            "y": 51,
+            "x_float": 67.0,
+            "y_float": 50.5,
+            "depth": 10.0
+          },
+          "Head": {
+            "x": 39,
+            "y": 30,
+            "x_float": 39.21,
+            "y_float": 30.399,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 3,
+        "frame": 4,
+        "pivots": {
+          "Ground_Center": {
+            "x": 48,
+            "y": 76,
+            "x_float": 48.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Hand_R": {
+            "x": 47,
+            "y": 47,
+            "x_float": 46.531,
+            "y_float": 47.421,
+            "depth": 9.56
+          },
+          "Anvil_Hit": {
+            "x": 67,
+            "y": 51,
+            "x_float": 67.0,
+            "y_float": 50.5,
+            "depth": 10.0
+          },
+          "Head": {
+            "x": 43,
+            "y": 33,
+            "x_float": 43.367,
+            "y_float": 33.313,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 4,
+        "frame": 5,
+        "pivots": {
+          "Ground_Center": {
+            "x": 48,
+            "y": 76,
+            "x_float": 48.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Hand_R": {
+            "x": 48,
+            "y": 43,
+            "x_float": 48.085,
+            "y_float": 43.256,
+            "depth": 9.56
+          },
+          "Anvil_Hit": {
+            "x": 67,
+            "y": 51,
+            "x_float": 67.0,
+            "y_float": 50.5,
+            "depth": 10.0
+          },
+          "Head": {
+            "x": 40,
+            "y": 32,
+            "x_float": 40.288,
+            "y_float": 31.713,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 5,
+        "frame": 6,
+        "pivots": {
+          "Ground_Center": {
+            "x": 48,
+            "y": 76,
+            "x_float": 48.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Hand_R": {
+            "x": 47,
+            "y": 40,
+            "x_float": 46.919,
+            "y_float": 39.523,
+            "depth": 9.56
+          },
+          "Anvil_Hit": {
+            "x": 67,
+            "y": 51,
+            "x_float": 67.0,
+            "y_float": 50.5,
+            "depth": 10.0
+          },
+          "Head": {
+            "x": 37,
+            "y": 31,
+            "x_float": 36.557,
+            "y_float": 30.571,
+            "depth": 10.0
+          }
+        }
+      }
+    ]
+  }
+}
