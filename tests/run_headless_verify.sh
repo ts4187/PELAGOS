@@ -32,3 +32,4 @@ fi
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase5_1_pelagos.gd
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase5_2_combat_fsm.gd
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase5_2c_animation_juice.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase5_2b_map_and_combat.gd

@@ -19,11 +19,20 @@ const JUMP_VELOCITY := -645.0        # ~140px max jump height
 const JUMP_CUT_MULTIPLIER := 0.45    # Variable jump cut on release
 const COYOTE_TIME := 0.10
 const JUMP_BUFFER_TIME := 0.10
+const GLIDE_MAX_FALL_SPEED := 75.0   # Jellyfish Glide max descent speed (Phase 5-2b)
 
-# Wave Dash (invulnerable through enemy bullets)
+# Wave Dash / Tide Dash (invulnerable through enemy bullets)
 const DASH_SPEED := 1200.0           # 180px over 0.15s
 const DASH_DURATION := 0.15
 const DASH_COOLDOWN := 0.45
+
+# Hollow Knight 4-Button Combat (Phase 5-2b)
+const CHARGE_HOLD_DURATION := 0.65
+const CHARGE_DAMAGE_MULT := 1.8
+const CHARGE_REACH_MULT := 1.35
+const RESONANCE_HOLD_THRESHOLD := 0.22
+const ABYSSAL_DIVE_SPEED := 780.0
+const ABYSSAL_DIVE_INVULN := 0.25
 
 # Air Leap (double jump, Zone 2) & Pulse Echo (wall slide + wall jump, Zone 3)
 const AIR_LEAP_VELOCITY := -590.0
@@ -71,6 +80,7 @@ const FEET_PIVOT_DIST := 26.0
 const CHARGE_HITSTOP_MS := 55
 
 signal rare_idle_triggered()
+signal resonance_spell_cast(spell_id: String)
 
 const SLASH_EFFECT_SCENE := preload("res://scenes/vfx/SlashEffect.tscn")
 const DASH_GHOST_SCENE := preload("res://scenes/vfx/DashGhost.tscn")
@@ -130,6 +140,14 @@ var _lantern_aura: Node2D = null
 var _juice: AnimationJuice = AnimationJuice.new()
 var _run_lean: float = 0.0
 var _melee_is_charged: bool = false
+var _is_gliding: bool = false
+var _melee_charge_timer: float = 0.0
+var _charge_ready: bool = false
+var _resonance_holding: bool = false
+var _resonance_hold_timer: float = 0.0
+var _is_diving_slam: bool = false
+var _geyser_vfx_timer: float = 0.0
+var last_cast_spell: String = ""
 
 @onready var melee_area: Area2D = $MeleeArea
 @onready var melee_shape: CollisionShape2D = $MeleeArea/CollisionShape2D
@@ -287,6 +305,131 @@ func get_current_anim_state() -> String:
 
 func get_animation_juice() -> AnimationJuice:
 	return _juice
+
+
+func is_gliding() -> bool:
+	return _is_gliding
+
+
+func is_charge_ready() -> bool:
+	return _charge_ready
+
+
+func try_mid_combat_weapon_swap(slot_index: int) -> bool:
+	# Silksong rule (Phase 5-2b): mid-combat 1~5 / Q~E hot-swap is strictly locked outside benches.
+	if not GameState.is_at_bench:
+		return false
+	if slot_index >= 0 and slot_index < WeaponData.WEAPON_ORDER.size():
+		return GameState.equip_weapon(WeaponData.WEAPON_ORDER[slot_index])
+	return false
+
+
+func trigger_charged_strike(forced_dir: Vector2 = Vector2.ZERO) -> void:
+	_melee_cd_timer = 0.0
+	_charge_ready = false
+	_melee_charge_timer = 0.0
+	_start_melee(forced_dir, true)
+	HitFeel.trigger_shake(4.0, 0.12, Vector2(float(facing) * 3.0, 0.0))
+
+
+func cast_resonance_spell(dir_override: Vector2 = Vector2.ZERO) -> String:
+	if not GameState.consume_energy(FOCUS_ENERGY_COST):
+		return ""
+	var chosen_dir := dir_override
+	if chosen_dir == Vector2.ZERO:
+		if Input.is_action_pressed("move_up"):
+			chosen_dir = Vector2.UP
+		elif not is_on_floor() and Input.is_action_pressed("move_down"):
+			chosen_dir = Vector2.DOWN
+		else:
+			chosen_dir = Vector2(float(facing), 0.0)
+
+	var spell_id := "tide_wave"
+	if chosen_dir == Vector2.UP:
+		spell_id = "whale_geyser"
+		_cast_whale_geyser()
+	elif chosen_dir == Vector2.DOWN:
+		spell_id = "abyssal_dive"
+		_cast_abyssal_dive()
+	else:
+		spell_id = "tide_wave"
+		_cast_tide_wave()
+
+	last_cast_spell = spell_id
+	resonance_spell_cast.emit(spell_id)
+	return spell_id
+
+
+func _cast_tide_wave() -> void:
+	_shoot_cd_timer = SHOOT_COOLDOWN
+	_shoot_anim_timer = SHOOT_ANIM_DURATION
+	_muzzle_flash_timer = 0.08
+	var dir := Vector2(float(facing), 0.0)
+	_juice.trigger_squash(1.16, 0.88, 14.0)
+	BulletPool.spawn(
+		global_position + dir * 24.0 + Vector2(0.0, -4.0),
+		dir * 760.0,
+		28.0,
+		9.0,
+		Color("54E8D0"),
+		true,
+		4.0,
+		true
+	)
+	_spawn_ripple_ring(global_position + dir * 18.0, 0.20, 0.85, 0.22, Color("54E8D0"))
+	_play_sfx("lantern_shot", 0.04, 1.0)
+	HitFeel.trigger_shake(2.5, 0.08, -dir * 3.0)
+
+
+func _cast_whale_geyser() -> void:
+	_shoot_anim_timer = 0.22
+	_geyser_vfx_timer = 0.28
+	_juice.trigger_squash(0.84, 1.22, 14.0)
+	_spawn_ripple_ring(global_position + Vector2(0.0, -32.0), 0.26, 1.35, 0.28, Color("54E8D0"))
+	_spawn_ripple_ring(global_position + Vector2(0.0, -96.0), 0.22, 1.15, 0.28, Color("F4FCFD"))
+	for i in range(3):
+		var sx := (float(i) - 1.0) * 14.0
+		BulletPool.spawn(global_position + Vector2(sx, -16.0), Vector2(0.0, -680.0), 14.0, 7.5, Color("54E8D0"), true, 0.45, true)
+	var host := get_parent()
+	if host:
+		for child in host.get_children():
+			if child == self or not (child is Node2D):
+				continue
+			if child.has_method("apply_damage"):
+				var delta_p: Vector2 = (child as Node2D).global_position - global_position
+				if absf(delta_p.x) <= 52.0 and delta_p.y <= 16.0 and delta_p.y >= -190.0:
+					child.apply_damage(34.0, true)
+	_play_sfx("focus_complete", 0.03, 1.0, 1.18)
+	HitFeel.trigger_shake(3.5, 0.12, Vector2(0.0, -3.5))
+
+
+func _cast_abyssal_dive() -> void:
+	_invuln_timer = maxf(_invuln_timer, ABYSSAL_DIVE_INVULN)
+	_is_diving_slam = true
+	_is_gliding = false
+	velocity = Vector2(0.0, ABYSSAL_DIVE_SPEED)
+	_juice.trigger_squash(0.82, 1.24, 14.0)
+	_play_sfx("dash_wave", 0.04, 1.0, 0.78)
+	if is_on_floor():
+		_trigger_abyssal_dive_impact()
+
+
+func _trigger_abyssal_dive_impact() -> void:
+	_is_diving_slam = false
+	_juice.trigger_squash(1.26, 0.76, 14.0)
+	_spawn_water_land_splash(global_position + Vector2(0.0, 18.0))
+	_spawn_ripple_ring(global_position + Vector2(0.0, 14.0), 0.35, 1.95, 0.30, Color("54E8D0"))
+	BulletPool.spawn(global_position + Vector2(-20.0, 6.0), Vector2(-520.0, 0.0), 22.0, 8.5, Color("54E8D0"), true, 0.55, true)
+	BulletPool.spawn(global_position + Vector2(20.0, 6.0), Vector2(520.0, 0.0), 22.0, 8.5, Color("54E8D0"), true, 0.55, true)
+	var host := get_parent()
+	if host:
+		for child in host.get_children():
+			if child == self or not (child is Node2D):
+				continue
+			if child.has_method("apply_damage") and (child as Node2D).global_position.distance_to(global_position) <= 132.0:
+				child.apply_damage(42.0, true)
+	_play_sfx("wpn_hammer_slam", 0.04, 1.0)
+	HitFeel.trigger_shake(5.5, 0.16, Vector2(0.0, 5.0))
 
 
 func get_hand_r_slash_offset(dir: Vector2, reach_mult: float) -> Vector2:
@@ -720,13 +863,8 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 
-	# Quick weapon swap (Q / E)
-	if Input.is_action_just_pressed("swap_weapon_next"):
-		GameState.cycle_weapon(1)
-		_play_sfx("ui_move", 0.04, -3.0)
-	elif Input.is_action_just_pressed("swap_weapon_prev"):
-		GameState.cycle_weapon(-1)
-		_play_sfx("ui_move", 0.04, -3.0)
+	# Silksong bench-only rule (Phase 5-2b): mid-combat weapon hot-swap is disabled outside benches.
+	# Bench interaction also accepts E (swap_weapon_next) or Up when standing at a Deep-Sea Bench.
 
 	var input_x := Input.get_axis("move_left", "move_right")
 	if input_x != 0.0 and _dash_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
@@ -737,12 +875,26 @@ func _physics_process(delta: float) -> void:
 		_coyote_timer = COYOTE_TIME
 		_air_leaps_left = 1
 		_is_wall_sliding = false
+		_is_gliding = false
 	if Input.is_action_just_pressed("jump"):
 		_jump_buffer_timer = JUMP_BUFFER_TIME
 
-	# Focus Heal (hold while grounded and standing)
+	# Button 3 (C / K): Hold >= 0.22s -> Focus Heal (0.80s); Short tap < 0.22s -> 3-way Resonance Spell
+	if Input.is_action_just_pressed("shoot"):
+		_resonance_holding = true
+		_resonance_hold_timer = 0.0
+	if _resonance_holding and Input.is_action_pressed("shoot"):
+		_resonance_hold_timer += delta
+	if _resonance_holding and Input.is_action_just_released("shoot"):
+		if _resonance_hold_timer < RESONANCE_HOLD_THRESHOLD:
+			cast_resonance_spell()
+		_resonance_holding = false
+		_resonance_hold_timer = 0.0
+
+	# Focus Heal (F key OR holding C/K >= 0.22s while grounded)
 	var focus_req := get_focus_duration()
-	if Input.is_action_pressed("focus_heal") and is_on_floor() and _dash_timer <= 0.0 and GameState.hp < GameState.max_hp and GameState.energy >= FOCUS_ENERGY_COST:
+	var holding_focus := Input.is_action_pressed("focus_heal") or (_resonance_holding and _resonance_hold_timer >= RESONANCE_HOLD_THRESHOLD)
+	if holding_focus and is_on_floor() and _dash_timer <= 0.0 and GameState.hp < GameState.max_hp and GameState.energy >= FOCUS_ENERGY_COST:
 		_focus_timer += delta
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 		if _focus_timer >= focus_req:
@@ -756,18 +908,20 @@ func _physics_process(delta: float) -> void:
 	else:
 		_focus_timer = 0.0
 
-	# Bench Rest (press Up near bench)
-	if _near_bench and Input.is_action_just_pressed("move_up") and is_on_floor():
+	# Bench Rest (press Up or E near Deep-Sea Bench)
+	if _near_bench and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("swap_weapon_next")) and is_on_floor():
 		GameState.rest_at_bench(_bench_room_id)
 		HitFeel.trigger_shake(1.5, 0.08)
 		bench_interact_requested.emit(_bench_room_id)
 
-	# Wave Dash
-	if Input.is_action_just_pressed("dash") and GameState.abilities.get("wave_dash", false) and _dash_cd_timer <= 0.0:
+	# Button 4 (Shift / L): Tide Dash (locked until Nautilarch defeated -> has_tide_dash == true)
+	var can_dash := GameState.has_tide_dash or bool(GameState.abilities.get("wave_dash", false))
+	if Input.is_action_just_pressed("dash") and can_dash and _dash_cd_timer <= 0.0:
 		_dash_timer = DASH_DURATION
 		_dash_cd_timer = DASH_COOLDOWN
 		_dash_ghost_timer = 0.0
 		_dash_ghost_count = 0
+		_is_gliding = false
 		velocity = Vector2(facing * DASH_SPEED, 0.0)
 		_juice.trigger_squash(1.26, 0.78, 14.0)
 		_juice.trigger_tilt(float(facing) * deg_to_rad(7.0), 16.0)
@@ -777,6 +931,10 @@ func _physics_process(delta: float) -> void:
 	if _dash_timer > 0.0:
 		velocity.y = 0.0
 		_is_wall_sliding = false
+	elif _is_diving_slam:
+		velocity.x = 0.0
+		velocity.y = ABYSSAL_DIVE_SPEED
+		_is_gliding = false
 	else:
 		# Horizontal movement (locked briefly during wall jump)
 		if _focus_timer <= 0.0 and _wall_jump_lock_timer <= 0.0:
@@ -787,7 +945,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity.x = move_toward(velocity.x, 0.0, decel * delta)
 
-		# Gravity & Pulse Echo Wall Slide
+		# Gravity, Jellyfish Glide (Button 1 hold in mid-air), & Pulse Echo Wall Slide
 		var wall_n := get_wall_normal()
 		var pressing_into_wall := input_x != 0.0 and signf(input_x) == -signf(wall_n.x)
 		_is_wall_sliding = (
@@ -796,8 +954,10 @@ func _physics_process(delta: float) -> void:
 			and bool(GameState.abilities.get("pulse_echo", false))
 			and (pressing_into_wall or velocity.y > 0.0)
 		)
+		var can_glide := GameState.has_jellyfish_glide or bool(GameState.abilities.get("light_glide", false))
+		_is_gliding = not is_on_floor() and velocity.y > 0.0 and Input.is_action_pressed("jump") and can_glide and not _is_wall_sliding
 		if not is_on_floor():
-			var fall_cap := MAX_WALL_SLIDE_SPEED if _is_wall_sliding else MAX_FALL_SPEED
+			var fall_cap := MAX_WALL_SLIDE_SPEED if _is_wall_sliding else (GLIDE_MAX_FALL_SPEED if _is_gliding else MAX_FALL_SPEED)
 			velocity.y = minf(fall_cap, velocity.y + GRAVITY * delta)
 
 		if is_on_floor() or velocity.y >= 0.0:
@@ -822,13 +982,20 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_released("jump") and velocity.y < 0.0 and not _is_pogo_bounce:
 			velocity.y *= JUMP_CUT_MULTIPLIER
 
-	# Melee Slash (4-directional + downward pogo)
+	# Button 2 (X / J): 4-way Melee + 0.65s Hold Charge Strike
 	if Input.is_action_just_pressed("melee") and _melee_cd_timer <= 0.0:
 		_start_melee()
-
-	# Ranged Light Shot (Hybrid)
-	if Input.is_action_just_pressed("shoot") and _shoot_cd_timer <= 0.0:
-		_fire_light_shot()
+		_melee_charge_timer = 0.0
+		_charge_ready = false
+	elif Input.is_action_pressed("melee"):
+		_melee_charge_timer += delta
+		if _melee_charge_timer >= CHARGE_HOLD_DURATION:
+			_charge_ready = true
+	elif Input.is_action_just_released("melee"):
+		if _charge_ready:
+			trigger_charged_strike()
+		_melee_charge_timer = 0.0
+		_charge_ready = false
 
 	if _melee_active_timer > 0.0:
 		_check_melee_hits()
@@ -837,6 +1004,8 @@ func _physics_process(delta: float) -> void:
 
 	# Footstep cadence on floor
 	var now_on_floor := is_on_floor()
+	if _is_diving_slam and now_on_floor:
+		_trigger_abyssal_dive_impact()
 	if now_on_floor and absf(velocity.x) > 60.0 and _dash_timer <= 0.0:
 		_footstep_timer -= delta
 		if _footstep_timer <= 0.0:
@@ -932,6 +1101,7 @@ func _tick_timers(delta: float) -> void:
 	_hurt_anim_timer = maxf(0.0, _hurt_anim_timer - delta)
 	_land_timer = maxf(0.0, _land_timer - delta)
 	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
+	_geyser_vfx_timer = maxf(0.0, _geyser_vfx_timer - delta)
 	if _idle_variant_timer > 0.0:
 		_idle_variant_timer = maxf(0.0, _idle_variant_timer - delta)
 		if _idle_variant_timer <= 0.0:
@@ -1178,3 +1348,27 @@ func _draw() -> void:
 	# Muzzle flash
 	if _muzzle_flash_timer > 0.0:
 		draw_circle(Vector2(facing * 20.0, -4.0), 8.0, Color(0.75, 0.98, 1.0, 0.85))
+
+	# Jellyfish Glide bioluminescent pixel canopy (Button 1 airborne hold after Pelagia)
+	if _is_gliding:
+		var ink := Color("040608")
+		var rim := Color("54E8D0")
+		var dome := Color("BFE8EC")
+		var cy := -38.0 + roundf(sin(_bob_time * 8.0) * 1.0)
+		draw_rect(Rect2(-15.0, cy - 8.0, 30.0, 10.0), ink)
+		draw_rect(Rect2(-13.0, cy - 7.0, 26.0, 8.0), rim)
+		draw_rect(Rect2(-10.0, cy - 6.0, 20.0, 5.0), dome)
+		for tx in [-9.0, -3.0, 3.0, 9.0]:
+			draw_rect(Rect2(tx - 1.0, cy + 2.0, 2.0, 8.0), rim)
+
+	# Charge Strike ready golden aura (0.65s hold on X/J)
+	if _charge_ready:
+		var cp := 1.0 + sin(_bob_time * 18.0) * 0.12
+		draw_arc(Vector2(float(facing) * 10.0, -4.0), 14.0 * cp, 0.0, TAU, 16, Color("FFD27D"), 2.0, false)
+
+	# Whale Geyser 2-stage vertical cyan resonance pillar (C/K + Up)
+	if _geyser_vfx_timer > 0.0:
+		var gp := _geyser_vfx_timer / 0.28
+		var col_w := roundf(lerpf(14.0, 44.0, 1.0 - gp))
+		draw_rect(Rect2(-col_w * 0.5, -184.0, col_w, 180.0), Color(0.329, 0.910, 0.816, 0.65 * gp))
+		draw_rect(Rect2(-col_w * 0.25, -184.0, col_w * 0.5, 180.0), Color(0.957, 0.988, 0.992, 0.88 * gp))

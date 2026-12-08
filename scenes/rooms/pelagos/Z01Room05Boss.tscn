@@ -1,0 +1,125 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/rooms/pelagos_room_base.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MinimalHud.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/WaveBoss.tscn" id="4"]
+
+[sub_resource type="RectangleShape2D" id="1"]
+size = Vector2(1280, 140)
+
+[sub_resource type="RectangleShape2D" id="2"]
+size = Vector2(40, 720)
+
+[sub_resource type="RectangleShape2D" id="3"]
+size = Vector2(36, 200)
+
+[sub_resource type="RectangleShape2D" id="4"]
+size = Vector2(140, 36)
+
+[sub_resource type="RectangleShape2D" id="5"]
+size = Vector2(160, 12)
+
+[node name="Z01Room05Boss" type="Node2D"]
+script = ExtResource("1")
+room_id = "z01_05"
+chapter_number = 1
+pelagos_zone_key = "z01"
+room_width = 1280
+room_height = 720
+is_boss_room = true
+boss_id = "z01_nautilarch"
+left_target_room = "z01_04"
+left_target_spawn = "FromRight"
+bottom_target_room = "z01_06"
+bottom_target_spawn = "FromTop"
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="DefaultSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(180, 540)
+
+[node name="FromLeft" type="Marker2D" parent="Spawns"]
+position = Vector2(120, 540)
+
+[node name="FromRight" type="Marker2D" parent="Spawns"]
+position = Vector2(1160, 540)
+
+[node name="FromTop" type="Marker2D" parent="Spawns"]
+position = Vector2(640, 260)
+
+[node name="FromBottom" type="Marker2D" parent="Spawns"]
+position = Vector2(640, 520)
+
+[node name="BenchSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(220, 540)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(640, 655)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("1")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+position = Vector2(-20, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+shape = SubResource("2")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+position = Vector2(1300, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+shape = SubResource("2")
+
+[node name="LeftBarrier" type="StaticBody2D" parent="."]
+position = Vector2(16, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftBarrier"]
+shape = SubResource("2")
+
+[node name="Platform1" type="StaticBody2D" parent="."]
+position = Vector2(340, 475)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platform1"]
+shape = SubResource("5")
+one_way_collision = true
+
+[node name="LeftExit" type="Area2D" parent="."]
+position = Vector2(18, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftExit"]
+shape = SubResource("3")
+
+[node name="BottomExit" type="Area2D" parent="."]
+position = Vector2(640, 610)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BottomExit"]
+shape = SubResource("4")
+
+[node name="WaveBoss" parent="." instance=ExtResource("4")]
+position = Vector2(980, 465)
+player_path = NodePath("../Player")
+
+[node name="Player" parent="." instance=ExtResource("2")]
+z_index = 5
+position = Vector2(180, 540)
+
+[node name="MinimalHud" parent="." instance=ExtResource("3")]

@@ -273,7 +273,7 @@ func _start_slot(slot_num: int) -> void:
 	else:
 		GameState.start_new_journey(slot_num)
 		GameState.save_game(slot_num)
-		RoomManager.change_room("ch01_01", "DefaultSpawn")
+		RoomManager.change_room(GameState.respawn_room_id, "DefaultSpawn")
 
 
 func _activate_selected() -> void:

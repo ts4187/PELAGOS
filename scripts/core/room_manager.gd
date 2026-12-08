@@ -4,6 +4,24 @@ extends Node
 ## BulletPool cleanup, and automatic Camera2D boundary limits.
 
 const ROOM_SCENES := {
+	# === PELAGOS Phase 5-2b: 4-Zone 16-Room Non-Linear Ant-Nest ===
+	"z00_01": "res://scenes/rooms/pelagos/Z00Room01Dock.tscn",
+	"z00_02": "res://scenes/rooms/pelagos/Z00Room02Well.tscn",
+	"z01_01": "res://scenes/rooms/pelagos/Z01Room01Plaza.tscn",
+	"z01_02": "res://scenes/rooms/pelagos/Z01Room02Hub.tscn",
+	"z01_03": "res://scenes/rooms/pelagos/Z01Room03Shelter.tscn",
+	"z01_04": "res://scenes/rooms/pelagos/Z01Room04Sluice.tscn",
+	"z01_05": "res://scenes/rooms/pelagos/Z01Room05Boss.tscn",
+	"z01_06": "res://scenes/rooms/pelagos/Z01Room06Return.tscn",
+	"z04_01": "res://scenes/rooms/pelagos/Z04Room01Gate.tscn",
+	"z04_02": "res://scenes/rooms/pelagos/Z04Room02Canopy.tscn",
+	"z04_03": "res://scenes/rooms/pelagos/Z04Room03Bench.tscn",
+	"z04_04": "res://scenes/rooms/pelagos/Z04Room04Boss.tscn",
+	"z05_01": "res://scenes/rooms/pelagos/Z05Room01Descent.tscn",
+	"z05_02": "res://scenes/rooms/pelagos/Z05Room02Lab.tscn",
+	"z05_03": "res://scenes/rooms/pelagos/Z05Room03Antechamber.tscn",
+	"z05_04": "res://scenes/rooms/pelagos/Z05Room04Boss.tscn",
+	# === Legacy Ch01-Ch03 Vertical Slice Rooms (backward compatibility) ===
 	"ch01_01": "res://scenes/rooms/Ch01Room01Entrance.tscn",
 	"ch01_02": "res://scenes/rooms/Ch01Room02Practice.tscn",
 	"ch01_03": "res://scenes/rooms/Ch01Room03Bench.tscn",
@@ -102,7 +120,7 @@ func respawn_player(instant: bool = false) -> void:
 	GameState.reset_run_stats()
 	var target_room := GameState.respawn_room_id
 	if not ROOM_SCENES.has(target_room):
-		target_room = "ch01_01"
+		target_room = "z00_01"
 	var target_spawn := GameState.respawn_spawn_name
 	if target_spawn == "":
 		target_spawn = "DefaultSpawn"

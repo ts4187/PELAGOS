@@ -18,11 +18,13 @@ signal charm_changed(charm_id: String, enabled: bool)
 signal equipment_changed(slot_type: String, item_id: String)
 signal ability_unlocked(ability_id: String)
 signal room_visited(room_id: String)
+signal seal_unlocked(seal_id: String)
+signal shortcut_opened(shortcut_id: String)
 
 const LEGACY_SAVE_PATH := "user://memory_lanes_save.json"
 const SAVE_SLOT_PREFIX := "user://save_slot_"
 const SETTINGS_PATH := "user://settings.json"
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const MAX_SLOTS := 3
 const MAX_CHARM_SLOTS_CAP := 8
 const STORY_KO_PATH := "res://data/story/season1_ko.json"
@@ -90,11 +92,18 @@ var energy: float = 33.0
 var max_charm_slots: int = 3
 
 var abilities := {
-	"wave_dash": false,    # Unlocked in Zone 1 Boss
+	"wave_dash": false,    # Unlocked in Zone 1 Boss (Nautilarch -> has_tide_dash)
 	"air_leap": false,     # Unlocked in Zone 2 Boss
 	"pulse_echo": false,   # Unlocked in Zone 3 Boss
-	"light_glide": false,  # Unlocked in Zone 6
+	"light_glide": false,  # Unlocked in Zone 5 Boss (Pelagia -> has_jellyfish_glide)
 }
+
+# Phase 5-2b permanent PELAGOS progression flags
+var has_tide_dash: bool = false
+var has_jellyfish_glide: bool = false
+var unlocked_seals: Array[String] = []
+var opened_shortcuts: Array[String] = []
+var is_at_bench: bool = false
 
 var unlocked_charms := {
 	"long_wave": false,
@@ -118,11 +127,17 @@ var boss_defeated := {
 	"ch_01_wave": false,
 	"ch_02_clock": false,
 	"ch_03_signal": false,
+	"z01_nautilarch": false,
+	"z04_coralia_1": false,
+	"z05_pelagia": false,
 }
 var boss_intro_seen := {
 	"ch_01_wave": false,
 	"ch_02_clock": false,
 	"ch_03_signal": false,
+	"z01_nautilarch": false,
+	"z04_coralia_1": false,
+	"z05_pelagia": false,
 }
 var cutscenes_seen: Array[String] = []
 
@@ -137,9 +152,9 @@ var read_memory_pages: Array[String] = []
 var visited_rooms: Array[String] = []
 var broken_walls: Array[String] = []
 var slot_expansions: Array[String] = []
-var respawn_room_id: String = "ch01_01"
+var respawn_room_id: String = "z00_01"
 var respawn_spawn_name: String = "DefaultSpawn"
-var current_room_id: String = "ch01_01"
+var current_room_id: String = "z00_01"
 var master_volume: float = 1.0
 var bgm_volume: float = 0.85
 var sfx_volume: float = 1.0
@@ -191,6 +206,34 @@ func get_pelagos_zone(chapter_index: int) -> Dictionary:
 		var key := "ch%02d" % clampi(chapter_index, 1, 3)
 		if (zones as Dictionary).has(key):
 			return (zones as Dictionary)[key] as Dictionary
+	return {}
+
+
+func get_pelagos_zone_by_id(zone_key: String) -> Dictionary:
+	var zones: Variant = pelagos_lore.get("zones", {})
+	if zones is Dictionary and (zones as Dictionary).has(zone_key):
+		return (zones as Dictionary)[zone_key] as Dictionary
+	return {}
+
+
+func get_pelagos_tablet(tablet_id: String) -> Dictionary:
+	var tablets: Variant = pelagos_lore.get("tablets", {})
+	if tablets is Dictionary and (tablets as Dictionary).has(tablet_id):
+		return (tablets as Dictionary)[tablet_id] as Dictionary
+	return {}
+
+
+func get_pelagos_npc(npc_id: String) -> Dictionary:
+	var npcs: Variant = pelagos_lore.get("npcs", {})
+	if npcs is Dictionary and (npcs as Dictionary).has(npc_id):
+		return (npcs as Dictionary)[npc_id] as Dictionary
+	return {}
+
+
+func get_pelagos_boss_lore(boss_key: String) -> Dictionary:
+	var bosses: Variant = pelagos_lore.get("bosses", {})
+	if bosses is Dictionary and (bosses as Dictionary).has(boss_key):
+		return (bosses as Dictionary)[boss_key] as Dictionary
 	return {}
 
 
@@ -306,9 +349,15 @@ func get_slot_summary(slot: int) -> Dictionary:
 	for v in saved_unlocked.values():
 		if bool(v):
 			charm_count += 1
-	var room_id := str(parsed.get("respawn_room_id", "ch01_01"))
-	var zone_name := "1구역 · 깨진 유리 돔"
-	if room_id.begins_with("ch02"):
+	var room_id := str(parsed.get("respawn_room_id", "z00_01"))
+	var zone_name := "0구역 · 등대 항구"
+	if room_id.begins_with("z01") or room_id.begins_with("ch01"):
+		zone_name = "1구역 · 깨진 유리 돔"
+	elif room_id.begins_with("z04"):
+		zone_name = "4구역 · 진주 해초 온실"
+	elif room_id.begins_with("z05"):
+		zone_name = "5구역 · 안개 해파리 협곡"
+	elif room_id.begins_with("ch02"):
 		zone_name = "2구역 · 발광 산호 정원"
 	elif room_id.begins_with("ch03"):
 		zone_name = "3구역 · 거대 고래 뼈 묘지"
@@ -345,6 +394,11 @@ func start_new_journey(slot: int = -1) -> void:
 		"pulse_echo": false,
 		"light_glide": false,
 	}
+	has_tide_dash = false
+	has_jellyfish_glide = false
+	unlocked_seals.clear()
+	opened_shortcuts.clear()
+	is_at_bench = false
 	for k in CHARM_ORDER:
 		unlocked_charms[k] = false
 		charms[k] = false
@@ -353,11 +407,17 @@ func start_new_journey(slot: int = -1) -> void:
 		"ch_01_wave": false,
 		"ch_02_clock": false,
 		"ch_03_signal": false,
+		"z01_nautilarch": false,
+		"z04_coralia_1": false,
+		"z05_pelagia": false,
 	}
 	boss_intro_seen = {
 		"ch_01_wave": false,
 		"ch_02_clock": false,
 		"ch_03_signal": false,
+		"z01_nautilarch": false,
+		"z04_coralia_1": false,
+		"z05_pelagia": false,
 	}
 	cutscenes_seen.clear()
 	unlocked_weapons = ["rapier"]
@@ -370,9 +430,9 @@ func start_new_journey(slot: int = -1) -> void:
 	visited_rooms.clear()
 	broken_walls.clear()
 	slot_expansions.clear()
-	respawn_room_id = "ch01_01"
+	respawn_room_id = "z00_01"
 	respawn_spawn_name = "DefaultSpawn"
-	current_room_id = "ch01_01"
+	current_room_id = "z00_01"
 	chapter_intro_shown = false
 	last_banner_chapter = 0
 	stats_changed.emit()
@@ -384,6 +444,7 @@ func start_new_journey(slot: int = -1) -> void:
 
 func enable_graybox_mode() -> void:
 	abilities["wave_dash"] = true
+	has_tide_dash = true
 	for k in CHARM_ORDER:
 		unlocked_charms[k] = false
 		charms[k] = false
@@ -426,9 +487,59 @@ func heal(amount: int) -> void:
 
 func unlock_ability(ability_id: String) -> void:
 	abilities[ability_id] = true
+	if ability_id == "wave_dash":
+		has_tide_dash = true
+	elif ability_id == "light_glide":
+		has_jellyfish_glide = true
 	ability_unlocked.emit(ability_id)
 	stats_changed.emit()
 	save_game()
+
+
+func unlock_tide_dash() -> void:
+	has_tide_dash = true
+	unlock_ability("wave_dash")
+
+
+func unlock_jellyfish_glide() -> void:
+	has_jellyfish_glide = true
+	unlock_ability("light_glide")
+
+
+func unlock_seal(seal_id: String) -> bool:
+	if seal_id == "":
+		return false
+	if seal_id in unlocked_seals:
+		return false
+	unlocked_seals.append(seal_id)
+	seal_unlocked.emit(seal_id)
+	stats_changed.emit()
+	save_game()
+	return true
+
+
+func is_seal_unlocked(seal_id: String) -> bool:
+	return seal_id in unlocked_seals
+
+
+func get_unlocked_seal_count() -> int:
+	return unlocked_seals.size()
+
+
+func open_shortcut(shortcut_id: String) -> bool:
+	if shortcut_id == "":
+		return false
+	if shortcut_id in opened_shortcuts:
+		return false
+	opened_shortcuts.append(shortcut_id)
+	shortcut_opened.emit(shortcut_id)
+	stats_changed.emit()
+	save_game()
+	return true
+
+
+func is_shortcut_opened(shortcut_id: String) -> bool:
+	return shortcut_id in opened_shortcuts
 
 
 func get_charm_cost(charm_id: String) -> int:
@@ -703,6 +814,10 @@ func save_game(slot: int = -1) -> void:
 		"max_hp": max_hp,
 		"max_charm_slots": max_charm_slots,
 		"abilities": abilities,
+		"has_tide_dash": has_tide_dash,
+		"has_jellyfish_glide": has_jellyfish_glide,
+		"unlocked_seals": unlocked_seals,
+		"opened_shortcuts": opened_shortcuts,
 		"unlocked_charms": unlocked_charms,
 		"equipped_charms": equipped_charms,
 		"unlocked_weapons": unlocked_weapons,
@@ -751,6 +866,28 @@ func _apply_save_dict(parsed: Dictionary) -> void:
 	if saved_abilities is Dictionary:
 		for k in abilities.keys():
 			abilities[k] = bool(saved_abilities.get(k, false))
+	has_tide_dash = bool(parsed.get("has_tide_dash", abilities.get("wave_dash", false)))
+	if has_tide_dash:
+		abilities["wave_dash"] = true
+	has_jellyfish_glide = bool(parsed.get("has_jellyfish_glide", abilities.get("light_glide", false)))
+	if has_jellyfish_glide:
+		abilities["light_glide"] = true
+
+	unlocked_seals.clear()
+	var saved_seals = parsed.get("unlocked_seals", [])
+	if saved_seals is Array:
+		for s in saved_seals:
+			var ss := str(s)
+			if ss != "" and ss not in unlocked_seals:
+				unlocked_seals.append(ss)
+
+	opened_shortcuts.clear()
+	var saved_sc = parsed.get("opened_shortcuts", [])
+	if saved_sc is Array:
+		for sc in saved_sc:
+			var scs := str(sc)
+			if scs != "" and scs not in opened_shortcuts:
+				opened_shortcuts.append(scs)
 
 	for k in CHARM_ORDER:
 		unlocked_charms[k] = false

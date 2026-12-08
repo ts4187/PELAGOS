@@ -8,7 +8,7 @@ signal overlay_closed
 const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
 
 const ROOM_LAYOUT := {
-	# === Zone 1: 첫 번째 레인 (5 rooms) ===
+	# === Zone 1: 첫 번째 레인 (5 rooms — legacy Ch01-03) ===
 	"ch01_01": {"rect": Rect2(180, 174, 110, 58), "label": "1-1", "chapter": 1, "exits": ["ch01_02"]},
 	"ch01_02": {"rect": Rect2(322, 174, 128, 58), "label": "1-2", "chapter": 1, "exits": ["ch01_01", "ch01_03"]},
 	"ch01_03": {"rect": Rect2(482, 174, 110, 58), "label": "1-3", "chapter": 1, "bench": true, "exits": ["ch01_02", "ch01_04"]},
@@ -31,6 +31,32 @@ const ROOM_LAYOUT := {
 	"ch03_06": {"rect": Rect2(792, 428, 140, 88), "label": "3-6", "chapter": 3, "boss": "ch_03_signal", "exits": ["ch03_04"]},
 }
 
+const PELAGOS_ROOM_LAYOUT := {
+	# === Zone 0: 등대 항구 (2 rooms) ===
+	"z00_01": {"rect": Rect2(220, 128, 140, 48), "label": "0-1 항구", "chapter": 0, "bench": true, "exits": ["z00_02"]},
+	"z00_02": {"rect": Rect2(396, 128, 140, 48), "label": "0-2 우물", "chapter": 0, "exits": ["z00_01", "z01_01"]},
+
+	# === Zone 1: 깨진 유리 돔 (6 rooms, non-linear hub + ★ Final Seal Door) ===
+	"z01_01": {"rect": Rect2(396, 206, 140, 50), "label": "1-1 광장", "chapter": 1, "exits": ["z00_02", "z01_02", "z01_04"]},
+	"z01_02": {"rect": Rect2(396, 286, 152, 58), "label": "1-2 ★봉인문", "chapter": 1, "final_door": true, "exits": ["z01_01", "z01_03", "z01_06", "z05_01"]},
+	"z01_03": {"rect": Rect2(214, 290, 146, 50), "label": "1-3 쉼터", "chapter": 1, "bench": true, "exits": ["z01_02", "z04_01"]},
+	"z01_04": {"rect": Rect2(574, 206, 146, 50), "label": "1-4 수문로", "chapter": 1, "exits": ["z01_01", "z01_05"]},
+	"z01_05": {"rect": Rect2(756, 200, 152, 62), "label": "1-5 노틸라크", "chapter": 1, "boss": "z01_nautilarch", "exits": ["z01_04", "z01_06"]},
+	"z01_06": {"rect": Rect2(592, 290, 154, 50), "label": "1-6 숏컷로", "chapter": 1, "shortcut": "z01_06_to_hub", "exits": ["z01_05", "z01_02"]},
+
+	# === Zone 4: 진주 해초 온실 (4 rooms) ===
+	"z04_01": {"rect": Rect2(184, 392, 138, 52), "label": "4-1 대시문", "chapter": 4, "exits": ["z01_03", "z04_02", "z04_03"]},
+	"z04_02": {"rect": Rect2(354, 392, 138, 52), "label": "4-2 쌍단검", "chapter": 4, "secret": true, "exits": ["z04_01", "z04_04"]},
+	"z04_03": {"rect": Rect2(184, 474, 138, 52), "label": "4-3 온실쉼터", "chapter": 4, "bench": true, "exits": ["z04_01"]},
+	"z04_04": {"rect": Rect2(354, 474, 138, 58), "label": "4-4 코랄리아", "chapter": 4, "boss": "z04_coralia_1", "exits": ["z04_02", "z05_01"]},
+
+	# === Zone 5: 안개 해파리 협곡 (4 rooms, Seal #1) ===
+	"z05_01": {"rect": Rect2(564, 392, 148, 52), "label": "5-1 협곡", "chapter": 5, "shortcut": "z05_01_to_hub", "exits": ["z04_04", "z01_02", "z05_02", "z05_03"]},
+	"z05_02": {"rect": Rect2(746, 392, 150, 52), "label": "5-2 연구관", "chapter": 5, "bench": true, "secret": true, "exits": ["z05_01"]},
+	"z05_03": {"rect": Rect2(564, 474, 148, 50), "label": "5-3 전실", "chapter": 5, "exits": ["z05_01", "z05_04"]},
+	"z05_04": {"rect": Rect2(564, 548, 166, 56), "label": "5-4 [1봉인] 펠라기아", "chapter": 5, "boss": "z05_pelagia", "exits": ["z05_03"]},
+}
+
 var is_open: bool = false
 var _just_opened: bool = false
 var _pulse_time: float = 0.0
@@ -47,15 +73,36 @@ func _ready() -> void:
 	canvas.draw.connect(_on_canvas_draw)
 
 
+func _get_active_layout() -> Dictionary:
+	var has_z := false
+	var has_ch := false
+	for rid in GameState.visited_rooms:
+		var s := str(rid)
+		if s.begins_with("z"):
+			has_z = true
+		elif s.begins_with("ch"):
+			has_ch = true
+	if has_ch and not has_z:
+		return ROOM_LAYOUT
+	if GameState.current_room_id.begins_with("ch") and not has_z:
+		return ROOM_LAYOUT
+	return PELAGOS_ROOM_LAYOUT
+
+
 func open_map() -> void:
 	if is_open:
 		return
 	is_open = true
 	_just_opened = true
 	visible = true
-	var pal: Dictionary = ChapterTheme.get_palette()
-	var ch: int = ChapterTheme.current_chapter
-	title_label.text = "%d장 · %s" % [ch, str(pal.get("name", "첫 번째 레인"))]
+	if GameState.current_room_id.begins_with("z"):
+		var zkey := GameState.current_room_id.substr(0, 3)
+		var zinfo: Dictionary = GameState.get_pelagos_zone_by_id(zkey)
+		title_label.text = "PELAGOS 심해 지도  ·  %s  (봉인 %d/3)" % [str(zinfo.get("name", "심해 개미굴")), GameState.get_unlocked_seal_count()]
+	else:
+		var pal: Dictionary = ChapterTheme.get_palette()
+		var ch: int = ChapterTheme.current_chapter
+		title_label.text = "%d장 · %s" % [ch, str(pal.get("name", "첫 번째 레인"))]
 	canvas.queue_redraw()
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -77,7 +124,8 @@ func close_map() -> void:
 
 func get_rendered_room_ids() -> Array[String]:
 	var out: Array[String] = []
-	for rid in ROOM_LAYOUT.keys():
+	var layout := _get_active_layout()
+	for rid in layout.keys():
 		if GameState.is_room_visited(str(rid)):
 			out.append(str(rid))
 	return out
@@ -100,10 +148,16 @@ func _process(delta: float) -> void:
 
 
 func _get_zone_line_color(ch: int) -> Color:
-	if ch == 2:
+	if ch == 0:
+		return Color("FFD27D")
+	elif ch == 2:
 		return Color("8CC8F5")
 	elif ch == 3:
 		return Color("9CF7FF")
+	elif ch == 4:
+		return Color("54E8D0")
+	elif ch == 5:
+		return Color("BFE8EC")
 	return Color("9EF5F8")
 
 
@@ -111,20 +165,22 @@ func _on_canvas_draw() -> void:
 	_draw_fade_hline(260.0, 1020.0, 112.0, 0.80)
 	_draw_fade_hline(260.0, 1020.0, 612.0, 0.80)
 
+	var layout := _get_active_layout()
+
 	# Draw corridors & unvisited dashes
-	for rid in ROOM_LAYOUT.keys():
+	for rid in layout.keys():
 		var rid_s := str(rid)
 		if not GameState.is_room_visited(rid_s):
 			continue
-		var info: Dictionary = ROOM_LAYOUT[rid_s]
+		var info: Dictionary = layout[rid_s]
 		var rect: Rect2 = info["rect"]
 		var line_c := _get_zone_line_color(int(info.get("chapter", 1)))
 		var exits: Array = info.get("exits", [])
 		for target in exits:
 			var t_s := str(target)
-			if not ROOM_LAYOUT.has(t_s):
+			if not layout.has(t_s):
 				continue
-			var t_info: Dictionary = ROOM_LAYOUT[t_s]
+			var t_info: Dictionary = layout[t_s]
 			var t_rect: Rect2 = t_info["rect"]
 			var c1 := rect.get_center()
 			var c2 := t_rect.get_center()
@@ -145,18 +201,19 @@ func _on_canvas_draw() -> void:
 						canvas.draw_line(p0, p0 + dir * 4.0, Color(line_c.r, line_c.g, line_c.b, 0.42), 1.2, true)
 
 	# Draw visited rooms & markers
-	for rid in ROOM_LAYOUT.keys():
+	for rid in layout.keys():
 		var rid_s := str(rid)
 		if not GameState.is_room_visited(rid_s):
 			continue
-		var info: Dictionary = ROOM_LAYOUT[rid_s]
+		var info: Dictionary = layout[rid_s]
 		var rect: Rect2 = info["rect"]
 		var center := rect.get_center()
 		var line_c := _get_zone_line_color(int(info.get("chapter", 1)))
 
 		canvas.draw_rect(rect, Color(line_c.r, line_c.g, line_c.b, 0.07), true)
-		canvas.draw_rect(rect, Color(line_c.r, line_c.g, line_c.b, 0.88), false, 1.5)
-		canvas.draw_string(FONT_REGULAR, rect.position + Vector2(6.0, 16.0), str(info.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, 60.0, 12, Color(0.824, 0.910, 0.902, 0.65))
+		var border_col := Color("FFD27D") if bool(info.get("final_door", false)) else Color(line_c.r, line_c.g, line_c.b, 0.88)
+		canvas.draw_rect(rect, border_col, false, 2.2 if bool(info.get("final_door", false)) else 1.5)
+		canvas.draw_string(FONT_REGULAR, rect.position + Vector2(6.0, 16.0), str(info.get("label", "")), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10.0, 12, Color(0.824, 0.910, 0.902, 0.85))
 
 		if bool(info.get("bench", false)):
 			var ba := 0.75 + 0.25 * (0.5 + 0.5 * sin(_pulse_time * TAU * 0.5))

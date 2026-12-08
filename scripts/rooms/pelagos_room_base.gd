@@ -1,0 +1,644 @@
+extends "res://scripts/rooms/ch01_room_base.gd"
+
+## PELAGOS Phase 5-2b Room Base (4-Zone 16-Room Non-Linear Ant-Nest: z00_01 ~ z05_04).
+## Inherits 4x integer pixel grid (zoom=4.0, scale=1.0, Nearest), hanging chain platforms,
+## WebGL2-safe water reflection, and non-blocking AreaBanner.
+## Adds:
+## - 4-zone deep-sea backgrounds (z00_harbor, ch01, z04_kelp, z05_jellyfish)
+## - ZERO legacy hospital/pool props; grounded deep-sea props & memory_shrine_pedestal
+## - Silksong BenchMenu (bench_deep_sea.png) & ★ Final Seal Door (final_seal_door.png)
+## - 4-way non-linear exits, 2 one-way shortcut levers, Tide Dash Gate, NPCs & Glass Tablets
+## - Boss wiring for Nautilarch (z01_05), Coralia (z04_04), and Pelagia ✦1st Seal (z05_04)
+
+const BENCH_MENU_SCENE := preload("res://scenes/ui/BenchMenu.tscn")
+
+const FORBIDDEN_LEGACY_PROPS := [
+	"ecg_monitor",
+	"iv_stand",
+	"ward_curtain",
+	"folded_towel",
+	"chart_stand",
+	"starting_block",
+	"pool_ladder",
+	"empty_chair",
+	"wall_clock",
+	"giant_gear",
+]
+
+@export var pelagos_zone_key: String = "z00"
+@export var top_target_room: String = ""
+@export var top_target_spawn: String = "FromBottom"
+@export var bottom_target_room: String = ""
+@export var bottom_target_spawn: String = "FromTop"
+@export var top_shortcut_id: String = ""
+@export var left_shortcut_id: String = ""
+@export var right_shortcut_id: String = ""
+@export var bottom_shortcut_id: String = ""
+@export var shortcut_lever_id: String = ""
+@export var shortcut_lever_pos: Vector2 = Vector2.ZERO
+@export var tablet_id: String = ""
+@export var tablet_x: float = 340.0
+@export var npc_id: String = ""
+@export var npc_x: float = 280.0
+@export var has_final_seal_door: bool = false
+@export var final_seal_door_x: float = 780.0
+@export var has_dash_gate: bool = false
+@export var dash_gate_x: float = 520.0
+
+var _bench_menu: CanvasLayer = null
+var _final_seal_door: Node2D = null
+var _seal_glyph_node: Node2D = null
+var _dash_gate_body: StaticBody2D = null
+var _lever_node: Node2D = null
+var _near_lever: bool = false
+var _npc_node: Node2D = null
+var _npc_panel: Control = null
+var _near_npc: bool = false
+var _npc_open: bool = false
+
+
+func _ready() -> void:
+	super._ready()
+	if show_chapter_intro:
+		var zinfo: Dictionary = GameState.get_pelagos_zone_by_id(pelagos_zone_key)
+		if not zinfo.is_empty():
+			GameState.zone_banner_requested.emit(str(zinfo.get("name", "PELAGOS")), str(zinfo.get("depth_subtitle", "")))
+	_setup_pelagos_interactables()
+	_refresh_pelagos_gates()
+
+
+func _get_zone_bg_paths() -> Array[String]:
+	match pelagos_zone_key:
+		"z00":
+			return ["res://assets/backgrounds/z00_harbor_far.png", "res://assets/backgrounds/z00_harbor_mid.png"]
+		"z04":
+			return ["res://assets/backgrounds/z04_kelp_far.png", "res://assets/backgrounds/z04_kelp_mid.png"]
+		"z05":
+			return ["res://assets/backgrounds/z05_jellyfish_far.png", "res://assets/backgrounds/z05_jellyfish_mid.png"]
+		_:
+			return ["res://assets/backgrounds/ch01_far.png", "res://assets/backgrounds/ch01_mid.png"]
+
+
+func _setup_parallax_layers() -> void:
+	_parallax_bg = ParallaxBackground.new()
+	_parallax_bg.name = "ParallaxBackground"
+	_parallax_bg.layer = -10
+	_parallax_bg.scroll_ignore_camera_zoom = false
+	add_child(_parallax_bg)
+
+	var paths := _get_zone_bg_paths()
+	var far_tex := load(paths[0]) as Texture2D if ResourceLoader.exists(paths[0]) else load("res://assets/backgrounds/ch01_far.png") as Texture2D
+	var mid_tex := load(paths[1]) as Texture2D if ResourceLoader.exists(paths[1]) else load("res://assets/backgrounds/ch01_mid.png") as Texture2D
+	var floor_y := _get_floor_y()
+	var bg_y := floor_y - 316.0
+	var tile_w := maxf(640.0, float(room_width))
+
+	var far_layer := ParallaxLayer.new()
+	far_layer.name = "FarArchWindows"
+	far_layer.motion_scale = Vector2(0.18, 1.0)
+	far_layer.motion_mirroring = Vector2(640.0, 0.0)
+	var far_spr := Sprite2D.new()
+	far_spr.name = "FarBackdrop"
+	far_spr.texture = far_tex
+	far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	far_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	far_spr.centered = false
+	far_spr.region_enabled = true
+	far_spr.region_rect = Rect2(0.0, 0.0, tile_w, 360.0)
+	far_spr.scale = Vector2.ONE
+	far_spr.position = Vector2(0.0, bg_y)
+	far_spr.z_index = -25
+	far_layer.add_child(far_spr)
+	_parallax_bg.add_child(far_layer)
+
+	var mid_layer := ParallaxLayer.new()
+	mid_layer.name = "MidPoolStructure"
+	mid_layer.motion_scale = Vector2(0.48, 1.0)
+	mid_layer.motion_mirroring = Vector2(640.0, 0.0)
+	var mid_spr := Sprite2D.new()
+	mid_spr.name = "MidCorridor"
+	mid_spr.texture = mid_tex
+	mid_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mid_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	mid_spr.centered = false
+	mid_spr.region_enabled = true
+	mid_spr.region_rect = Rect2(0.0, 0.0, tile_w, 360.0)
+	mid_spr.scale = Vector2.ONE
+	mid_spr.position = Vector2(0.0, bg_y)
+	mid_spr.z_index = -15
+	mid_layer.add_child(mid_spr)
+	_parallax_bg.add_child(mid_layer)
+
+	var mist_layer := ParallaxLayer.new()
+	mist_layer.name = "WaterMist"
+	mist_layer.motion_scale = Vector2(0.65, 1.0)
+	var mist_draw := Node2D.new()
+	mist_draw.name = "Visual"
+	mist_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mist_draw.draw.connect(_draw_parallax_mist.bind(mist_draw))
+	mist_layer.add_child(mist_draw)
+	_parallax_bg.add_child(mist_layer)
+	_mist_draw_node = mist_draw
+	mist_draw.queue_redraw()
+
+
+func _setup_gothic_props() -> void:
+	# Phase 5-2b: ZERO legacy hospital/pool props; strictly grounded deep-sea props only!
+	_gothic_props_root = Node2D.new()
+	_gothic_props_root.name = "GothicProps"
+	add_child(_gothic_props_root)
+
+	var floor_y := _get_floor_y()
+	var w := float(room_width)
+	var prop_specs: Array[Dictionary] = []
+
+	match pelagos_zone_key:
+		"z00":
+			prop_specs = [
+				{"tex": "candelabra", "x": 160.0, "y": floor_y - 47.0, "z": 2},
+				{"tex": "candelabra", "x": w - 220.0, "y": floor_y - 47.0, "z": 2},
+			]
+		"z01":
+			prop_specs = [
+				{"tex": "coral_cluster", "x": 180.0, "y": floor_y - 24.0, "z": 2},
+				{"tex": "candelabra", "x": w - 200.0, "y": floor_y - 47.0, "z": 2},
+			]
+		"z04":
+			prop_specs = [
+				{"tex": "kelp_pillar", "x": 190.0, "y": floor_y - 72.0, "z": 2},
+				{"tex": "coral_cluster", "x": w * 0.56, "y": floor_y - 24.0, "z": 2},
+				{"tex": "kelp_pillar", "x": w - 210.0, "y": floor_y - 72.0, "z": 2},
+			]
+		"z05":
+			prop_specs = [
+				{"tex": "coral_cluster", "x": 200.0, "y": floor_y - 24.0, "z": 2},
+				{"tex": "coral_cluster", "x": w - 210.0, "y": floor_y - 24.0, "z": 2},
+			]
+
+	for spec in prop_specs:
+		var tname := str(spec["tex"])
+		var path := "res://assets/props_gothic/%s.png" % tname
+		if not ResourceLoader.exists(path):
+			continue
+		var tex := load(path) as Texture2D
+		if tex == null:
+			continue
+		var spr := Sprite2D.new()
+		spr.name = tname
+		spr.texture = tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.scale = Vector2.ONE
+		spr.position = Vector2(float(spec["x"]), float(spec["y"]))
+		spr.z_index = int(spec["z"])
+		_gothic_props_root.add_child(spr)
+
+	# Grounded memory_shrine_pedestal.png directly beneath every MemoryFragment/weapon altar!
+	var ped_path := "res://assets/props_gothic/memory_shrine_pedestal.png"
+	var ped_tex := load(ped_path) as Texture2D if ResourceLoader.exists(ped_path) else null
+	var ped_idx := 0
+	for child in get_children():
+		if child is Area2D and child.get_script() != null and str(child.get_script().resource_path).ends_with("memory_fragment.gd"):
+			var frag := child as Node2D
+			var ped := Sprite2D.new()
+			ped.name = "MemoryShrinePedestal_%d" % ped_idx
+			ped_idx += 1
+			ped.texture = ped_tex
+			ped.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ped.scale = Vector2.ONE
+			ped.position = Vector2(frag.position.x, floor_y - 20.0)
+			ped.z_index = 2
+			_gothic_props_root.add_child(ped)
+
+	# Deep-Sea Bench sprite (bench_deep_sea.png, 96x64, grounded at floor_y)
+	var bench_area := get_node_or_null("BenchArea") as Area2D
+	if bench_area != null:
+		var bench_path := "res://assets/props_gothic/bench_deep_sea.png"
+		if ResourceLoader.exists(bench_path):
+			var bspr := Sprite2D.new()
+			bspr.name = "DeepSeaBenchSprite"
+			bspr.texture = load(bench_path) as Texture2D
+			bspr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			bspr.scale = Vector2.ONE
+			bspr.position = Vector2(bench_area.position.x, floor_y - 32.0)
+			bspr.z_index = 2
+			_gothic_props_root.add_child(bspr)
+
+	# ★ Final Seal Door (z01_02 hub, 160x192, grounded at floor_y)
+	if has_final_seal_door:
+		_setup_final_seal_door(floor_y)
+
+
+func _setup_final_seal_door(floor_y: float) -> void:
+	var door_root := Node2D.new()
+	door_root.name = "FinalSealDoor"
+	door_root.position = Vector2(final_seal_door_x, floor_y - 96.0)
+	door_root.z_index = 2
+	_gothic_props_root.add_child(door_root)
+	_final_seal_door = door_root
+
+	var door_path := "res://assets/props_gothic/final_seal_door.png"
+	if ResourceLoader.exists(door_path):
+		var dspr := Sprite2D.new()
+		dspr.name = "DoorSprite"
+		dspr.texture = load(door_path) as Texture2D
+		dspr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		dspr.scale = Vector2.ONE
+		door_root.add_child(dspr)
+
+	var glyphs := Node2D.new()
+	glyphs.name = "SealGlyphs"
+	glyphs.z_index = 3
+	glyphs.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	glyphs.draw.connect(_draw_final_seal_glyphs.bind(glyphs))
+	door_root.add_child(glyphs)
+	_seal_glyph_node = glyphs
+	glyphs.queue_redraw()
+
+
+func _draw_final_seal_glyphs(node: Node2D) -> void:
+	var seal_specs := [
+		{"id": "seal_1_lullaby", "pos": Vector2(-34.0, -48.0)},
+		{"id": "seal_2_hymn", "pos": Vector2(0.0, -64.0)},
+		{"id": "seal_3_dirge", "pos": Vector2(34.0, -48.0)},
+	]
+	for sp in seal_specs:
+		var lit := GameState.is_seal_unlocked(str(sp["id"]))
+		var p: Vector2 = sp["pos"]
+		var ring_c := Color("FFD27D") if lit else Color("1F323A")
+		var core_c := Color("F4FCFD") if lit else Color("0A141A")
+		node.draw_rect(Rect2(p.x - 6.0, p.y - 6.0, 12.0, 12.0), Color("040608"))
+		node.draw_rect(Rect2(p.x - 5.0, p.y - 5.0, 10.0, 10.0), ring_c)
+		node.draw_rect(Rect2(p.x - 2.0, p.y - 2.0, 4.0, 4.0), core_c)
+		if lit:
+			node.draw_rect(Rect2(p.x - 1.0, p.y - 8.0, 2.0, 16.0), Color("54E8D0"))
+			node.draw_rect(Rect2(p.x - 8.0, p.y - 1.0, 16.0, 2.0), Color("54E8D0"))
+
+
+func _setup_glass_tablet() -> void:
+	if tablet_id == "":
+		return
+	var floor_y := _get_floor_y()
+	var root_node := Node2D.new()
+	root_node.name = "GlassTablet"
+	root_node.position = Vector2(tablet_x, floor_y - 24.0)
+	root_node.z_index = 2
+	add_child(root_node)
+	_glass_tablet = root_node
+
+	var tex := load("res://assets/props_gothic/glass_tablet.png") as Texture2D
+	if tex:
+		var spr := Sprite2D.new()
+		spr.name = "Sprite2D"
+		spr.texture = tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.scale = Vector2.ONE
+		root_node.add_child(spr)
+
+	var prompt := Label.new()
+	prompt.name = "TabletPrompt"
+	prompt.text = "[↑ / E] 비석 조사"
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.position = Vector2(-56.0, -40.0)
+	prompt.size = Vector2(112.0, 20.0)
+	prompt.add_theme_font_override("font", FONT_REGULAR)
+	prompt.add_theme_font_size_override("font_size", 10)
+	prompt.add_theme_color_override("font_color", Color("54E8D0"))
+	prompt.modulate.a = 0.0
+	root_node.add_child(prompt)
+	_tablet_prompt = prompt
+
+	_tablet_layer = CanvasLayer.new()
+	_tablet_layer.name = "TabletUiLayer"
+	_tablet_layer.layer = 98
+	add_child(_tablet_layer)
+
+	var panel := Control.new()
+	panel.name = "TabletPanel"
+	panel.position = Vector2(310.0, 86.0)
+	panel.size = Vector2(660.0, 146.0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.visible = false
+	panel.draw.connect(_on_pelagos_tablet_draw.bind(panel))
+	_tablet_layer.add_child(panel)
+	_tablet_panel = panel
+
+
+func _on_pelagos_tablet_draw(panel: Control) -> void:
+	var r := Rect2(Vector2.ZERO, panel.size)
+	panel.draw_rect(r, Color(0.020, 0.055, 0.082, 0.90))
+	panel.draw_rect(r, Color("54E8D0"), false, 2.0)
+	var tinfo := GameState.get_pelagos_tablet(tablet_id)
+	var title := str(tinfo.get("title", "— 고대 유리 비석 —"))
+	var lines: Array = tinfo.get("lines", ["고래의 첫 숨결을 품은 자여, 세 봉인을 넘어 심연으로 내려가라."])
+	panel.draw_string(FONT_REGULAR, Vector2(0.0, 34.0), title, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 15, Color("FFD27D"))
+	var ly := 72.0
+	for ln in lines:
+		panel.draw_string(FONT_SERIF, Vector2(24.0, ly), str(ln), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x - 48.0, 19, Color("F4FCFD"))
+		ly += 34.0
+
+
+func _setup_rival_coralia() -> void:
+	# Rival Coralia is an active Boss fight in z04_04, not a static ch02_01 NPC here.
+	return
+
+
+func _setup_pelagos_interactables() -> void:
+	var floor_y := _get_floor_y()
+
+	# 1) Shortcut Lever (z01_06 -> z01_02, z05_01 -> z01_02)
+	if shortcut_lever_id != "":
+		var lpos := shortcut_lever_pos if shortcut_lever_pos != Vector2.ZERO else Vector2(float(room_width) * 0.5, floor_y - 16.0)
+		var lever := Node2D.new()
+		lever.name = "ShortcutLever"
+		lever.position = lpos
+		lever.z_index = 4
+		lever.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		lever.draw.connect(_draw_shortcut_lever.bind(lever))
+		add_child(lever)
+		_lever_node = lever
+		lever.queue_redraw()
+
+	# 2) Tide Dash Gate (z04_01)
+	if has_dash_gate:
+		var gate := StaticBody2D.new()
+		gate.name = "TideDashGate"
+		gate.position = Vector2(dash_gate_x, floor_y - 96.0)
+		gate.collision_layer = 1
+		gate.collision_mask = 0
+		var cs := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = Vector2(28.0, 192.0)
+		cs.shape = rect
+		gate.add_child(cs)
+		gate.draw.connect(_draw_dash_gate.bind(gate))
+		add_child(gate)
+		_dash_gate_body = gate
+		gate.queue_redraw()
+
+	# 3) NPC Encounter (Orphe / Kyle / Cornel)
+	if npc_id != "":
+		var npc := Node2D.new()
+		npc.name = "PelagosNpc_%s" % npc_id
+		npc.position = Vector2(npc_x, floor_y - 28.0)
+		npc.z_index = 3
+		npc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		npc.draw.connect(_draw_pelagos_npc.bind(npc))
+		add_child(npc)
+		_npc_node = npc
+		npc.queue_redraw()
+
+		var layer := CanvasLayer.new()
+		layer.name = "NpcUiLayer"
+		layer.layer = 97
+		add_child(layer)
+		var npanel := Control.new()
+		npanel.name = "NpcDialoguePanel"
+		npanel.position = Vector2(280.0, 68.0)
+		npanel.size = Vector2(720.0, 124.0)
+		npanel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		npanel.visible = false
+		npanel.draw.connect(_on_npc_panel_draw.bind(npanel))
+		layer.add_child(npanel)
+		_npc_panel = npanel
+
+
+func _draw_shortcut_lever(node: Node2D) -> void:
+	var opened := GameState.is_shortcut_opened(shortcut_lever_id)
+	node.draw_rect(Rect2(-12.0, 4.0, 24.0, 12.0), Color("040608"))
+	node.draw_rect(Rect2(-10.0, 6.0, 20.0, 8.0), Color("2E9A9E"))
+	var tip := Vector2(10.0, -14.0) if opened else Vector2(-10.0, -14.0)
+	node.draw_line(Vector2(0.0, 6.0), tip, Color("FFD27D") if opened else Color("FF6B5A"), 3.0)
+	node.draw_rect(Rect2(tip.x - 3.0, tip.y - 3.0, 6.0, 6.0), Color("54E8D0") if opened else Color("FFD27D"))
+
+
+func _draw_dash_gate(node: Node2D) -> void:
+	if GameState.has_tide_dash:
+		return
+	node.draw_rect(Rect2(-14.0, -96.0, 28.0, 192.0), Color(0.10, 0.24, 0.30, 0.78))
+	node.draw_rect(Rect2(-14.0, -96.0, 28.0, 192.0), Color("54E8D0"), false, 2.0)
+
+
+func _draw_pelagos_npc(node: Node2D) -> void:
+	# Clean grounded deep-sea NPC silhouette (1px ink outline, 0% hospital props)
+	node.draw_rect(Rect2(-11.0, -24.0, 22.0, 52.0), Color("040608"))
+	node.draw_rect(Rect2(-9.0, -22.0, 18.0, 48.0), Color("1B3B48"))
+	node.draw_rect(Rect2(-6.0, -20.0, 12.0, 10.0), Color("F4FCFD"))
+	node.draw_rect(Rect2(-4.0, -6.0, 8.0, 6.0), Color("FFD27D"))
+
+
+func _on_npc_panel_draw(panel: Control) -> void:
+	var r := Rect2(Vector2.ZERO, panel.size)
+	panel.draw_rect(r, Color(0.020, 0.055, 0.082, 0.90))
+	panel.draw_rect(r, Color("FFD27D"), false, 2.0)
+	var ninfo := GameState.get_pelagos_npc(npc_id)
+	var speaker := str(ninfo.get("speaker", "심해 순례자"))
+	var lines: Array = ninfo.get("lines", ["\"심연의 노래가 기다리고 있다.\""])
+	panel.draw_string(FONT_REGULAR, Vector2(0.0, 30.0), speaker, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 15, Color("FFD27D"))
+	var ly := 64.0
+	for ln in lines:
+		panel.draw_string(FONT_SERIF, Vector2(22.0, ly), str(ln), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x - 44.0, 17, Color("F4FCFD"))
+		ly += 30.0
+
+
+func activate_shortcut_lever() -> bool:
+	if shortcut_lever_id == "":
+		return false
+	var newly_opened := GameState.open_shortcut(shortcut_lever_id)
+	_refresh_pelagos_gates()
+	if _lever_node:
+		_lever_node.queue_redraw()
+	if newly_opened:
+		GameState.acquisition_banner_requested.emit(
+			"숏컷 개방",
+			"중앙 교차로 연결 레버 작동",
+			"깨진 유리 돔 중앙 허브(z01_02)와의 지름길이 열렸습니다"
+		)
+	return GameState.is_shortcut_opened(shortcut_lever_id)
+
+
+func _refresh_pelagos_gates() -> void:
+	if _dash_gate_body != null:
+		var unlocked := GameState.has_tide_dash or bool(GameState.abilities.get("wave_dash", false))
+		_dash_gate_body.collision_layer = 0 if unlocked else 1
+		_dash_gate_body.visible = not unlocked
+		_dash_gate_body.queue_redraw()
+	if _seal_glyph_node != null:
+		_seal_glyph_node.queue_redraw()
+
+
+func _setup_overlays() -> void:
+	super._setup_overlays()
+	_bench_menu = BENCH_MENU_SCENE.instantiate()
+	add_child(_bench_menu)
+	_bench_menu.overlay_closed.connect(_sync_modal_pause)
+
+
+func is_any_modal_open() -> bool:
+	var bench_menu_open := _bench_menu != null and bool(_bench_menu.get("is_open"))
+	return super.is_any_modal_open() or bench_menu_open
+
+
+func _on_bench_interact_requested(bench_room_id: String) -> void:
+	if is_any_modal_open():
+		return
+	if _bench_menu != null:
+		_bench_menu.call("open_bench", bench_room_id)
+		_sync_modal_pause()
+	else:
+		super._on_bench_interact_requested(bench_room_id)
+
+
+func _connect_room_triggers() -> void:
+	# 4-way exits with shortcut guard support
+	var left_exit := get_node_or_null("LeftExit") as Area2D
+	if left_exit != null and left_target_room != "":
+		left_exit.body_entered.connect(func(body: Node) -> void:
+			if body == player and not _barrier_active:
+				if left_shortcut_id != "" and not GameState.is_shortcut_opened(left_shortcut_id):
+					return
+				RoomManager.change_room(left_target_room, left_target_spawn)
+		)
+
+	var right_exit := get_node_or_null("RightExit") as Area2D
+	if right_exit != null and right_target_room != "":
+		right_exit.body_entered.connect(func(body: Node) -> void:
+			if body == player and not _right_exit_locked:
+				if right_shortcut_id != "" and not GameState.is_shortcut_opened(right_shortcut_id):
+					return
+				RoomManager.change_room(right_target_room, right_target_spawn)
+		)
+
+	var top_exit := get_node_or_null("TopExit") as Area2D
+	if top_exit != null and top_target_room != "":
+		top_exit.body_entered.connect(func(body: Node) -> void:
+			if body == player and not _barrier_active:
+				if top_shortcut_id != "" and not GameState.is_shortcut_opened(top_shortcut_id):
+					return
+				RoomManager.change_room(top_target_room, top_target_spawn)
+		)
+
+	var bottom_exit := get_node_or_null("BottomExit") as Area2D
+	if bottom_exit != null and bottom_target_room != "":
+		bottom_exit.body_entered.connect(func(body: Node) -> void:
+			if body == player and not _right_exit_locked:
+				if bottom_shortcut_id != "" and not GameState.is_shortcut_opened(bottom_shortcut_id):
+					return
+				RoomManager.change_room(bottom_target_room, bottom_target_spawn)
+		)
+
+	var bench_area := get_node_or_null("BenchArea") as Area2D
+	if bench_area != null:
+		_bench_prompt = bench_area.get_node_or_null("PromptLabel") as Label
+		if _bench_prompt:
+			_bench_prompt.modulate.a = 0.0
+		bench_area.body_entered.connect(func(body: Node) -> void:
+			if body == player:
+				_near_bench = true
+				player.set_near_bench(true, room_id)
+		)
+		bench_area.body_exited.connect(func(body: Node) -> void:
+			if body == player:
+				_near_bench = false
+				player.set_near_bench(false)
+		)
+
+	var hazard := get_node_or_null("HazardWater") as Area2D
+	if hazard != null:
+		hazard.body_entered.connect(func(body: Node) -> void:
+			if body == player and not player.is_dead:
+				player.apply_player_damage(1)
+				if not player.is_dead:
+					var safe_spawn := get_node_or_null("Spawns/SafeSpawn") as Node2D
+					if safe_spawn:
+						player.global_position = safe_spawn.global_position
+						player.velocity = Vector2.ZERO
+		)
+
+
+func _find_boss_node() -> Node:
+	for bname in ["WaveBoss", "CoraliaBoss", "PelagiaBoss", "ClockBoss", "SignalBoss"]:
+		var b := get_node_or_null(bname)
+		if b != null:
+			return b
+	return null
+
+
+func _setup_boss_room_if_needed() -> void:
+	if not is_boss_room:
+		return
+	var boss := _find_boss_node()
+	var barrier := get_node_or_null("LeftBarrier") as StaticBody2D
+	_boss_cinematic = BossCinematic.new()
+	_boss_cinematic.name = "BossCinematic"
+	add_child(_boss_cinematic)
+	_boss_cinematic.defeat_cinematic_finished.connect(_on_boss_defeat_cinematic_finished)
+
+	if GameState.is_boss_defeated(boss_id):
+		if boss:
+			boss.queue_free()
+		_set_barrier_active(barrier, false)
+		_right_exit_locked = false
+		return
+
+	_set_barrier_active(barrier, true)
+	_right_exit_locked = true
+	if boss:
+		var b_name := str(boss.get("boss_name")) if boss.get("boss_name") != null else ""
+		_boss_cinematic.play_intro(boss_id, b_name, chapter_number, boss as Node2D, player, camera)
+		if boss.has_signal("phase_changed"):
+			boss.phase_changed.connect(func(new_phase: int) -> void:
+				_boss_phase = new_phase
+				if new_phase >= 2 and _boss_cinematic:
+					_boss_cinematic.play_phase2(chapter_number, boss as Node2D, camera)
+			)
+		if boss.has_signal("boss_defeated"):
+			boss.boss_defeated.connect(func(defeat_pos: Vector2) -> void:
+				_set_barrier_active(barrier, false)
+				_right_exit_locked = false
+				GameState.mark_boss_defeated(boss_id)
+				if boss_id == "z01_nautilarch":
+					GameState.unlock_tide_dash()
+					GameState.acquisition_banner_requested.emit(
+						"능력 각성",
+						"조류 대시 (Tide Dash)",
+						"Shift / L — 탄막 무적 고속 전진 및 온실 대시 관문 돌파"
+					)
+				elif boss_id == "z05_pelagia":
+					GameState.unlock_seal("seal_1_lullaby")
+					GameState.unlock_jellyfish_glide()
+				if _boss_cinematic:
+					_boss_cinematic.play_defeat(boss_id, chapter_number, defeat_pos, player, camera)
+			)
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _lever_node != null and is_instance_valid(player):
+		_near_lever = player.global_position.distance_to(_lever_node.position) <= 56.0
+	if _npc_node != null and is_instance_valid(player):
+		_near_npc = absf(player.global_position.x - _npc_node.position.x) <= 68.0
+		if _npc_panel != null:
+			_npc_panel.visible = _near_npc
+			if _near_npc:
+				_npc_panel.queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _near_lever and not is_any_modal_open():
+		var key_ev := event as InputEventKey
+		var pressed_e: bool = key_ev != null and key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_E
+		if event.is_action_pressed("move_up") or pressed_e or event.is_action_pressed("melee"):
+			activate_shortcut_lever()
+			get_viewport().set_input_as_handled()
+			return
+	super._unhandled_input(event)
+
+
+func _draw() -> void:
+	# Clean base draw without legacy procedural brown rectangle bench (Pelagos uses bench_deep_sea.png)
+	var w := float(room_width)
+	var floor_y := _get_floor_y()
+	var gothic_edge := Color("54E8D0")
+	if _barrier_active:
+		draw_rect(Rect2(0.0, 0.0, 20.0, floor_y), Color(gothic_edge.r, gothic_edge.g, gothic_edge.b, 0.22))
+		draw_line(Vector2(20.0, 0.0), Vector2(20.0, floor_y), Color(0.86, 0.88, 0.86, 0.78), 2.4, true)
