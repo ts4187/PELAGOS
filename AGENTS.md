@@ -54,6 +54,8 @@
 - 1차 리부트 작업 지시서 & 기준 시안: `기획/5-1 PELAGOS 리부트 및 심해 1차 전환/`
 - 5-1b 비주얼 핫픽스 & 등불 제거 지시서: `기획/5-1b PELAGOS 비주얼 핫픽스 및 등불 제거/`
 - 5-2 보스 6인 전투 설계 & 애니메이션 FSM 규격: `기획/5-2 보스 6인 전투 설계 및 애니메이션 FSM 규격/`
+- 5-2b 맵 1단계(초반 4구역 16방) · 실크송 벤치 · 4버튼 전투 지시서: `기획/5-2b PELAGOS 맵 1단계 및 4버튼 전투/`
+- 5-2c 애니메이션 생동감(Juice) & 하드 픽셀 VFX 보정 지시서 (비블렌더): `기획/5-2c PELAGOS 애니메이션 생동감(Juice) 및 전투 연출 보정/`
 - 블렌더 3D→2D 순위별 제작 지시서: `기획/블렌더 3D→2D 제작 지시서/00_블렌더_제작_로드맵.md`
 - 외부 교안·개발 피드백 분석 아카이브: `개발 피드백 및 분석/README.md`
 - Blender 3D→2D 파이프라인 & P0 픽셀 게이트: `README_PELAGOS_PIPELINE.md`, `art_src/palettes/pelagos_master.gpl`, `tools/export_pelagos_sprite.py`, `tools/p0_pixel_gate.py`, `.github/workflows/pelagos-p0-gate.yml`
@@ -116,6 +118,7 @@
 - Blender 4.x 헤드리스 정투영 렌더 & 피벗 추출기: `tools/export_pelagos_sprite.py`
 - P0 후처리기(`process`) & 품질 검증기(`check`): `tools/p0_pixel_gate.py` (`tools/requirements.txt`, `Pillow` 단일 의존성)
 - Blender MCP 예시 설정(`uvx blender-mcp`): `tools/mcp_config.example.json` *(실제 로컬 설정은 `.mcp_local.json` 사용, 커밋 금지)*
+- Godot MCP 활용(개발·검수 로컬 환경): `.tscn` 씬 트리 자동 점검/생성, 라이브 실행 및 디버거 에러 캡처, `UID`/스프라이트/피벗 정합성 선행 검증 *(로컬 MCP 설정 역시 `.mcp_local.json`만 사용, 커밋 금지)*
 - GitHub Actions 자동 게이트: `.github/workflows/pelagos-p0-gate.yml` (PR / `main` push 시 `actions/checkout@v4` + `lfs: true`로 자동 검증)
 
 ### 3D→2D 제작 및 P0 검증 필수 규칙
