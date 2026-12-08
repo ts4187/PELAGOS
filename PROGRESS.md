@@ -8,15 +8,16 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| **최근 갱신 일시** | 2026-12-07 |
+| **최근 갱신 일시** | 2026-12-09 |
 | **작업 PC / OS** | macOS (Apple Silicon · Blender 5.3.0 + `blender-mcp`) |
 | **현재 브랜치** | `main` |
-| **완료된 작업** | - **긴급 CI 복구:** `art_src/.gdignore` 빈 파일 생성 (Godot 4 Web CI `.blend` 스캔 멈춤 해소)<br/>- **주인공 · 코랄리아 · 보스 6/6 전원 A단계 완성 (`PELAGOS_DeepSea_Toon` 통일!):**<br/>&nbsp;&nbsp;• `pilgrim.blend` (`18,916 tris`), `coralia.blend` (`17,816 tris`), `boss_nautilarch.blend` (`53,884 tris`, `wave_boss.png` 정식 교체), `boss_pelagia.blend` (`38,556 tris`)<br/>&nbsp;&nbsp;• **④ 아우렐:** `art_src/blend/boss_aurel.blend` (`20,772 tris`) → `boss_aurel_sheet.png` (`768×896`, 4×4, **`22/28`색**, `iso=9.9%`, `outline_dark=100.0%`, `Hand_R`/`Bell_Core`)<br/>&nbsp;&nbsp;• **⑤ 네레아:** `art_src/blend/boss_nerea.blend` (`22,272 tris`) → `boss_nerea_sheet.png` (`896×1024`, 4×4, **`22/28`색**, `iso=9.0%`, `outline_dark=100.0%`, `Hand_Staff`/`Beacon_Core`)<br/>&nbsp;&nbsp;• **⑥ 오르카노스:** `art_src/blend/boss_orkanos.blend` (`40,160 tris`, 고래 본체 투명 RGBA · 3페이즈 3컬렉션 분리) → `boss_orkanos_sheet.png` (`1280×1024`, 4×4, **`19/28`색**, `iso=5.1%`, `outline_dark=100.0%`)<br/>- CI 전체 P0 게이트 **`54 PNG PASS, FAIL 0`** 통과 |
-| **진행 중 작업** | - 완성된 공식 보스 6종 P0 시트·피벗 JSON 인게임 씬 연동(② 코랄리아 · ③ 펠라기아 · ④ 아우렐 · ⑤ 네레아 · ⑥ 오르카노스)<br/>- Phase 5-2~5-3 확장 보스/신규 심해 일반 적/배경·프롭 확장 및 Phase 5-4 최종 B단계 리터칭 대기 |
-| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 공식 보스 6종 `.blend` 및 P0 스프라이트 시트 전체(`boss_aurel`, `boss_nerea`, `boss_orkanos` 포함) 동기화<br/>2. 개발/검수 파트: `boss_pelagia_sheet.png`, `boss_aurel_sheet.png`, `boss_nerea_sheet.png`, `boss_orkanos_sheet.png` 및 `*_pivot.json` 인게임 씬 연동<br/>3. 아트 파트: 일반 적 신규 3D→2D 리뉴얼(3-1) 및 구버전 병원/수영장 현대 프롭 교체(3-3) 착수 |
+| **완료된 작업** | - **긴급 CI 복구:** `art_src/.gdignore` 빈 파일 생성 (Godot 4 Web CI `.blend` 스캔 멈춤 해소)<br/>- **주인공 · 코랄리아 · 보스 6/6 전원 A단계 완성 (`PELAGOS_DeepSea_Toon` 통일)**<br/>- **4순위-A 심해 일반 적 5/5 A단계 리메이크 완성 (`PELAGOS_DeepSea_Toon` · 발밑 중앙 `Ground_Center` 피벗 · `GothicEnemyVisual` 100% 호환):**<br/>&nbsp;&nbsp;• `enemies_pilgrim.blend` (`14,672 tris`) → `pilgrim_sheet.png` (`320×480`, **`24/24`색**, `iso=10.3%`, `outline=99.6%`, `min_row_diff=81.9%`) + `pilgrim_pivot.json`<br/>&nbsp;&nbsp;• `enemies_wave_knight.blend` (`22,200 tris`) → `wave_knight_sheet.png` (`384×576`, **`24/24`색**, `iso=7.4%`, `outline=99.9%`, `min_row_diff=79.0%`) + `wave_knight_pivot.json`<br/>&nbsp;&nbsp;• `enemies_clock_fencer.blend` (`5,248 tris`) → `clock_fencer_sheet.png` (`320×480`, **`23/24`색**, `iso=11.2%`, `outline=99.9%`, `min_row_diff=86.5%`) + `clock_fencer_pivot.json`<br/>&nbsp;&nbsp;• `enemies_lantern_priest.blend` (`6,956 tris`) → `lantern_priest_sheet.png` (`320×480`, **`23/24`색**, `iso=12.1%`, `outline=99.8%`, `min_row_diff=80.6%`) + `lantern_priest_pivot.json`<br/>&nbsp;&nbsp;• `enemies_pulse_choir.blend` (`9,772 tris`) → `pulse_choir_sheet.png` (`320×480`, **`20/24`색**, `iso=8.1%`, `outline=100.0%`, `min_row_diff=75.1%`) + `pulse_choir_pivot.json`<br/>- CI 전체 P0 게이트 **`67 PNG PASS, FAIL 0`** 통과 |
+| **진행 중 작업** | - **4순위-B 핵심 NPC 4인** (`art_src/blend/npc_cast.blend` — 오르페 · 브론 · 카일 · 마리나) 제작 착수 예정<br/>- 완성된 공식 보스 6종 및 신규 심해 일반 적 5종 피벗 JSON 인게임 연동(개발 파트) |
+| **다음 PC에서 바로 이어할 일** | 1. `git pull && git lfs pull`로 심해 일반 적 5종 `.blend` / P0 시트 / `*_pivot.json` 동기화<br/>2. 블렌더 파트: 4순위-B 핵심 NPC 4인(`npc_cast.blend`) 제작 완료 및 푸시<br/>3. 개발/검수 파트: 신규 심해 적 5종 실기 확인 및 보스 6종 씬 연동 |
 | **주의사항 / 블로커** | - **강제 푸시(`--force`) 금지** (`AGENTS.md` 규칙 준수)<br/>- 절대 경로 및 `.mcp_local.json`, `art_src/raw_renders/`, `.venv/` 커밋 금지 |
 
 ### 인수인계 로그 (최신순)
+- **2026-12-09 (macOS #7 · Phase A Priority 4-A Deep-Sea Enemies 5/5):** `enemies_pilgrim.blend`, `enemies_wave_knight.blend`, `enemies_clock_fencer.blend`, `enemies_lantern_priest.blend`, `enemies_pulse_choir.blend` 제작 + `assets/sprites/enemies_gothic/` 5종 시트(`≤ 24색`, `semi=0`, `iso ≤ 12.1%`, `min_row_diff ≥ 75.1%`) 및 `*_pivot.json`(`Ground_Center` 포함) 완료 (`67 PNG PASS`, `FAIL 0`).
 - **2026-12-07 (macOS #6 · Phase A Bosses #4~#6 & 6/6 Complete):** `boss_aurel.blend`(`20,772 tris`), `boss_nerea.blend`(`22,272 tris`), `boss_orkanos.blend`(`40,160 tris`) 제작 + `boss_aurel_sheet.png`(`22/28`색), `boss_nerea_sheet.png`(`22/28`색), `boss_orkanos_sheet.png`(`19/28`색) 및 `*_pivot.json` 출력 완료 — **공식 보스 6인 A단계 100% 완성** (`54 PNG PASS`, `FAIL 0`).
 - **2026-12-07 (macOS #5 · Phase A Boss #1 Nautilarch):** `art_src/blend/boss_nautilarch.blend` (`53,884 tris`, `PELAGOS_DeepSea_Toon`) 제작 + `wave_boss.png`(`256×256`, `21/28`색) 정식 교체 및 `boss_nautilarch_sheet.png`(`1024×1024`, `21/28`색) · `boss_nautilarch_pivot.json` 완료 (`51 PNG PASS`, `FAIL 0`).
 - **2026-12-07 (macOS #4 · Phase A Hero & Coralia):** `pilgrim.blend`(`18,916 tris`) & `coralia.blend`(`17,816 tris`)에 `PELAGOS_DeepSea_Toon` + 3점 심해 조명 이식 및 고밀도 유기적 업그레이드(고래뼈 곡선 가면·주름 스카프·베벨 무기 5종 / 호넷형 지느러미 튜닉·분기 적산호 뿔·나선 진주 창) 완료 (`50 PNG PASS`, `FAIL 0`).
@@ -80,7 +81,7 @@
 
 ### 3-1. 일반 적 (`assets/sprites/enemies_gothic/`, `≤ 24색`)
 - [x] 5-1 프로토타입 적 5종 시트 (`pilgrim_sheet.png`, `lantern_priest_sheet.png`, `wave_knight_sheet.png`, `clock_fencer_sheet.png`, `pulse_choir_sheet.png`)
-- [ ] 심해 13구역 신규 적종 Blender 3D→2D 리뉴얼 및 P0 검증
+- [x] 심해 13구역 일반 적 5종 Blender 3D→2D A단계 리메이크 & P0 검증 (`enemies_{pilgrim,wave_knight,clock_fencer,lantern_priest,pulse_choir}.blend` + `*_pivot.json`, `67 PNG PASS`)
 
 ### 3-2. 배경 & 해수 빛줄기 (`assets/backgrounds/`, `≤ 32색`, Bayer 4×4 디더링)
 - [x] `title_gothic_pool.png` (타이틀 화면)

@@ -1,0 +1,878 @@
+{
+  "source_blend": "art_src/blend/enemies_lantern_priest.blend",
+  "sprite_sheet": "assets/sprites/enemies_gothic/lantern_priest_sheet.png",
+  "resolution": {
+    "width": 80,
+    "height": 80
+  },
+  "origin": "top_left",
+  "sheet_layout": {
+    "cols": 4,
+    "rows": 6,
+    "size": [
+      320,
+      480
+    ]
+  },
+  "render_settings": {
+    "engine": "BLENDER_EEVEE",
+    "filter_size": 0.009999999776482582,
+    "view_transform": "Standard",
+    "camera_type": "ORTHO",
+    "ortho_scale": 3.200000047683716
+  },
+  "actions": {
+    "idle": [
+      {
+        "row": 0,
+        "col": 0,
+        "frame": 1,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 43,
+            "y": 36,
+            "x_float": 43.5,
+            "y_float": 35.5,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 55,
+            "y": 18,
+            "x_float": 54.819,
+            "y_float": 18.168,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 40,
+            "y": 27,
+            "x_float": 40.0,
+            "y_float": 26.5,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 1,
+        "frame": 2,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 43,
+            "y": 32,
+            "x_float": 43.5,
+            "y_float": 32.0,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 57,
+            "y": 16,
+            "x_float": 57.121,
+            "y_float": 16.412,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 40,
+            "y": 23,
+            "x_float": 40.0,
+            "y_float": 23.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 2,
+        "frame": 3,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 43,
+            "y": 31,
+            "x_float": 43.5,
+            "y_float": 31.0,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 58,
+            "y": 16,
+            "x_float": 58.175,
+            "y_float": 16.4,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 40,
+            "y": 22,
+            "x_float": 40.0,
+            "y_float": 22.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 3,
+        "frame": 4,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 43,
+            "y": 34,
+            "x_float": 43.5,
+            "y_float": 34.0,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 56,
+            "y": 18,
+            "x_float": 56.0,
+            "y_float": 17.5,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 40,
+            "y": 25,
+            "x_float": 40.0,
+            "y_float": 25.0,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "move": [
+      {
+        "row": 1,
+        "col": 0,
+        "frame": 5,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 46,
+            "y": 36,
+            "x_float": 46.183,
+            "y_float": 35.875,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 65,
+            "y": 28,
+            "x_float": 65.258,
+            "y_float": 27.836,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 46,
+            "y": 26,
+            "x_float": 45.635,
+            "y_float": 26.234,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 1,
+        "frame": 6,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 49,
+            "y": 33,
+            "x_float": 48.638,
+            "y_float": 33.442,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 69,
+            "y": 30,
+            "x_float": 68.968,
+            "y_float": 29.545,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 49,
+            "y": 24,
+            "x_float": 49.101,
+            "y_float": 23.797,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 2,
+        "frame": 7,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 47,
+            "y": 35,
+            "x_float": 47.341,
+            "y_float": 34.559,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 66,
+            "y": 27,
+            "x_float": 66.416,
+            "y_float": 26.52,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 47,
+            "y": 25,
+            "x_float": 47.13,
+            "y_float": 24.905,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 3,
+        "frame": 8,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 46,
+            "y": 36,
+            "x_float": 45.518,
+            "y_float": 36.197,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 63,
+            "y": 26,
+            "x_float": 63.289,
+            "y_float": 25.581,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 45,
+            "y": 27,
+            "x_float": 44.635,
+            "y_float": 26.581,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "windup": [
+      {
+        "row": 2,
+        "col": 0,
+        "frame": 9,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 40,
+            "y": 32,
+            "x_float": 39.905,
+            "y_float": 32.483,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 46,
+            "y": 13,
+            "x_float": 46.008,
+            "y_float": 12.703,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 35,
+            "y": 24,
+            "x_float": 34.895,
+            "y_float": 24.228,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 1,
+        "frame": 10,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 38,
+            "y": 31,
+            "x_float": 37.945,
+            "y_float": 30.832,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 41,
+            "y": 10,
+            "x_float": 40.52,
+            "y_float": 10.292,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 32,
+            "y": 23,
+            "x_float": 32.371,
+            "y_float": 22.946,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 2,
+        "frame": 11,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 37,
+            "y": 30,
+            "x_float": 36.711,
+            "y_float": 29.768,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 37,
+            "y": 9,
+            "x_float": 37.125,
+            "y_float": 9.072,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 31,
+            "y": 22,
+            "x_float": 30.865,
+            "y_float": 22.081,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 3,
+        "frame": 12,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 38,
+            "y": 29,
+            "x_float": 37.828,
+            "y_float": 29.299,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 38,
+            "y": 9,
+            "x_float": 37.881,
+            "y_float": 8.598,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 32,
+            "y": 22,
+            "x_float": 32.118,
+            "y_float": 21.511,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "attack": [
+      {
+        "row": 3,
+        "col": 0,
+        "frame": 13,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 49,
+            "y": 34,
+            "x_float": 48.683,
+            "y_float": 34.375,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 69,
+            "y": 35,
+            "x_float": 69.379,
+            "y_float": 34.789,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 48,
+            "y": 25,
+            "x_float": 48.135,
+            "y_float": 24.734,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 1,
+        "frame": 14,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 52,
+            "y": 37,
+            "x_float": 51.776,
+            "y_float": 36.642,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 69,
+            "y": 47,
+            "x_float": 69.492,
+            "y_float": 47.348,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 53,
+            "y": 27,
+            "x_float": 52.576,
+            "y_float": 27.018,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 2,
+        "frame": 15,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 50,
+            "y": 36,
+            "x_float": 49.841,
+            "y_float": 35.559,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 70,
+            "y": 41,
+            "x_float": 69.822,
+            "y_float": 40.968,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 50,
+            "y": 26,
+            "x_float": 49.63,
+            "y_float": 25.905,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 3,
+        "frame": 16,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 46,
+            "y": 35,
+            "x_float": 45.801,
+            "y_float": 35.046,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 64,
+            "y": 26,
+            "x_float": 64.269,
+            "y_float": 25.695,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 44,
+            "y": 26,
+            "x_float": 43.588,
+            "y_float": 25.646,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "hurt": [
+      {
+        "row": 4,
+        "col": 0,
+        "frame": 17,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 35,
+            "y": 31,
+            "x_float": 34.773,
+            "y_float": 31.059,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 24,
+            "y": 14,
+            "x_float": 23.544,
+            "y_float": 13.67,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 27,
+            "y": 25,
+            "x_float": 27.458,
+            "y_float": 24.756,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 1,
+        "frame": 18,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 32,
+            "y": 33,
+            "x_float": 31.564,
+            "y_float": 32.617,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 14,
+            "y": 21,
+            "x_float": 14.232,
+            "y_float": 21.299,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 23,
+            "y": 28,
+            "x_float": 23.265,
+            "y_float": 27.68,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 2,
+        "frame": 19,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 37,
+            "y": 34,
+            "x_float": 36.737,
+            "y_float": 33.665,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 32,
+            "y": 13,
+            "x_float": 32.132,
+            "y_float": 13.483,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 30,
+            "y": 26,
+            "x_float": 30.37,
+            "y_float": 26.405,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 3,
+        "frame": 20,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 41,
+            "y": 35,
+            "x_float": 41.354,
+            "y_float": 34.667,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 49,
+            "y": 15,
+            "x_float": 48.821,
+            "y_float": 15.361,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 37,
+            "y": 26,
+            "x_float": 36.932,
+            "y_float": 26.082,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "death": [
+      {
+        "row": 5,
+        "col": 0,
+        "frame": 21,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 44,
+            "y": 41,
+            "x_float": 43.518,
+            "y_float": 41.197,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 64,
+            "y": 37,
+            "x_float": 63.7,
+            "y_float": 36.592,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 43,
+            "y": 32,
+            "x_float": 42.635,
+            "y_float": 31.581,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 1,
+        "frame": 22,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 46,
+            "y": 48,
+            "x_float": 45.538,
+            "y_float": 47.654,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 63,
+            "y": 59,
+            "x_float": 62.87,
+            "y_float": 58.972,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 49,
+            "y": 39,
+            "x_float": 48.642,
+            "y_float": 38.509,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 2,
+        "frame": 23,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 46,
+            "y": 53,
+            "x_float": 46.441,
+            "y_float": 53.273,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 55,
+            "y": 72,
+            "x_float": 55.141,
+            "y_float": 72.057,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 53,
+            "y": 46,
+            "x_float": 52.744,
+            "y_float": 45.958,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 3,
+        "frame": 24,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Arm_R": {
+            "x": 47,
+            "y": 57,
+            "x_float": 46.669,
+            "y_float": 56.945,
+            "depth": 9.72
+          },
+          "Staff_Tip": {
+            "x": 48,
+            "y": 78,
+            "x_float": 47.699,
+            "y_float": 77.619,
+            "depth": 9.72
+          },
+          "Bell_Dome": {
+            "x": 55,
+            "y": 51,
+            "x_float": 54.554,
+            "y_float": 51.371,
+            "depth": 10.0
+          }
+        }
+      }
+    ]
+  }
+}

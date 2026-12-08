@@ -1,0 +1,878 @@
+{
+  "source_blend": "art_src/blend/enemies_pulse_choir.blend",
+  "sprite_sheet": "assets/sprites/enemies_gothic/pulse_choir_sheet.png",
+  "resolution": {
+    "width": 80,
+    "height": 80
+  },
+  "origin": "top_left",
+  "sheet_layout": {
+    "cols": 4,
+    "rows": 6,
+    "size": [
+      320,
+      480
+    ]
+  },
+  "render_settings": {
+    "engine": "BLENDER_EEVEE",
+    "filter_size": 0.009999999776482582,
+    "view_transform": "Standard",
+    "camera_type": "ORTHO",
+    "ortho_scale": 3.200000047683716
+  },
+  "actions": {
+    "idle": [
+      {
+        "row": 0,
+        "col": 0,
+        "frame": 1,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 39,
+            "x_float": 40.0,
+            "y_float": 39.0,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 45,
+            "x_float": 40.0,
+            "y_float": 45.0,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 40,
+            "y": 28,
+            "x_float": 40.0,
+            "y_float": 28.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 1,
+        "frame": 2,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 36,
+            "x_float": 40.0,
+            "y_float": 36.0,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 42,
+            "x_float": 40.0,
+            "y_float": 42.0,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 40,
+            "y": 25,
+            "x_float": 40.0,
+            "y_float": 25.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 2,
+        "frame": 3,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 35,
+            "x_float": 40.0,
+            "y_float": 35.0,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 41,
+            "x_float": 40.0,
+            "y_float": 41.0,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 40,
+            "y": 24,
+            "x_float": 40.0,
+            "y_float": 24.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 0,
+        "col": 3,
+        "frame": 4,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 38,
+            "x_float": 40.0,
+            "y_float": 37.75,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 44,
+            "x_float": 40.0,
+            "y_float": 43.75,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 40,
+            "y": 27,
+            "x_float": 40.0,
+            "y_float": 26.75,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "move": [
+      {
+        "row": 1,
+        "col": 0,
+        "frame": 5,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 37,
+            "x_float": 40.316,
+            "y_float": 37.379,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 38,
+            "y": 43,
+            "x_float": 38.264,
+            "y_float": 43.018,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 44,
+            "y": 27,
+            "x_float": 44.078,
+            "y_float": 27.043,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 1,
+        "frame": 6,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 42,
+            "y": 34,
+            "x_float": 42.123,
+            "y_float": 34.298,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 39,
+            "y": 40,
+            "x_float": 39.493,
+            "y_float": 39.69,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 47,
+            "y": 24,
+            "x_float": 46.945,
+            "y_float": 24.411,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 2,
+        "frame": 7,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 41,
+            "y": 36,
+            "x_float": 41.251,
+            "y_float": 35.854,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 39,
+            "y": 41,
+            "x_float": 39.003,
+            "y_float": 41.417,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 45,
+            "y": 26,
+            "x_float": 45.371,
+            "y_float": 25.655,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 1,
+        "col": 3,
+        "frame": 8,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 38,
+            "x_float": 39.949,
+            "y_float": 38.423,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 38,
+            "y": 44,
+            "x_float": 38.295,
+            "y_float": 44.19,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 43,
+            "y": 28,
+            "x_float": 42.981,
+            "y_float": 27.849,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "windup": [
+      {
+        "row": 2,
+        "col": 0,
+        "frame": 9,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 38,
+            "y": 37,
+            "x_float": 38.5,
+            "y_float": 36.5,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 38,
+            "y": 43,
+            "x_float": 38.5,
+            "y_float": 42.5,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 38,
+            "y": 26,
+            "x_float": 38.5,
+            "y_float": 25.5,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 1,
+        "frame": 10,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 42,
+            "y": 35,
+            "x_float": 41.5,
+            "y_float": 35.0,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 42,
+            "y": 41,
+            "x_float": 41.5,
+            "y_float": 41.0,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 42,
+            "y": 24,
+            "x_float": 41.5,
+            "y_float": 24.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 2,
+        "frame": 11,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 38,
+            "y": 34,
+            "x_float": 38.0,
+            "y_float": 34.0,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 38,
+            "y": 40,
+            "x_float": 38.0,
+            "y_float": 40.0,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 38,
+            "y": 23,
+            "x_float": 38.0,
+            "y_float": 23.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 2,
+        "col": 3,
+        "frame": 12,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 42,
+            "y": 34,
+            "x_float": 42.0,
+            "y_float": 33.5,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 42,
+            "y": 40,
+            "x_float": 42.0,
+            "y_float": 39.5,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 42,
+            "y": 23,
+            "x_float": 42.0,
+            "y_float": 22.5,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "attack": [
+      {
+        "row": 3,
+        "col": 0,
+        "frame": 13,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 41,
+            "x_float": 40.0,
+            "y_float": 41.0,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 44,
+            "x_float": 40.0,
+            "y_float": 43.5,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 40,
+            "y": 23,
+            "x_float": 40.0,
+            "y_float": 23.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 1,
+        "frame": 14,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 43,
+            "x_float": 40.0,
+            "y_float": 43.0,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 45,
+            "x_float": 40.0,
+            "y_float": 44.5,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 40,
+            "y": 23,
+            "x_float": 40.0,
+            "y_float": 23.0,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 2,
+        "frame": 15,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 41,
+            "x_float": 40.0,
+            "y_float": 40.5,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 44,
+            "x_float": 40.0,
+            "y_float": 44.0,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 40,
+            "y": 25,
+            "x_float": 40.0,
+            "y_float": 24.5,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 3,
+        "col": 3,
+        "frame": 16,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 39,
+            "x_float": 40.0,
+            "y_float": 38.5,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 45,
+            "x_float": 40.0,
+            "y_float": 44.5,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 40,
+            "y": 28,
+            "x_float": 40.0,
+            "y_float": 27.5,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "hurt": [
+      {
+        "row": 4,
+        "col": 0,
+        "frame": 17,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 35,
+            "y": 35,
+            "x_float": 35.5,
+            "y_float": 35.232,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 39,
+            "y": 40,
+            "x_float": 38.5,
+            "y_float": 40.428,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 30,
+            "y": 26,
+            "x_float": 30.0,
+            "y_float": 25.706,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 1,
+        "frame": 18,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 34,
+            "y": 36,
+            "x_float": 33.838,
+            "y_float": 36.486,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 38,
+            "y": 41,
+            "x_float": 37.853,
+            "y_float": 40.945,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 26,
+            "y": 28,
+            "x_float": 26.478,
+            "y_float": 28.312,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 2,
+        "frame": 19,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 36,
+            "y": 38,
+            "x_float": 36.249,
+            "y_float": 37.854,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 38,
+            "y": 43,
+            "x_float": 38.497,
+            "y_float": 43.417,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 32,
+            "y": 28,
+            "x_float": 32.129,
+            "y_float": 27.655,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 4,
+        "col": 3,
+        "frame": 20,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 39,
+            "y": 38,
+            "x_float": 38.778,
+            "y_float": 38.481,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 40,
+            "y": 44,
+            "x_float": 39.613,
+            "y_float": 44.422,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 37,
+            "y": 28,
+            "x_float": 37.247,
+            "y_float": 27.588,
+            "depth": 10.0
+          }
+        }
+      }
+    ],
+    "death": [
+      {
+        "row": 5,
+        "col": 0,
+        "frame": 21,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 38,
+            "y": 45,
+            "x_float": 37.623,
+            "y_float": 45.298,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 35,
+            "y": 51,
+            "x_float": 34.993,
+            "y_float": 50.69,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 42,
+            "y": 33,
+            "x_float": 41.974,
+            "y_float": 32.956,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 1,
+        "frame": 22,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 38,
+            "y": 53,
+            "x_float": 38.342,
+            "y_float": 52.618,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 33,
+            "y": 56,
+            "x_float": 33.368,
+            "y_float": 55.974,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 48,
+            "y": 42,
+            "x_float": 48.271,
+            "y_float": 42.303,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 2,
+        "frame": 23,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 39,
+            "y": 58,
+            "x_float": 39.019,
+            "y_float": 58.278,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 33,
+            "y": 59,
+            "x_float": 33.078,
+            "y_float": 59.113,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 53,
+            "y": 52,
+            "x_float": 52.822,
+            "y_float": 52.299,
+            "depth": 10.0
+          }
+        }
+      },
+      {
+        "row": 5,
+        "col": 3,
+        "frame": 24,
+        "pivots": {
+          "Ground_Center": {
+            "x": 40,
+            "y": 76,
+            "x_float": 40.0,
+            "y_float": 76.0,
+            "depth": 10.0
+          },
+          "Clapper": {
+            "x": 40,
+            "y": 61,
+            "x_float": 39.511,
+            "y_float": 60.791,
+            "depth": 10.0
+          },
+          "Sonic_Ring": {
+            "x": 34,
+            "y": 60,
+            "x_float": 33.544,
+            "y_float": 60.164,
+            "depth": 10.0
+          },
+          "Shell_Upper": {
+            "x": 54,
+            "y": 58,
+            "x_float": 53.905,
+            "y_float": 57.779,
+            "depth": 10.0
+          }
+        }
+      }
+    ]
+  }
+}
