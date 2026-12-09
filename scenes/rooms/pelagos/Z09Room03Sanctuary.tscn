@@ -1,0 +1,115 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/rooms/pelagos_room_base.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MinimalHud.tscn" id="3"]
+
+[sub_resource type="RectangleShape2D" id="1"]
+size = Vector2(1440, 140)
+
+[sub_resource type="RectangleShape2D" id="2"]
+size = Vector2(40, 720)
+
+[sub_resource type="RectangleShape2D" id="3"]
+size = Vector2(36, 200)
+
+[sub_resource type="RectangleShape2D" id="4"]
+size = Vector2(140, 36)
+
+[sub_resource type="RectangleShape2D" id="5"]
+size = Vector2(170, 12)
+
+[sub_resource type="RectangleShape2D" id="6"]
+size = Vector2(170, 12)
+
+[node name="Z09Room03Sanctuary" type="Node2D"]
+script = ExtResource("1")
+room_id = "z09_03"
+chapter_number = 3
+pelagos_zone_key = "z09"
+room_width = 1440
+room_height = 720
+left_target_room = "z09_02"
+left_target_spawn = "FromRight"
+has_whale_rib_arch = true
+has_truth_mural = true
+truth_mural_x = 960.0
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(640, 360)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="DefaultSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(180, 540)
+
+[node name="FromLeft" type="Marker2D" parent="Spawns"]
+position = Vector2(120, 540)
+
+[node name="FromRight" type="Marker2D" parent="Spawns"]
+position = Vector2(1320, 540)
+
+[node name="FromTop" type="Marker2D" parent="Spawns"]
+position = Vector2(520, 200)
+
+[node name="FromBottom" type="Marker2D" parent="Spawns"]
+position = Vector2(640, 520)
+
+[node name="BenchSpawn" type="Marker2D" parent="Spawns"]
+position = Vector2(540, 540)
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(720, 655)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor"]
+shape = SubResource("1")
+
+[node name="LeftWall" type="StaticBody2D" parent="."]
+position = Vector2(-20, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftWall"]
+shape = SubResource("2")
+
+[node name="RightWall" type="StaticBody2D" parent="."]
+position = Vector2(1460, 360)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightWall"]
+shape = SubResource("2")
+
+[node name="Platform1" type="StaticBody2D" parent="."]
+position = Vector2(440, 480)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platform1"]
+shape = SubResource("5")
+one_way_collision = true
+
+[node name="Platform2" type="StaticBody2D" parent="."]
+position = Vector2(760, 420)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Platform2"]
+shape = SubResource("6")
+one_way_collision = true
+
+[node name="LeftExit" type="Area2D" parent="."]
+position = Vector2(18, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LeftExit"]
+shape = SubResource("3")
+
+[node name="Player" parent="." instance=ExtResource("2")]
+z_index = 5
+position = Vector2(180, 540)
+
+[node name="MinimalHud" parent="." instance=ExtResource("3")]

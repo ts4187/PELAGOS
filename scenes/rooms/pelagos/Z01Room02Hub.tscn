@@ -74,6 +74,9 @@ position = Vector2(620, 200)
 [node name="FromBottom" type="Marker2D" parent="Spawns"]
 position = Vector2(660, 540)
 
+[node name="FromDoor" type="Marker2D" parent="Spawns"]
+position = Vector2(960, 540)
+
 [node name="BenchSpawn" type="Marker2D" parent="Spawns"]
 position = Vector2(220, 540)
 

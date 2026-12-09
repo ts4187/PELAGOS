@@ -171,7 +171,7 @@ func play_defeat(boss_id: String, chapter_num: int, defeat_world_pos: Vector2, p
 	_canvas.queue_redraw()
 
 
-func play_seal_vision(chapter_num: int, player_node: CharacterBody2D = null, cam_node: Camera2D = null) -> void:
+func play_seal_vision(chapter_num: int, player_node: CharacterBody2D = null, cam_node: Camera2D = null, zone_key_override: String = "") -> void:
 	_chapter_num = clampi(chapter_num, 1, 3)
 	_player_node = player_node
 	_camera = cam_node
@@ -184,7 +184,7 @@ func play_seal_vision(chapter_num: int, player_node: CharacterBody2D = null, cam
 
 	var gs := get_node_or_null("/root/GameState")
 	if gs:
-		var zinfo: Dictionary = gs.call("get_pelagos_zone", _chapter_num)
+		var zinfo: Dictionary = gs.call("get_pelagos_zone_by_id", zone_key_override) if zone_key_override != "" else gs.call("get_pelagos_zone", _chapter_num)
 		_seal_title = str(zinfo.get("seal_title", "제%d 공명 봉인 해제 — 고래의 기억" % _chapter_num))
 		_seal_quote = str(zinfo.get("seal_quote", "\"우리는 빛을 원했고, 고래는 심장을 내어주었다.\""))
 	else:

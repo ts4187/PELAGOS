@@ -35,6 +35,8 @@ room_width = 1280
 room_height = 720
 is_boss_room = true
 boss_id = "z05_pelagia"
+right_target_room = "z08_01"
+right_target_spawn = "FromLeft"
 top_target_room = "z05_03"
 top_target_spawn = "FromBottom"
 
@@ -118,6 +120,14 @@ collision_mask = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="TopExit"]
 shape = SubResource("4")
+
+[node name="RightExit" type="Area2D" parent="."]
+position = Vector2(1262, 485)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="RightExit"]
+shape = SubResource("3")
 
 [node name="PelagiaBoss" parent="." instance=ExtResource("4")]
 position = Vector2(860, 438)

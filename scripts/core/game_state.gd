@@ -98,9 +98,13 @@ var abilities := {
 	"light_glide": false,  # Unlocked in Zone 5 Boss (Pelagia -> has_jellyfish_glide)
 }
 
-# Phase 5-2b permanent PELAGOS progression flags
+# Phase 5-2b & Phase 5-4 permanent PELAGOS progression flags
 var has_tide_dash: bool = false
 var has_jellyfish_glide: bool = false
+var has_buoyancy_leap: bool = false
+var has_whale_sonar: bool = false
+var truth_awakened: bool = false
+var ending_reached: String = ""
 var unlocked_seals: Array[String] = []
 var opened_shortcuts: Array[String] = []
 var is_at_bench: bool = false
@@ -130,6 +134,9 @@ var boss_defeated := {
 	"z01_nautilarch": false,
 	"z04_coralia_1": false,
 	"z05_pelagia": false,
+	"z08_aurel": false,
+	"z09_nerea": false,
+	"z13_orkanos": false,
 }
 var boss_intro_seen := {
 	"ch_01_wave": false,
@@ -138,6 +145,9 @@ var boss_intro_seen := {
 	"z01_nautilarch": false,
 	"z04_coralia_1": false,
 	"z05_pelagia": false,
+	"z08_aurel": false,
+	"z09_nerea": false,
+	"z13_orkanos": false,
 }
 var cutscenes_seen: Array[String] = []
 
@@ -234,6 +244,13 @@ func get_pelagos_boss_lore(boss_key: String) -> Dictionary:
 	var bosses: Variant = pelagos_lore.get("bosses", {})
 	if bosses is Dictionary and (bosses as Dictionary).has(boss_key):
 		return (bosses as Dictionary)[boss_key] as Dictionary
+	return {}
+
+
+func get_pelagos_ending(ending_id: String) -> Dictionary:
+	var endings: Variant = pelagos_lore.get("endings", {})
+	if endings is Dictionary and (endings as Dictionary).has(ending_id):
+		return (endings as Dictionary)[ending_id] as Dictionary
 	return {}
 
 
@@ -357,6 +374,14 @@ func get_slot_summary(slot: int) -> Dictionary:
 		zone_name = "4구역 · 진주 해초 온실"
 	elif room_id.begins_with("z05"):
 		zone_name = "5구역 · 안개 해파리 협곡"
+	elif room_id.begins_with("z08"):
+		zone_name = "8구역 · 침몰한 종탑 대성당"
+	elif room_id.begins_with("z11"):
+		zone_name = "11구역 · 지열 단조 공동"
+	elif room_id.begins_with("z09"):
+		zone_name = "9구역 · 거대 고래의 뼈 묘지"
+	elif room_id.begins_with("z13"):
+		zone_name = "13구역 · 무광의 심연 — 심장부"
 	elif room_id.begins_with("ch02"):
 		zone_name = "2구역 · 발광 산호 정원"
 	elif room_id.begins_with("ch03"):
@@ -396,6 +421,10 @@ func start_new_journey(slot: int = -1) -> void:
 	}
 	has_tide_dash = false
 	has_jellyfish_glide = false
+	has_buoyancy_leap = false
+	has_whale_sonar = false
+	truth_awakened = false
+	ending_reached = ""
 	unlocked_seals.clear()
 	opened_shortcuts.clear()
 	is_at_bench = false
@@ -410,6 +439,9 @@ func start_new_journey(slot: int = -1) -> void:
 		"z01_nautilarch": false,
 		"z04_coralia_1": false,
 		"z05_pelagia": false,
+		"z08_aurel": false,
+		"z09_nerea": false,
+		"z13_orkanos": false,
 	}
 	boss_intro_seen = {
 		"ch_01_wave": false,
@@ -418,6 +450,9 @@ func start_new_journey(slot: int = -1) -> void:
 		"z01_nautilarch": false,
 		"z04_coralia_1": false,
 		"z05_pelagia": false,
+		"z08_aurel": false,
+		"z09_nerea": false,
+		"z13_orkanos": false,
 	}
 	cutscenes_seen.clear()
 	unlocked_weapons = ["rapier"]
@@ -504,6 +539,38 @@ func unlock_tide_dash() -> void:
 func unlock_jellyfish_glide() -> void:
 	has_jellyfish_glide = true
 	unlock_ability("light_glide")
+
+
+func unlock_buoyancy_leap() -> void:
+	has_buoyancy_leap = true
+	unlock_ability("air_leap")
+
+
+func unlock_whale_sonar() -> void:
+	has_whale_sonar = true
+	unlock_ability("pulse_echo")
+
+
+func awaken_truth() -> void:
+	if not truth_awakened:
+		truth_awakened = true
+		stats_changed.emit()
+		save_game()
+
+
+func record_ending(ending_id: String) -> void:
+	if ending_id != "":
+		ending_reached = ending_id
+		stats_changed.emit()
+		save_game()
+
+
+func is_final_seal_open() -> bool:
+	return (
+		is_seal_unlocked("seal_1_lullaby")
+		and is_seal_unlocked("seal_2_hymn")
+		and is_seal_unlocked("seal_3_dirge")
+	)
 
 
 func unlock_seal(seal_id: String) -> bool:
@@ -816,6 +883,10 @@ func save_game(slot: int = -1) -> void:
 		"abilities": abilities,
 		"has_tide_dash": has_tide_dash,
 		"has_jellyfish_glide": has_jellyfish_glide,
+		"has_buoyancy_leap": has_buoyancy_leap,
+		"has_whale_sonar": has_whale_sonar,
+		"truth_awakened": truth_awakened,
+		"ending_reached": ending_reached,
 		"unlocked_seals": unlocked_seals,
 		"opened_shortcuts": opened_shortcuts,
 		"unlocked_charms": unlocked_charms,
@@ -872,6 +943,14 @@ func _apply_save_dict(parsed: Dictionary) -> void:
 	has_jellyfish_glide = bool(parsed.get("has_jellyfish_glide", abilities.get("light_glide", false)))
 	if has_jellyfish_glide:
 		abilities["light_glide"] = true
+	has_buoyancy_leap = bool(parsed.get("has_buoyancy_leap", abilities.get("air_leap", false)))
+	if has_buoyancy_leap:
+		abilities["air_leap"] = true
+	has_whale_sonar = bool(parsed.get("has_whale_sonar", abilities.get("pulse_echo", false)))
+	if has_whale_sonar:
+		abilities["pulse_echo"] = true
+	truth_awakened = bool(parsed.get("truth_awakened", false))
+	ending_reached = str(parsed.get("ending_reached", ""))
 
 	unlocked_seals.clear()
 	var saved_seals = parsed.get("unlocked_seals", [])

@@ -33,28 +33,52 @@ const ROOM_LAYOUT := {
 
 const PELAGOS_ROOM_LAYOUT := {
 	# === Zone 0: 등대 항구 (2 rooms) ===
-	"z00_01": {"rect": Rect2(220, 128, 140, 48), "label": "0-1 항구", "chapter": 0, "bench": true, "exits": ["z00_02"]},
-	"z00_02": {"rect": Rect2(396, 128, 140, 48), "label": "0-2 우물", "chapter": 0, "exits": ["z00_01", "z01_01"]},
+	"z00_01": {"rect": Rect2(130, 124, 120, 40), "label": "0-1 항구", "chapter": 0, "bench": true, "exits": ["z00_02"]},
+	"z00_02": {"rect": Rect2(276, 124, 120, 40), "label": "0-2 우물", "chapter": 0, "exits": ["z00_01", "z01_01"]},
 
 	# === Zone 1: 깨진 유리 돔 (6 rooms, non-linear hub + ★ Final Seal Door) ===
-	"z01_01": {"rect": Rect2(396, 206, 140, 50), "label": "1-1 광장", "chapter": 1, "exits": ["z00_02", "z01_02", "z01_04"]},
-	"z01_02": {"rect": Rect2(396, 286, 152, 58), "label": "1-2 ★봉인문", "chapter": 1, "final_door": true, "exits": ["z01_01", "z01_03", "z01_06", "z05_01"]},
-	"z01_03": {"rect": Rect2(214, 290, 146, 50), "label": "1-3 쉼터", "chapter": 1, "bench": true, "exits": ["z01_02", "z04_01"]},
-	"z01_04": {"rect": Rect2(574, 206, 146, 50), "label": "1-4 수문로", "chapter": 1, "exits": ["z01_01", "z01_05"]},
-	"z01_05": {"rect": Rect2(756, 200, 152, 62), "label": "1-5 노틸라크", "chapter": 1, "boss": "z01_nautilarch", "exits": ["z01_04", "z01_06"]},
-	"z01_06": {"rect": Rect2(592, 290, 154, 50), "label": "1-6 숏컷로", "chapter": 1, "shortcut": "z01_06_to_hub", "exits": ["z01_05", "z01_02"]},
+	"z01_01": {"rect": Rect2(276, 180, 120, 40), "label": "1-1 광장", "chapter": 1, "exits": ["z00_02", "z01_02", "z01_04"]},
+	"z01_02": {"rect": Rect2(270, 232, 136, 46), "label": "1-2 ★봉인문", "chapter": 1, "final_door": true, "exits": ["z01_01", "z01_03", "z01_06", "z05_01", "z11_03", "z13_01"]},
+	"z01_03": {"rect": Rect2(120, 234, 124, 42), "label": "1-3 쉼터", "chapter": 1, "bench": true, "exits": ["z01_02", "z04_01"]},
+	"z01_04": {"rect": Rect2(420, 180, 120, 40), "label": "1-4 수문로", "chapter": 1, "exits": ["z01_01", "z01_05"]},
+	"z01_05": {"rect": Rect2(564, 178, 134, 44), "label": "1-5 노틸라크", "chapter": 1, "boss": "z01_nautilarch", "exits": ["z01_04", "z01_06"]},
+	"z01_06": {"rect": Rect2(432, 234, 128, 42), "label": "1-6 숏컷로", "chapter": 1, "shortcut": "z01_06_to_hub", "exits": ["z01_05", "z01_02"]},
 
 	# === Zone 4: 진주 해초 온실 (4 rooms) ===
-	"z04_01": {"rect": Rect2(184, 392, 138, 52), "label": "4-1 대시문", "chapter": 4, "exits": ["z01_03", "z04_02", "z04_03"]},
-	"z04_02": {"rect": Rect2(354, 392, 138, 52), "label": "4-2 쌍단검", "chapter": 4, "secret": true, "exits": ["z04_01", "z04_04"]},
-	"z04_03": {"rect": Rect2(184, 474, 138, 52), "label": "4-3 온실쉼터", "chapter": 4, "bench": true, "exits": ["z04_01"]},
-	"z04_04": {"rect": Rect2(354, 474, 138, 58), "label": "4-4 코랄리아", "chapter": 4, "boss": "z04_coralia_1", "exits": ["z04_02", "z05_01"]},
+	"z04_01": {"rect": Rect2(114, 296, 124, 42), "label": "4-1 대시문", "chapter": 4, "exits": ["z01_03", "z04_02", "z04_03"]},
+	"z04_02": {"rect": Rect2(262, 296, 124, 42), "label": "4-2 쌍단검", "chapter": 4, "secret": true, "exits": ["z04_01", "z04_04"]},
+	"z04_03": {"rect": Rect2(114, 354, 124, 42), "label": "4-3 온실쉼터", "chapter": 4, "bench": true, "exits": ["z04_01"]},
+	"z04_04": {"rect": Rect2(262, 354, 128, 44), "label": "4-4 코랄리아", "chapter": 4, "boss": "z04_coralia_1", "exits": ["z04_02", "z05_01"]},
 
 	# === Zone 5: 안개 해파리 협곡 (4 rooms, Seal #1) ===
-	"z05_01": {"rect": Rect2(564, 392, 148, 52), "label": "5-1 협곡", "chapter": 5, "shortcut": "z05_01_to_hub", "exits": ["z04_04", "z01_02", "z05_02", "z05_03"]},
-	"z05_02": {"rect": Rect2(746, 392, 150, 52), "label": "5-2 연구관", "chapter": 5, "bench": true, "secret": true, "exits": ["z05_01"]},
-	"z05_03": {"rect": Rect2(564, 474, 148, 50), "label": "5-3 전실", "chapter": 5, "exits": ["z05_01", "z05_04"]},
-	"z05_04": {"rect": Rect2(564, 548, 166, 56), "label": "5-4 [1봉인] 펠라기아", "chapter": 5, "boss": "z05_pelagia", "exits": ["z05_03"]},
+	"z05_01": {"rect": Rect2(424, 296, 126, 42), "label": "5-1 협곡", "chapter": 5, "shortcut": "z05_01_to_hub", "exits": ["z04_04", "z01_02", "z05_02", "z05_03"]},
+	"z05_02": {"rect": Rect2(570, 296, 128, 42), "label": "5-2 연구관", "chapter": 5, "bench": true, "secret": true, "exits": ["z05_01"]},
+	"z05_03": {"rect": Rect2(424, 356, 126, 42), "label": "5-3 전실", "chapter": 5, "exits": ["z05_01", "z05_04"]},
+	"z05_04": {"rect": Rect2(566, 356, 134, 44), "label": "5-4 [1]펠라기아", "chapter": 5, "boss": "z05_pelagia", "exits": ["z05_03", "z08_01"]},
+
+	# === Zone 8: 침몰한 종탑 대성당 (4 rooms, Seal #2) ===
+	"z08_01": {"rect": Rect2(730, 364, 124, 42), "label": "8-1 성당회랑", "chapter": 8, "exits": ["z05_04", "z08_02"]},
+	"z08_02": {"rect": Rect2(872, 364, 124, 42), "label": "8-2 마리나", "chapter": 8, "exits": ["z08_01", "z08_03"]},
+	"z08_03": {"rect": Rect2(872, 420, 124, 42), "label": "8-3 종탑쉼터", "chapter": 8, "bench": true, "exits": ["z08_02", "z08_04"]},
+	"z08_04": {"rect": Rect2(1014, 416, 142, 46), "label": "8-4 [2]오렐", "chapter": 8, "boss": "z08_aurel", "exits": ["z08_03", "z11_01"]},
+
+	# === Zone 11: 지열 단조 공동 (4 rooms, Weapons #4/#5 + Hub Shortcut) ===
+	"z11_01": {"rect": Rect2(1014, 484, 134, 42), "label": "11-1 열수공", "chapter": 11, "exits": ["z08_04", "z11_02"]},
+	"z11_02": {"rect": Rect2(872, 484, 124, 42), "label": "11-2 브론", "chapter": 11, "bench": true, "exits": ["z11_01", "z11_03", "z11_04"]},
+	"z11_03": {"rect": Rect2(722, 484, 132, 42), "label": "11-3 도끼·숏컷", "chapter": 11, "shortcut": "z11_03_to_hub", "exits": ["z11_02", "z01_02"]},
+	"z11_04": {"rect": Rect2(872, 548, 124, 42), "label": "11-4 종망치", "chapter": 11, "exits": ["z11_02", "z09_01"]},
+
+	# === Zone 9: 거대 고래의 뼈 묘지 (4 rooms, Seal #3 + Truth Mural) ===
+	"z09_01": {"rect": Rect2(722, 548, 128, 42), "label": "9-1 척추관", "chapter": 9, "exits": ["z11_04", "z09_02"]},
+	"z09_02": {"rect": Rect2(576, 548, 128, 42), "label": "9-2 골수쉼터", "chapter": 9, "bench": true, "exits": ["z09_01", "z09_03", "z09_04"]},
+	"z09_03": {"rect": Rect2(430, 548, 128, 42), "label": "9-3 진실벽화", "chapter": 9, "secret": true, "exits": ["z09_02"]},
+	"z09_04": {"rect": Rect2(576, 484, 128, 46), "label": "9-4 [3]네레아", "chapter": 9, "boss": "z09_nerea", "exits": ["z09_02"]},
+
+	# === Zone 13: 무광의 심연 — 심장부 (4 rooms, Final Boss + 3 Endings) ===
+	"z13_01": {"rect": Rect2(110, 434, 124, 42), "label": "13-1 심연계단", "chapter": 13, "exits": ["z01_02", "z13_02"]},
+	"z13_02": {"rect": Rect2(110, 490, 124, 42), "label": "13-2 공명회랑", "chapter": 13, "exits": ["z13_01", "z13_03"]},
+	"z13_03": {"rect": Rect2(110, 546, 124, 42), "label": "13-3 심장전실", "chapter": 13, "bench": true, "exits": ["z13_02", "z13_04"]},
+	"z13_04": {"rect": Rect2(254, 542, 146, 48), "label": "13-4 ★오르카노스", "chapter": 13, "boss": "z13_orkanos", "exits": ["z13_03"]},
 }
 
 var is_open: bool = false
@@ -158,6 +182,14 @@ func _get_zone_line_color(ch: int) -> Color:
 		return Color("54E8D0")
 	elif ch == 5:
 		return Color("BFE8EC")
+	elif ch == 8:
+		return Color("FFD27D")
+	elif ch == 11:
+		return Color("FF6B5A")
+	elif ch == 9:
+		return Color("8A79D6")
+	elif ch == 13:
+		return Color("F4FCFD")
 	return Color("9EF5F8")
 
 

@@ -54,8 +54,17 @@ const FORBIDDEN_LEGACY_PROPS := [
 @export var final_seal_door_x: float = 780.0
 @export var has_dash_gate: bool = false
 @export var dash_gate_x: float = 520.0
+@export var has_thermal_vent: bool = false
+@export var thermal_vent_xs: Array[float] = []
+@export var thermal_vent_height: float = 290.0
+@export var has_whale_rib_arch: bool = false
+@export var has_truth_mural: bool = false
+@export var truth_mural_x: float = 640.0
+@export var has_ending_altar: bool = false
+@export var ending_altar_x: float = 1140.0
 
 var _bench_menu: CanvasLayer = null
+var _late_features: PelagosLateFeatures = null
 var _final_seal_door: Node2D = null
 var _seal_glyph_node: Node2D = null
 var _dash_gate_body: StaticBody2D = null
@@ -84,6 +93,14 @@ func _ready() -> void:
 	_refresh_pelagos_gates()
 
 
+func _exit_tree() -> void:
+	if is_instance_valid(_mist_draw_node):
+		var mist_cb := Callable(self, "_draw_parallax_mist").bind(_mist_draw_node)
+		if _mist_draw_node.draw.is_connected(mist_cb):
+			_mist_draw_node.draw.disconnect(mist_cb)
+	super._exit_tree()
+
+
 func _get_zone_bg_paths() -> Array[String]:
 	match pelagos_zone_key:
 		"z00":
@@ -92,6 +109,24 @@ func _get_zone_bg_paths() -> Array[String]:
 			return ["res://assets/backgrounds/z04_kelp_far.png", "res://assets/backgrounds/z04_kelp_mid.png"]
 		"z05":
 			return ["res://assets/backgrounds/z05_jellyfish_far.png", "res://assets/backgrounds/z05_jellyfish_mid.png"]
+		"z08":
+			return ["res://assets/backgrounds/z08_cathedral_far.png", "res://assets/backgrounds/z08_cathedral_mid.png"]
+		"z11":
+			return ["res://assets/backgrounds/z11_forge_far.png", "res://assets/backgrounds/z11_forge_mid.png"]
+		"z09":
+			return ["res://assets/backgrounds/z09_graveyard_far.png", "res://assets/backgrounds/z09_graveyard_mid.png"]
+		"z13":
+			return ["res://assets/backgrounds/z13_trench_far.png", "res://assets/backgrounds/z13_trench_mid.png"]
+		_:
+			return ["res://assets/backgrounds/ch01_far.png", "res://assets/backgrounds/ch01_mid.png"]
+
+
+func _get_zone_fallback_bg_paths() -> Array[String]:
+	match pelagos_zone_key:
+		"z08", "z11":
+			return ["res://assets/backgrounds/ch02_far.png", "res://assets/backgrounds/ch02_mid.png"]
+		"z09", "z13":
+			return ["res://assets/backgrounds/ch03_far.png", "res://assets/backgrounds/ch03_mid.png"]
 		_:
 			return ["res://assets/backgrounds/ch01_far.png", "res://assets/backgrounds/ch01_mid.png"]
 
@@ -102,6 +137,14 @@ func _get_zone_abyss_color() -> Color:
 			return Color("07191A")
 		"z05":
 			return Color("09101E")
+		"z08":
+			return Color("101322")
+		"z11":
+			return Color("1A100E")
+		"z09":
+			return Color("0C101C")
+		"z13":
+			return Color("04070D")
 		_:
 			return Color("07151C")
 
@@ -135,8 +178,9 @@ func _setup_parallax_layers() -> void:
 	add_child(_parallax_bg)
 
 	var paths := _get_zone_bg_paths()
-	var far_tex := load(paths[0]) as Texture2D if ResourceLoader.exists(paths[0]) else load("res://assets/backgrounds/ch01_far.png") as Texture2D
-	var mid_tex := load(paths[1]) as Texture2D if ResourceLoader.exists(paths[1]) else load("res://assets/backgrounds/ch01_mid.png") as Texture2D
+	var fb_paths := _get_zone_fallback_bg_paths()
+	var far_tex := load(paths[0]) as Texture2D if ResourceLoader.exists(paths[0]) else load(fb_paths[0]) as Texture2D
+	var mid_tex := load(paths[1]) as Texture2D if ResourceLoader.exists(paths[1]) else load(fb_paths[1]) as Texture2D
 	var floor_y := _get_floor_y()
 	var bg_y := floor_y - 316.0
 	var tile_w := maxf(640.0, float(room_width))
@@ -319,6 +363,21 @@ func _setup_gothic_props() -> void:
 			prop_specs = [
 				{"tex": "coral_cluster", "x": 200.0, "y": floor_y - 24.0, "z": 2},
 				{"tex": "coral_cluster", "x": w - 210.0, "y": floor_y - 24.0, "z": 2},
+			]
+		"z08":
+			prop_specs = [
+				{"tex": "candelabra", "x": 180.0, "y": floor_y - 47.0, "z": 2},
+				{"tex": "candelabra", "x": w - 200.0, "y": floor_y - 47.0, "z": 2},
+			]
+		"z11":
+			prop_specs = [
+				{"tex": "coral_cluster", "x": 170.0, "y": floor_y - 24.0, "z": 2},
+				{"tex": "candelabra", "x": w - 190.0, "y": floor_y - 47.0, "z": 2},
+			]
+		"z09", "z13":
+			prop_specs = [
+				{"tex": "kelp_pillar", "x": 180.0, "y": floor_y - 72.0, "z": 2},
+				{"tex": "kelp_pillar", "x": w - 200.0, "y": floor_y - 72.0, "z": 2},
 			]
 
 	for spec in prop_specs:
@@ -543,6 +602,30 @@ func _setup_pelagos_interactables() -> void:
 	if npc_id != "":
 		_setup_pelagos_npc(floor_y)
 
+	# 4) Phase 5-4 Late Features (Thermal Vent, Whale Rib Arch, Truth Mural, Final Seal Door, 3-Ending Altar)
+	var needs_late := (not thermal_vent_xs.is_empty()) or has_thermal_vent or has_whale_rib_arch or has_truth_mural or has_final_seal_door or has_ending_altar
+	if needs_late:
+		_late_features = PelagosLateFeatures.new()
+		_late_features.name = "PelagosLateFeatures"
+		var vents := thermal_vent_xs.duplicate()
+		if has_thermal_vent and vents.is_empty():
+			vents.append(float(room_width) * 0.5)
+		_late_features.vent_xs = vents
+		_late_features.vent_height = thermal_vent_height
+		_late_features.has_whale_rib_arch = has_whale_rib_arch
+		_late_features.has_truth_mural = has_truth_mural
+		_late_features.truth_mural_x = truth_mural_x
+		_late_features.has_final_seal_door = has_final_seal_door
+		_late_features.final_seal_door_x = final_seal_door_x
+		_late_features.has_ending_altar = has_ending_altar
+		_late_features.ending_altar_x = ending_altar_x
+		add_child(_late_features)
+		_late_features.setup(self, player, floor_y)
+
+
+func get_late_features() -> PelagosLateFeatures:
+	return _late_features
+
 
 func _setup_pelagos_npc(floor_y: float) -> void:
 	var spec: Dictionary = NPC_ASSET_MAP.get(npc_id, {"base": "npc_orphe", "action": "idle"})
@@ -624,8 +707,8 @@ func _setup_pelagos_npc(floor_y: float) -> void:
 	add_child(layer)
 	var npanel := Control.new()
 	npanel.name = "NpcDialoguePanel"
-	npanel.position = Vector2(280.0, 68.0)
-	npanel.size = Vector2(720.0, 124.0)
+	npanel.position = Vector2(210.0, 68.0)
+	npanel.size = Vector2(860.0, 128.0)
 	npanel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	npanel.visible = false
 	npanel.draw.connect(_on_npc_panel_draw.bind(npanel))
@@ -667,7 +750,7 @@ func _on_npc_panel_draw(panel: Control) -> void:
 	panel.draw_string(FONT_REGULAR, Vector2(0.0, 30.0), speaker, HORIZONTAL_ALIGNMENT_CENTER, panel.size.x, 15, Color("FFD27D"))
 	var ly := 64.0
 	for ln in lines:
-		panel.draw_string(FONT_SERIF, Vector2(22.0, ly), str(ln), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x - 44.0, 17, Color("F4FCFD"))
+		panel.draw_string(FONT_SERIF, Vector2(20.0, ly), str(ln), HORIZONTAL_ALIGNMENT_CENTER, panel.size.x - 40.0, 15, Color("F4FCFD"))
 		ly += 30.0
 
 
@@ -715,7 +798,8 @@ func _setup_overlays() -> void:
 
 func is_any_modal_open() -> bool:
 	var bench_menu_open := _bench_menu != null and bool(_bench_menu.get("is_open"))
-	return super.is_any_modal_open() or bench_menu_open
+	var ending_open := _late_features != null and _late_features.ending_ui_open
+	return super.is_any_modal_open() or bench_menu_open or ending_open
 
 
 func _on_bench_interact_requested(bench_room_id: String) -> void:
@@ -797,11 +881,36 @@ func _connect_room_triggers() -> void:
 
 
 func _find_boss_node() -> Node:
-	for bname in ["WaveBoss", "CoraliaBoss", "PelagiaBoss", "ClockBoss", "SignalBoss"]:
+	for bname in ["WaveBoss", "CoraliaBoss", "PelagiaBoss", "AurelBoss", "NereaBoss", "OrkanosBoss", "ClockBoss", "SignalBoss"]:
 		var b := get_node_or_null(bname)
 		if b != null:
 			return b
 	return null
+
+
+func _on_boss_defeat_cinematic_finished(clear_cutscene_id: String, ch_num: int) -> void:
+	if boss_id == "z08_aurel":
+		if not GameState.is_cutscene_seen(clear_cutscene_id):
+			GameState.mark_cutscene_seen(clear_cutscene_id)
+			if _boss_cinematic:
+				_boss_cinematic.play_seal_vision(2, player, camera, "z08")
+				_sync_modal_pause()
+		return
+	if boss_id == "z09_nerea":
+		if not GameState.is_cutscene_seen(clear_cutscene_id):
+			GameState.mark_cutscene_seen(clear_cutscene_id)
+			if _boss_cinematic:
+				_boss_cinematic.play_seal_vision(3, player, camera, "z09")
+				_sync_modal_pause()
+		return
+	if boss_id == "z13_orkanos":
+		if not GameState.is_cutscene_seen(clear_cutscene_id):
+			GameState.mark_cutscene_seen(clear_cutscene_id)
+		if _late_features:
+			_late_features.queue_redraw()
+		_sync_modal_pause()
+		return
+	super._on_boss_defeat_cinematic_finished(clear_cutscene_id, ch_num)
 
 
 func _setup_boss_room_if_needed() -> void:
@@ -868,6 +977,8 @@ func _refresh_interact_prompt() -> void:
 		_hud.call("set_interact_prompt", "[↑ / E] 유리 비석 조사", true)
 	elif _near_lever and shortcut_lever_id != "" and not GameState.is_shortcut_opened(shortcut_lever_id):
 		_hud.call("set_interact_prompt", "[E / ↑] 숏컷 레버 작동", true)
+	elif _late_features != null and _late_features.get_active_prompt() != "":
+		_hud.call("set_interact_prompt", _late_features.get_active_prompt(), true)
 	else:
 		_hud.call("set_interact_prompt", "", false)
 
@@ -889,10 +1000,23 @@ func _process(delta: float) -> void:
 			_npc_panel.visible = _near_npc and not is_any_modal_open() and not _tablet_open
 			if _npc_panel.visible:
 				_npc_panel.queue_redraw()
+	if _late_features != null:
+		_late_features.step_features(delta)
 	super._process(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _late_features != null and _late_features.handle_unhandled_key(event):
+		_sync_modal_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if _late_features != null and not is_any_modal_open():
+		var key_ev_l := event as InputEventKey
+		var pressed_e_l: bool = key_ev_l != null and key_ev_l.pressed and not key_ev_l.echo and key_ev_l.keycode == KEY_E
+		if (event.is_action_pressed("move_up") or pressed_e_l) and _late_features.try_interact():
+			_sync_modal_pause()
+			get_viewport().set_input_as_handled()
+			return
 	if _near_lever and not is_any_modal_open():
 		var key_ev := event as InputEventKey
 		var pressed_e: bool = key_ev != null and key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_E

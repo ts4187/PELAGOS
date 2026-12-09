@@ -15,6 +15,7 @@ const CINEMATIC_STORY_SCENE := preload("res://scenes/ui/CinematicStoryOverlay.ts
 const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
+const PELAGOS_CAMERA_SCRIPT := preload("res://scripts/core/pelagos_camera.gd")
 const EXPLORE_CAMERA_ZOOM := Vector2(2.0, 2.0)
 const BOSS_CAMERA_ZOOM := Vector2(2.0, 2.0)
 var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
@@ -790,16 +791,24 @@ func _place_player_at_spawn() -> void:
 
 
 func _setup_camera() -> void:
+	if camera != null and not (camera is PelagosCamera):
+		camera.set_script(PELAGOS_CAMERA_SCRIPT)
 	HitFeel.register_camera(camera)
 	camera.zoom = BASE_CAMERA_ZOOM
 	RoomManager.setup_camera_limits(camera, room_width, room_height)
 	var floor_y := _get_floor_y()
-	camera.limit_bottom = mini(room_height, int(floor_y + 44.0))
-	var half_w := 640.0 / BASE_CAMERA_ZOOM.x
-	var half_h := 360.0 / BASE_CAMERA_ZOOM.y
-	var cx := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
-	var cy := clampf(player.global_position.y + 8.0, half_h, maxf(half_h, float(camera.limit_bottom) - half_h))
-	camera.global_position = Vector2(cx, cy)
+	var bottom_lim := mini(room_height, int(floor_y + 44.0))
+	camera.limit_bottom = bottom_lim
+	if camera is PelagosCamera:
+		var pcam := camera as PelagosCamera
+		pcam.configure_room(room_width, room_height, bottom_lim)
+		pcam.snap_to_target(player.global_position, float(player.facing))
+	else:
+		var half_w := 640.0 / BASE_CAMERA_ZOOM.x
+		var half_h := 360.0 / BASE_CAMERA_ZOOM.y
+		var cx := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
+		var cy := clampf(player.global_position.y + 8.0, half_h, maxf(half_h, float(bottom_lim) - half_h))
+		camera.global_position = Vector2(cx, cy)
 
 
 func _connect_room_triggers() -> void:
@@ -1076,6 +1085,8 @@ func reset_death_visuals() -> void:
 	_respawn_timer = 0.0
 	if is_instance_valid(camera):
 		camera.zoom = BASE_CAMERA_ZOOM
+		if camera is PelagosCamera and is_instance_valid(player):
+			(camera as PelagosCamera).snap_to_target(player.global_position, float(player.facing))
 	if _post_fx_mat:
 		_post_fx_mat.set_shader_parameter("saturation", 1.0)
 		_post_fx_mat.set_shader_parameter("vignette_strength", 0.0)
@@ -1111,14 +1122,18 @@ func _process(delta: float) -> void:
 	if _ecg_spike > 0.0:
 		_ecg_spike = maxf(0.0, _ecg_spike - delta * 2.4)
 
-	if is_instance_valid(player) and is_instance_valid(camera):
-		var half_w := 640.0 / maxf(1.0, camera.zoom.x)
-		var half_h := 360.0 / maxf(1.0, camera.zoom.y)
-		var max_y := maxf(half_h, float(camera.limit_bottom) - half_h)
-		var target_x := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
-		var target_y := clampf(player.global_position.y + 8.0, half_h, max_y)
-		camera.global_position.x = lerpf(camera.global_position.x, target_x, minf(1.0, delta * 9.0))
-		camera.global_position.y = lerpf(camera.global_position.y, target_y, minf(1.0, delta * 9.0))
+	if is_instance_valid(player) and is_instance_valid(camera) and (_boss_cinematic == null or not _boss_cinematic.is_playing()):
+		if camera is PelagosCamera:
+			(camera as PelagosCamera).follow_target(player.global_position, float(player.facing), delta, player.velocity.x)
+		else:
+			var half_w := 640.0 / maxf(1.0, camera.zoom.x)
+			var half_h := 360.0 / maxf(1.0, camera.zoom.y)
+			var max_y := maxf(half_h, float(camera.limit_bottom) - half_h)
+			var target_x := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
+			var target_y := clampf(player.global_position.y + 8.0, half_h, max_y)
+			var alpha := 1.0 - exp(-7.5 * delta)
+			camera.global_position.x = lerpf(camera.global_position.x, target_x, alpha)
+			camera.global_position.y = lerpf(camera.global_position.y, target_y, alpha)
 
 	if _glass_tablet != null and is_instance_valid(player):
 		var dx := absf(player.global_position.x - _glass_tablet.position.x)

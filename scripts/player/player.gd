@@ -6,6 +6,7 @@ extends CharacterBody2D
 
 signal player_died
 signal bench_interact_requested(room_id: String)
+signal whale_sonar_cast(origin: Vector2, radius: float)
 
 # Movement & Jump (tuned for crisp Hollow Knight feel)
 const MOVE_SPEED := 280.0
@@ -147,6 +148,8 @@ var _resonance_holding: bool = false
 var _resonance_hold_timer: float = 0.0
 var _is_diving_slam: bool = false
 var _geyser_vfx_timer: float = 0.0
+var _sonar_cd_timer: float = 0.0
+var _sonar_vfx_timer: float = 0.0
 var last_cast_spell: String = ""
 
 @onready var melee_area: Area2D = $MeleeArea
@@ -170,6 +173,14 @@ func _ready() -> void:
 		GameState.equipment_changed.connect(_on_equipment_changed)
 	_apply_melee_reach()
 	_setup_visuals()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(GameState):
+		if GameState.charm_changed.is_connected(_on_charm_changed):
+			GameState.charm_changed.disconnect(_on_charm_changed)
+		if GameState.equipment_changed.is_connected(_on_equipment_changed):
+			GameState.equipment_changed.disconnect(_on_equipment_changed)
 
 
 func _setup_visuals() -> void:
@@ -749,7 +760,20 @@ func _spawn_slash_vfx() -> void:
 		slash_offset
 	)
 	_active_slash = slash
+	_spawn_slash_vfx_trail(slash_offset, reach_mult)
 	_play_sfx(str(wdef["swing_sfx"]), 0.06, -2.0)
+
+
+func _spawn_slash_vfx_trail(slash_offset: Vector2, reach_mult: float) -> void:
+	var host := get_parent()
+	if host == null:
+		return
+	var vfx_id := "tide_slash_trail"
+	if GameState.equipped_weapon == "axe":
+		vfx_id = "weapon_axe_thermal_cleave"
+	elif GameState.equipped_weapon == "hammer":
+		vfx_id = "weapon_hammer_bell_quake"
+	PixelFxPlayer.spawn(host, vfx_id, global_position + slash_offset, reach_mult, 0.24)
 
 
 func _spawn_melee_impact(world_pos: Vector2) -> void:
@@ -914,6 +938,10 @@ func _physics_process(delta: float) -> void:
 		HitFeel.trigger_shake(1.5, 0.08)
 		bench_interact_requested.emit(_bench_room_id)
 
+	# Whale Resonance Sonar (Q key -> reveal truth murals & cracked walls)
+	if Input.is_action_just_pressed("swap_weapon_prev"):
+		cast_whale_sonar()
+
 	# Button 4 (Shift / L): Tide Dash (locked until Nautilarch defeated -> has_tide_dash == true)
 	var can_dash := GameState.has_tide_dash or bool(GameState.abilities.get("wave_dash", false))
 	if Input.is_action_just_pressed("dash") and can_dash and _dash_cd_timer <= 0.0:
@@ -1029,7 +1057,8 @@ func _physics_process(delta: float) -> void:
 
 
 func try_air_leap() -> bool:
-	if not bool(GameState.abilities.get("air_leap", false)) or _air_leaps_left <= 0:
+	var can_leap := GameState.has_buoyancy_leap or bool(GameState.abilities.get("air_leap", false))
+	if not can_leap or _air_leaps_left <= 0:
 		return false
 	_air_leaps_left -= 1
 	velocity.y = AIR_LEAP_VELOCITY
@@ -1038,9 +1067,34 @@ func try_air_leap() -> bool:
 	_air_leap_vfx_timer = 0.28
 	_juice.trigger_squash(0.84, 1.18, 12.0)
 	_spawn_ripple_ring(global_position + Vector2(0.0, 18.0), 0.20, 0.85, 0.24, Color("8CC8F5"))
+	PixelFxPlayer.spawn(get_parent(), "buoyancy_double_jump", global_position + Vector2(0.0, 18.0), 1.0, 0.30)
 	_play_sfx("jump", 0.08, -2.0)
 	HitFeel.trigger_shake(1.2, 0.05)
 	return true
+
+
+func cast_whale_sonar(radius: float = 220.0) -> bool:
+	var can_sonar := GameState.has_whale_sonar or bool(GameState.abilities.get("pulse_echo", false))
+	if not can_sonar or _sonar_cd_timer > 0.0:
+		return false
+	_sonar_cd_timer = 0.55
+	_sonar_vfx_timer = 0.42
+	_juice.trigger_squash(0.92, 1.08, 12.0)
+	_spawn_ripple_ring(global_position + Vector2(0.0, -4.0), 0.35, 2.2, 0.38, Color("66E6F2"))
+	PixelFxPlayer.spawn(get_parent(), "whale_sonar_ping", global_position + Vector2(0.0, -4.0), 1.15, 0.38)
+	_play_sfx("focus_complete", 0.04, -5.0, 0.85)
+	HitFeel.trigger_shake(1.8, 0.08)
+	whale_sonar_cast.emit(global_position, radius)
+	return true
+
+
+func apply_thermal_updraft(lift_speed: float = -420.0, delta: float = 0.016) -> void:
+	if is_dead or _dash_timer > 0.0:
+		return
+	var target_vy := lift_speed * (1.28 if _is_gliding else 1.0)
+	velocity.y = move_toward(velocity.y, target_vy, 3400.0 * delta)
+	_is_pogo_bounce = true
+	_air_leaps_left = maxi(_air_leaps_left, 1)
 
 
 func try_wall_jump(wall_normal_x: float) -> bool:
@@ -1102,6 +1156,8 @@ func _tick_timers(delta: float) -> void:
 	_land_timer = maxf(0.0, _land_timer - delta)
 	_muzzle_flash_timer = maxf(0.0, _muzzle_flash_timer - delta)
 	_geyser_vfx_timer = maxf(0.0, _geyser_vfx_timer - delta)
+	_sonar_cd_timer = maxf(0.0, _sonar_cd_timer - delta)
+	_sonar_vfx_timer = maxf(0.0, _sonar_vfx_timer - delta)
 	if _idle_variant_timer > 0.0:
 		_idle_variant_timer = maxf(0.0, _idle_variant_timer - delta)
 		if _idle_variant_timer <= 0.0:
@@ -1159,6 +1215,7 @@ func _on_melee_damage_landed(is_pogo: bool) -> void:
 func _trigger_hammer_shockwave(origin: Vector2, exclude_body: Node = null) -> void:
 	_play_sfx("wpn_hammer_slam", 0.04, 1.0)
 	_spawn_ripple_ring(origin, 0.35, 1.85, 0.28, Color(0.96, 0.78, 0.44, 0.95))
+	PixelFxPlayer.spawn(get_parent(), "anchor_hammer_shockwave", origin, 1.1, 0.34)
 	HitFeel.trigger_shake(4.5, 0.14, Vector2(0.0, 4.0))
 	var host := get_parent()
 	if host == null:
