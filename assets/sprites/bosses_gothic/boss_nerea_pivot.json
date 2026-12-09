@@ -28,19 +28,12 @@
         "col": 0,
         "frame": 1,
         "pivots": {
-          "Hand_Staff": {
-            "x": 144,
-            "y": 153,
-            "x_float": 144.206,
-            "y_float": 152.774,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 107,
-            "y": 66,
-            "x_float": 107.045,
-            "y_float": 66.065,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -49,19 +42,12 @@
         "col": 1,
         "frame": 2,
         "pivots": {
-          "Hand_Staff": {
-            "x": 146,
-            "y": 148,
-            "x_float": 145.893,
-            "y_float": 148.198,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 107,
-            "y": 64,
-            "x_float": 107.045,
-            "y_float": 64.0,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -70,19 +56,12 @@
         "col": 2,
         "frame": 3,
         "pivots": {
-          "Hand_Staff": {
-            "x": 147,
-            "y": 145,
-            "x_float": 146.867,
-            "y_float": 145.192,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 107,
-            "y": 63,
-            "x_float": 107.045,
-            "y_float": 62.761,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -91,19 +70,12 @@
         "col": 3,
         "frame": 4,
         "pivots": {
-          "Hand_Staff": {
-            "x": 144,
-            "y": 152,
-            "x_float": 144.206,
-            "y_float": 151.536,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 107,
-            "y": 65,
-            "x_float": 107.045,
-            "y_float": 64.826,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       }
@@ -114,19 +86,12 @@
         "col": 0,
         "frame": 5,
         "pivots": {
-          "Hand_Staff": {
-            "x": 146,
-            "y": 134,
-            "x_float": 146.471,
-            "y_float": 133.509,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 98,
-            "y": 64,
-            "x_float": 97.603,
-            "y_float": 63.678,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -135,19 +100,12 @@
         "col": 1,
         "frame": 6,
         "pivots": {
-          "Hand_Staff": {
-            "x": 143,
-            "y": 120,
-            "x_float": 143.165,
-            "y_float": 120.371,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 92,
-            "y": 62,
-            "x_float": 91.988,
-            "y_float": 62.145,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -156,19 +114,12 @@
         "col": 2,
         "frame": 7,
         "pivots": {
-          "Hand_Staff": {
-            "x": 145,
-            "y": 125,
-            "x_float": 145.475,
-            "y_float": 125.243,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 96,
-            "y": 62,
-            "x_float": 95.726,
-            "y_float": 62.309,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -177,19 +128,12 @@
         "col": 3,
         "frame": 8,
         "pivots": {
-          "Hand_Staff": {
-            "x": 147,
-            "y": 139,
-            "x_float": 147.305,
-            "y_float": 138.522,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 101,
-            "y": 64,
-            "x_float": 101.37,
-            "y_float": 64.038,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       }
@@ -200,19 +144,12 @@
         "col": 0,
         "frame": 9,
         "pivots": {
-          "Hand_Staff": {
-            "x": 136,
-            "y": 124,
-            "x_float": 135.647,
-            "y_float": 124.379,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 79,
-            "y": 63,
-            "x_float": 78.813,
-            "y_float": 63.033,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -221,19 +158,12 @@
         "col": 1,
         "frame": 10,
         "pivots": {
-          "Hand_Staff": {
-            "x": 144,
-            "y": 166,
-            "x_float": 143.653,
-            "y_float": 165.671,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 139,
-            "y": 67,
-            "x_float": 139.269,
-            "y_float": 67.066,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -242,19 +172,12 @@
         "col": 2,
         "frame": 11,
         "pivots": {
-          "Hand_Staff": {
-            "x": 142,
-            "y": 170,
-            "x_float": 141.812,
-            "y_float": 170.416,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 148,
-            "y": 71,
-            "x_float": 148.318,
-            "y_float": 71.245,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -263,19 +186,12 @@
         "col": 3,
         "frame": 12,
         "pivots": {
-          "Hand_Staff": {
-            "x": 145,
-            "y": 159,
-            "x_float": 145.063,
-            "y_float": 158.728,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 121,
-            "y": 65,
-            "x_float": 120.905,
-            "y_float": 65.229,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       }
@@ -286,19 +202,12 @@
         "col": 0,
         "frame": 13,
         "pivots": {
-          "Hand_Staff": {
-            "x": 150,
-            "y": 129,
-            "x_float": 149.883,
-            "y_float": 128.802,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 107,
-            "y": 57,
-            "x_float": 107.045,
-            "y_float": 56.981,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -307,19 +216,12 @@
         "col": 1,
         "frame": 14,
         "pivots": {
-          "Hand_Staff": {
-            "x": 149,
-            "y": 117,
-            "x_float": 149.443,
-            "y_float": 117.466,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 107,
-            "y": 54,
-            "x_float": 107.045,
-            "y_float": 53.677,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -328,19 +230,12 @@
         "col": 2,
         "frame": 15,
         "pivots": {
-          "Hand_Staff": {
-            "x": 150,
-            "y": 126,
-            "x_float": 149.984,
-            "y_float": 125.549,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 107,
-            "y": 56,
-            "x_float": 107.045,
-            "y_float": 55.742,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       },
@@ -349,19 +244,12 @@
         "col": 3,
         "frame": 16,
         "pivots": {
-          "Hand_Staff": {
-            "x": 149,
-            "y": 137,
-            "x_float": 148.743,
-            "y_float": 137.214,
-            "depth": 13.78
-          },
-          "Beacon_Core": {
-            "x": 107,
-            "y": 59,
-            "x_float": 107.045,
-            "y_float": 59.458,
-            "depth": 14.44
+          "Ground_Center": {
+            "x": 110,
+            "y": 226,
+            "x_float": 110.348,
+            "y_float": 226.271,
+            "depth": 14.0
           }
         }
       }
