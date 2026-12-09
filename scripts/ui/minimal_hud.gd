@@ -56,6 +56,7 @@ var _area_tween: Tween = null
 @onready var banner_title: Label = $Overlay/BannerTitle
 @onready var banner_sub: Label = $Overlay/BannerSub
 @onready var controls_hint: Label = $Overlay/ControlsHint
+@onready var interact_prompt: Label = $Overlay/InteractPrompt
 @onready var acq_category_lbl: Label = $Overlay/AcqCategory
 @onready var acq_name_lbl: Label = $Overlay/AcqName
 @onready var acq_desc_lbl: Label = $Overlay/AcqDesc
@@ -130,6 +131,17 @@ func get_hp_pip_count() -> int:
 
 func is_demo_open() -> bool:
 	return _demo_open
+
+
+func set_interact_prompt(prompt_text: String, show_flag: bool) -> void:
+	if interact_prompt == null:
+		return
+	interact_prompt.text = prompt_text
+	interact_prompt.visible = show_flag and prompt_text != ""
+
+
+func is_interact_prompt_visible() -> bool:
+	return interact_prompt != null and interact_prompt.visible
 
 
 func _input(event: InputEvent) -> void:
@@ -376,7 +388,7 @@ func _refresh() -> void:
 
 
 func _update_hint(_scale: float) -> void:
-	controls_hint.text = "이동: A/D · 점프: Space/Z · 공격/포고: X/J · 공명탄: C/K · 무기교체: Q/E · 대시: Shift · 지도: M/Tab · 설정: ESC"
+	controls_hint.text = "이동: A/D · 점프: Space/Z · 공격/포고: X/J · 공명탄: C/K · 무기교체: 벤치(E/↑) · 대시: Shift · 지도: M/Tab · 설정: ESC"
 
 
 func _build_droplet_polygon(center: Vector2, half_w: float, half_h: float) -> PackedVector2Array:

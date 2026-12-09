@@ -16,7 +16,7 @@ else
   exit 1
 fi
 
-if [[ ! -d "$ROOT_DIR/.godot/imported" || ! -f "$ROOT_DIR/assets/fonts/GowunBatang-Regular.ttf.import" || ! -f "$ROOT_DIR/assets/sprites/player/player_sheet.png.import" || ! -f "$ROOT_DIR/assets/story/ch01_intro.jpg.import" || ! -f "$ROOT_DIR/assets/sprites/player_gothic/cloak_wet_robe.png.import" || ! -f "$ROOT_DIR/assets/backgrounds/title_gothic_pool.png.import" || ! -f "$ROOT_DIR/assets/tiles/floor_ch01.png.import" || ! -f "$ROOT_DIR/assets/tiles/pogo_spike.png.import" ]]; then
+if [[ ! -d "$ROOT_DIR/.godot/imported" || ! -f "$ROOT_DIR/assets/fonts/GowunBatang-Regular.ttf.import" || ! -f "$ROOT_DIR/assets/sprites/player/player_sheet.png.import" || ! -f "$ROOT_DIR/assets/story/ch01_intro.jpg.import" || ! -f "$ROOT_DIR/assets/sprites/player_gothic/cloak_wet_robe.png.import" || ! -f "$ROOT_DIR/assets/backgrounds/title_gothic_pool.png.import" || ! -f "$ROOT_DIR/assets/tiles/floor_ch01.png.import" || ! -f "$ROOT_DIR/assets/tiles/pogo_spike.png.import" || ! -f "$ROOT_DIR/assets/sprites/npcs_gothic/npc_orphe_sheet.png.import" ]]; then
   "$BIN" --headless --audio-driver Dummy --import --path "$ROOT_DIR" >/dev/null 2>&1 || true
 fi
 

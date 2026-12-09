@@ -1349,17 +1349,50 @@ func _draw() -> void:
 	if _muzzle_flash_timer > 0.0:
 		draw_circle(Vector2(facing * 20.0, -4.0), 8.0, Color(0.75, 0.98, 1.0, 0.85))
 
-	# Jellyfish Glide bioluminescent pixel canopy (Button 1 airborne hold after Pelagia)
+	# Jellyfish Glide bioluminescent rounded pixel bell canopy (Button 1 airborne hold after Pelagia)
 	if _is_gliding:
 		var ink := Color("040608")
+		var deep := Color("2E9A9E")
 		var rim := Color("54E8D0")
 		var dome := Color("BFE8EC")
-		var cy := -38.0 + roundf(sin(_bob_time * 8.0) * 1.0)
-		draw_rect(Rect2(-15.0, cy - 8.0, 30.0, 10.0), ink)
-		draw_rect(Rect2(-13.0, cy - 7.0, 26.0, 8.0), rim)
-		draw_rect(Rect2(-10.0, cy - 6.0, 20.0, 5.0), dome)
-		for tx in [-9.0, -3.0, 3.0, 9.0]:
-			draw_rect(Rect2(tx - 1.0, cy + 2.0, 2.0, 8.0), rim)
+		var hi := Color("F4FCFD")
+		var cy := -36.0 + roundf(sin(_bob_time * 8.0) * 1.0)
+		# Stepped semi-circular pixel dome (outer ink -> cyan rim -> bright bell -> specular highlight)
+		var dome_rows := [
+			[-10.0, 5.0, 0.0, 0.0],
+			[-9.0, 8.0, 5.0, 0.0],
+			[-8.0, 11.0, 8.0, 4.0],
+			[-7.0, 12.0, 10.0, 7.0],
+			[-6.0, 13.0, 11.0, 8.0],
+			[-5.0, 14.0, 12.0, 9.0],
+			[-4.0, 14.0, 12.0, 10.0],
+			[-3.0, 14.0, 12.0, 10.0],
+			[-2.0, 14.0, 13.0, 0.0],
+			[-1.0, 14.0, 13.0, 0.0],
+		]
+		for row in dome_rows:
+			var ry := cy + float(row[0])
+			var ink_hw := float(row[1])
+			var rim_hw := float(row[2])
+			var core_hw := float(row[3])
+			draw_rect(Rect2(-ink_hw, ry, ink_hw * 2.0, 1.0), ink)
+			if rim_hw > 0.0:
+				var fill_c := deep if float(row[0]) >= -2.0 else rim
+				draw_rect(Rect2(-rim_hw, ry, rim_hw * 2.0, 1.0), fill_c)
+			if core_hw > 0.0:
+				draw_rect(Rect2(-core_hw, ry, core_hw * 2.0, 1.0), dome)
+		# Specular pixel highlight + scalloped bottom bell fringe
+		draw_rect(Rect2(-5.0, cy - 7.0, 4.0, 2.0), hi)
+		for sx in [-12.0, -6.0, 0.0, 6.0, 10.0]:
+			draw_rect(Rect2(sx, cy, 2.0, 1.0), ink)
+		# Swaying pixel tentacles with 1px ink outline
+		for ti in range(4):
+			var tx := -9.0 + float(ti) * 6.0
+			for seg in range(4):
+				var sway := roundf(sin(_bob_time * 9.0 + float(ti) * 1.3 + float(seg) * 0.7) * 1.0)
+				var py := cy + 1.0 + float(seg) * 2.0
+				draw_rect(Rect2(tx + sway - 1.0, py, 3.0, 2.0), ink)
+				draw_rect(Rect2(tx + sway, py, 1.0, 2.0), rim if seg < 2 else hi)
 
 	# Charge Strike ready golden aura (0.65s hold on X/J)
 	if _charge_ready:

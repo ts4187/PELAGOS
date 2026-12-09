@@ -65,7 +65,7 @@ func _run() -> void:
 	await process_frame
 
 	var cam1 := ch1_r1.get_node("Camera2D") as Camera2D
-	_check(cam1.zoom == Vector2(4.0, 4.0), "Explore room Camera2D.zoom == Vector2(4.0, 4.0) (actual=%s)" % str(cam1.zoom))
+	_check(cam1.zoom == Vector2(2.0, 2.0), "Explore room Camera2D.zoom == Vector2(2.0, 2.0) (actual=%s)" % str(cam1.zoom))
 	_check(ch1_r1.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in explore room")
 	var tiles1 := ch1_r1.get_node_or_null("GothicTiles")
 	_check(tiles1 != null and tiles1.get_node_or_null("GothicStoneFloor") != null and tiles1.get_node_or_null("ForegroundArchLeft") != null, "GothicTiles floor & foreground arches instantiated")
@@ -83,10 +83,10 @@ func _run() -> void:
 	_check(cloak_sp.position == Vector2(0, -8) and lantern_sp.position == Vector2(0, -8) and weapon_sp.position == Vector2(0, -8), "Player 3-layer hand pivots aligned to (0,-8)")
 	_check(mirror_sp != null and mirror_sp.scale.y < 0.0, "Player has inverted water MirrorSprite")
 
-	# Check MinimalHud bottom hint updated with Q/E and M/Tab
+	# Check MinimalHud bottom hint updated with Bench(E/↑) and M/Tab (no Q/E)
 	var hud := ch1_r1.get_node_or_null("MinimalHud")
 	var hint_lbl := hud.get_node_or_null("Overlay/ControlsHint") as Label if hud else null
-	_check(hint_lbl != null and hint_lbl.text.contains("Q/E") and hint_lbl.text.contains("M/Tab"), "MinimalHud controls hint includes Q/E and M/Tab")
+	_check(hint_lbl != null and hint_lbl.text.contains("벤치(E/↑)") and not hint_lbl.text.contains("Q/E") and hint_lbl.text.contains("M/Tab"), "MinimalHud controls hint replaces Q/E with 벤치(E/↑) and includes M/Tab")
 
 	ch1_r1.queue_free()
 	await process_frame
@@ -97,7 +97,7 @@ func _run() -> void:
 	root.add_child(ch1_boss)
 	await process_frame
 	var base_boss_zoom: Vector2 = ch1_boss.get("BASE_CAMERA_ZOOM")
-	_check(base_boss_zoom == Vector2(4.0, 4.0), "Boss room BASE_CAMERA_ZOOM == Vector2(4.0, 4.0) (actual=%s)" % str(base_boss_zoom))
+	_check(base_boss_zoom == Vector2(2.0, 2.0), "Boss room BASE_CAMERA_ZOOM == Vector2(2.0, 2.0) (actual=%s)" % str(base_boss_zoom))
 	_check(ch1_boss.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in boss room")
 	ch1_boss.queue_free()
 	await process_frame

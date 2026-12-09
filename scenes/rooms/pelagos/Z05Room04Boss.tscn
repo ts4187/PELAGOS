@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/rooms/pelagos_room_base.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
@@ -21,6 +21,9 @@ size = Vector2(140, 36)
 size = Vector2(160, 12)
 
 [sub_resource type="RectangleShape2D" id="6"]
+size = Vector2(160, 12)
+
+[sub_resource type="RectangleShape2D" id="7"]
 size = Vector2(160, 12)
 
 [node name="Z05Room04Boss" type="Node2D"]
@@ -50,7 +53,7 @@ position = Vector2(120, 540)
 position = Vector2(1160, 540)
 
 [node name="FromTop" type="Marker2D" parent="Spawns"]
-position = Vector2(640, 260)
+position = Vector2(640, 200)
 
 [node name="FromBottom" type="Marker2D" parent="Spawns"]
 position = Vector2(640, 520)
@@ -117,8 +120,44 @@ collision_mask = 2
 shape = SubResource("4")
 
 [node name="PelagiaBoss" parent="." instance=ExtResource("4")]
-position = Vector2(860, 390)
+position = Vector2(860, 438)
 player_path = NodePath("../Player")
+
+[node name="PlatformClimb1" type="StaticBody2D" parent="."]
+position = Vector2(550, 475)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformClimb1"]
+shape = SubResource("7")
+one_way_collision = true
+
+[node name="PlatformClimb2" type="StaticBody2D" parent="."]
+position = Vector2(730, 365)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformClimb2"]
+shape = SubResource("7")
+one_way_collision = true
+
+[node name="PlatformClimb3" type="StaticBody2D" parent="."]
+position = Vector2(550, 255)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformClimb3"]
+shape = SubResource("7")
+one_way_collision = true
+
+[node name="PlatformClimb4" type="StaticBody2D" parent="."]
+position = Vector2(640, 155)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformClimb4"]
+shape = SubResource("7")
+one_way_collision = true
 
 [node name="Player" parent="." instance=ExtResource("2")]
 z_index = 5

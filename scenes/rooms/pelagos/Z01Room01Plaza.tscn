@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/rooms/pelagos_room_base.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/FatigueShadow.tscn" id="4"]
 
 [sub_resource type="RectangleShape2D" id="1"]
-size = Vector2(1440, 140)
+size = Vector2(864, 140)
 
 [sub_resource type="RectangleShape2D" id="2"]
 size = Vector2(40, 720)
@@ -25,6 +25,15 @@ size = Vector2(180, 12)
 
 [sub_resource type="RectangleShape2D" id="7"]
 size = Vector2(180, 12)
+
+[sub_resource type="RectangleShape2D" id="8"]
+size = Vector2(464, 140)
+
+[sub_resource type="RectangleShape2D" id="9"]
+size = Vector2(104, 48)
+
+[sub_resource type="RectangleShape2D" id="10"]
+size = Vector2(160, 12)
 
 [node name="Z01Room01Plaza" type="Node2D"]
 script = ExtResource("1")
@@ -58,16 +67,16 @@ position = Vector2(120, 540)
 position = Vector2(1320, 540)
 
 [node name="FromTop" type="Marker2D" parent="Spawns"]
-position = Vector2(720, 260)
+position = Vector2(520, 200)
 
 [node name="FromBottom" type="Marker2D" parent="Spawns"]
-position = Vector2(720, 520)
+position = Vector2(820, 540)
 
 [node name="BenchSpawn" type="Marker2D" parent="Spawns"]
 position = Vector2(220, 540)
 
 [node name="Floor" type="StaticBody2D" parent="."]
-position = Vector2(720, 655)
+position = Vector2(432, 655)
 collision_layer = 1
 collision_mask = 0
 
@@ -125,7 +134,7 @@ collision_mask = 2
 shape = SubResource("3")
 
 [node name="TopExit" type="Area2D" parent="."]
-position = Vector2(720, 96)
+position = Vector2(520, 96)
 collision_layer = 0
 collision_mask = 2
 
@@ -133,16 +142,60 @@ collision_mask = 2
 shape = SubResource("4")
 
 [node name="BottomExit" type="Area2D" parent="."]
-position = Vector2(720, 610)
+position = Vector2(920, 612)
 collision_layer = 0
 collision_mask = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BottomExit"]
-shape = SubResource("4")
+shape = SubResource("9")
 
 [node name="FatigueShadow" parent="." instance=ExtResource("4")]
 position = Vector2(1040, 540)
 chapter_index = 1
+
+[node name="FloorRight" type="StaticBody2D" parent="."]
+position = Vector2(1208, 655)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FloorRight"]
+shape = SubResource("8")
+
+[node name="PlatformClimb1" type="StaticBody2D" parent="."]
+position = Vector2(370, 475)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformClimb1"]
+shape = SubResource("10")
+one_way_collision = true
+
+[node name="PlatformClimb2" type="StaticBody2D" parent="."]
+position = Vector2(610, 365)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformClimb2"]
+shape = SubResource("10")
+one_way_collision = true
+
+[node name="PlatformClimb3" type="StaticBody2D" parent="."]
+position = Vector2(430, 255)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformClimb3"]
+shape = SubResource("10")
+one_way_collision = true
+
+[node name="PlatformClimb4" type="StaticBody2D" parent="."]
+position = Vector2(520, 155)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformClimb4"]
+shape = SubResource("10")
+one_way_collision = true
 
 [node name="Player" parent="." instance=ExtResource("2")]
 z_index = 5

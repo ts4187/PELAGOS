@@ -49,9 +49,25 @@ var _boss_sprite: Sprite2D = null
 var _juice: AnimationJuice = AnimationJuice.new()
 
 
+func _is_pelagos_context() -> bool:
+	var parent_room := get_parent()
+	if parent_room != null:
+		var pr_id := str(parent_room.get("room_id")) if parent_room.get("room_id") != null else ""
+		var pb_id := str(parent_room.get("boss_id")) if parent_room.get("boss_id") != null else ""
+		if pr_id.begins_with("z") or pb_id == "z01_nautilarch":
+			return true
+		if pr_id.begins_with("ch"):
+			return false
+	return GameState.current_room_id.begins_with("z")
+
+
 func _ready() -> void:
-	var ch1 := GameState.get_chapter(1)
-	boss_name = str(ch1.get("boss_name", "끝없이 밀려오는 물결"))
+	if _is_pelagos_context():
+		var lore := GameState.get_pelagos_boss_lore("nautilarch")
+		boss_name = str(lore.get("name", "수문의 나선거수, 노틸라크"))
+	else:
+		var ch1 := GameState.get_chapter(1)
+		boss_name = str(ch1.get("boss_name", "끝없이 밀려오는 물결"))
 	hp = max_hp
 	phase = 1
 	_boss_sprite = Sprite2D.new()
@@ -373,7 +389,7 @@ func _on_defeated() -> void:
 	_followup_fan_timer = 0.0
 	BulletPool.clear_active()
 	HitFeel.trigger_boss_defeat()
-	GameState.mark_boss_defeated("ch_01_wave")
+	GameState.mark_boss_defeated("z01_nautilarch" if _is_pelagos_context() else "ch_01_wave")
 	GameState.boss_stats_changed.emit(boss_name, 0.0, max_hp, false)
 	for i in range(28):
 		_spawn_shard(Vector2(randf_range(-60, 40), randf_range(-90, 80)), 260.0)

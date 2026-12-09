@@ -15,8 +15,8 @@ const CINEMATIC_STORY_SCENE := preload("res://scenes/ui/CinematicStoryOverlay.ts
 const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
-const EXPLORE_CAMERA_ZOOM := Vector2(4.0, 4.0)
-const BOSS_CAMERA_ZOOM := Vector2(4.0, 4.0)
+const EXPLORE_CAMERA_ZOOM := Vector2(2.0, 2.0)
+const BOSS_CAMERA_ZOOM := Vector2(2.0, 2.0)
 var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 
 @export var room_id: String = "ch01_01"
@@ -169,18 +169,31 @@ func _setup_parallax_layers() -> void:
 	# Phase 4-1.8b P0-4 Fix: Lock motion_scale.y = 1.0 & scroll_ignore_camera_zoom = false
 	# and align texture floor line (y=316) directly to floor_y (position.y = floor_y - 316.0)
 	# so bright gothic windows (y=180..316) fill 100% of the 320x180 viewport above floor_y with 0px black void.
+	# Upper abyss backdrop behind ParallaxBackground (layer=-11) so climbing never exposes void
+	var sky_layer := CanvasLayer.new()
+	sky_layer.name = "SkyBackdropLayer"
+	sky_layer.layer = -11
+	var sky_rect := ColorRect.new()
+	sky_rect.name = "UpperAbyssRect"
+	sky_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky_rect.color = sky_top_color.darkened(0.45)
+	sky_layer.add_child(sky_rect)
+	add_child(sky_layer)
+
 	_parallax_bg = ParallaxBackground.new()
 	_parallax_bg.name = "ParallaxBackground"
 	_parallax_bg.layer = -10
 	_parallax_bg.scroll_ignore_camera_zoom = false
 	add_child(_parallax_bg)
 
-	var ch_clamped := clampi(chapter_number, 1, 3)
-	var far_tex := load("res://assets/backgrounds/ch%02d_far.png" % ch_clamped) as Texture2D
-	var mid_tex := load("res://assets/backgrounds/ch%02d_mid.png" % ch_clamped) as Texture2D
 	var floor_y := _get_floor_y()
 	var bg_y := floor_y - 316.0
 	var tile_w := maxf(640.0, float(room_width))
+
+	var ch_clamped := clampi(chapter_number, 1, 3)
+	var far_tex := load("res://assets/backgrounds/ch%02d_far.png" % ch_clamped) as Texture2D
+	var mid_tex := load("res://assets/backgrounds/ch%02d_mid.png" % ch_clamped) as Texture2D
 
 	# Layer 1: Seamless Far Panorama (640x360 @ scale=1.0, horizontal parallax 0.18, vertical world-locked 1.0)
 	var far_layer := ParallaxLayer.new()
@@ -510,6 +523,7 @@ func _setup_glass_tablet() -> void:
 	prompt.add_theme_font_override("font", FONT_REGULAR)
 	prompt.add_theme_font_size_override("font_size", 10)
 	prompt.add_theme_color_override("font_color", Color(0.549, 0.949, 0.894, 1.0))
+	prompt.visible = false
 	prompt.modulate.a = 0.0
 	root_node.add_child(prompt)
 	_tablet_prompt = prompt
@@ -816,6 +830,7 @@ func _connect_room_triggers() -> void:
 	if bench_area != null:
 		_bench_prompt = bench_area.get_node_or_null("PromptLabel") as Label
 		if _bench_prompt:
+			_bench_prompt.visible = false
 			_bench_prompt.modulate.a = 0.0
 		bench_area.body_entered.connect(func(body: Node) -> void:
 			if body == player:
@@ -1001,6 +1016,24 @@ func _sync_modal_pause() -> void:
 		var boss_cine_playing := _boss_cinematic != null and _boss_cinematic.is_playing()
 		var story_open := _cinematic_story != null and bool(_cinematic_story.get("is_open"))
 		player.input_locked = any_open or boss_cine_playing or story_open or RoomManager.is_transitioning()
+	_refresh_interact_prompt()
+
+
+func _refresh_interact_prompt() -> void:
+	if _hud == null or not _hud.has_method("set_interact_prompt"):
+		return
+	var hide_prompt := is_any_modal_open() or _tablet_open or _is_death_sequence or RoomManager.is_transitioning()
+	if not hide_prompt and _boss_cinematic != null and _boss_cinematic.is_playing():
+		hide_prompt = true
+	if hide_prompt:
+		_hud.call("set_interact_prompt", "", false)
+		return
+	if _near_bench:
+		_hud.call("set_interact_prompt", "[E / ↑] 심해 벤치", true)
+	elif _near_tablet:
+		_hud.call("set_interact_prompt", "[↑ / E] 유리 비석 조사", true)
+	else:
+		_hud.call("set_interact_prompt", "", false)
 
 
 func _on_memory_overlay_requested(chapter_index: int, page_index: int) -> void:
@@ -1034,7 +1067,7 @@ func _on_player_died() -> void:
 			if _post_fx_mat:
 				_post_fx_mat.set_shader_parameter("vignette_strength", v)
 		, 0.0, 0.45, 0.45)
-	# Phase 4-1.8b: Keep integer BASE_CAMERA_ZOOM (4.0) with zero non-integer zoom tween
+	# Phase 5-3: Keep integer BASE_CAMERA_ZOOM (2.0) with zero non-integer zoom tween
 
 
 func reset_death_visuals() -> void:
@@ -1092,7 +1125,7 @@ func _process(delta: float) -> void:
 		var dy := absf(player.global_position.y - _get_floor_y())
 		_near_tablet = dx <= 48.0 and dy <= 76.0
 		if _tablet_prompt:
-			_tablet_prompt.modulate.a = move_toward(_tablet_prompt.modulate.a, 1.0 if (_near_tablet and not _tablet_open) else 0.0, 6.0 * delta)
+			_tablet_prompt.visible = false
 		if _tablet_open and dx > 68.0:
 			close_glass_tablet()
 
@@ -1106,14 +1139,14 @@ func _process(delta: float) -> void:
 			var rdx := absf(player.global_position.x - _rival_coralia.position.x)
 			if rdx <= 92.0:
 				_rival_dialogue_shown = true
-				_rival_panel.visible = true
+				_rival_panel.visible = not is_any_modal_open()
 			elif _rival_dialogue_shown and rdx > 136.0:
 				_rival_panel.visible = false
 
 	if _bench_prompt != null:
-		var target_a := 1.0 if _near_bench else 0.0
-		_bench_prompt_alpha = move_toward(_bench_prompt_alpha, target_a, 6.0 * delta)
-		_bench_prompt.modulate.a = _bench_prompt_alpha
+		_bench_prompt.visible = false
+		_bench_prompt_alpha = 0.0
+	_refresh_interact_prompt()
 
 	if _respawn_timer > 0.0:
 		_respawn_timer -= delta

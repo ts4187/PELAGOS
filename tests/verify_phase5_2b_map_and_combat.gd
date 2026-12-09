@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless verification suite for Phase 5-2b:
-## 1) 4-Zone 16-Room PELAGOS non-linear ant-nest (z00_01 ~ z05_04), zoom=4.0, scale=1.0, ZERO legacy hospital/pool props
+## 1) 4-Zone 16-Room PELAGOS non-linear ant-nest (z00_01 ~ z05_04), zoom=2.0 (640x360), scale=1.0, ZERO legacy hospital/pool props
 ## 2) Final Seal Door (z01_02), grounded memory_shrine_pedestal, Deep-Sea Benches, 2 shortcut levers, Tide Dash Gate
 ## 3) Silksong BenchMenu (bench-only weapon swap, mid-combat 1~5 swap blocked, right-hand Blender sprite updates instantly)
 ## 4) Hollow Knight 4-button combat (Jellyfish Glide, 0.65s Charge Strike, 3-way Resonance Spells, Focus Heal, Tide Dash)
@@ -44,6 +44,8 @@ func _run_all() -> void:
 
 	_test_lore_and_archive()
 	await _test_all_16_rooms_and_zero_legacy_props()
+	await _test_physical_vertical_traversal()
+	await _test_npc_sprites_boss_name_and_hud_polish()
 	await _test_progression_route_and_shortcuts()
 	await _test_silksong_bench_weapon_swap()
 	await _test_four_button_combat_and_accessibility()
@@ -91,7 +93,7 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 		await process_frame
 
 		var cam := room.get_node_or_null("Camera2D") as Camera2D
-		var zoom_ok := cam != null and cam.zoom == Vector2(4.0, 4.0)
+		var zoom_ok := cam != null and cam.zoom == Vector2(2.0, 2.0)
 		var props_root := room.get_node_or_null("GothicProps")
 		var forbidden_found := ""
 		if props_root:
@@ -99,7 +101,7 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 				if c.name in FORBIDDEN_PROPS:
 					forbidden_found = c.name
 					break
-		_check(zoom_ok and forbidden_found == "", "Room %s loads with zoom=(4,4) and 0 legacy hospital/pool props" % rid)
+		_check(zoom_ok and forbidden_found == "", "Room %s loads with zoom=(2,2) and 0 legacy hospital/pool props" % rid)
 
 		if rid == "z00_01":
 			var bench_spr := props_root.get_node_or_null("DeepSeaBenchSprite") as Sprite2D if props_root else null
@@ -109,6 +111,10 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 			var ped := props_root.get_node_or_null("MemoryShrinePedestal_0") as Sprite2D if props_root else null
 			_check(door != null and door.get_node_or_null("DoorSprite") != null, "z01_02 central hub places FinalSealDoor (final_seal_door.png)")
 			_check(ped != null and ped.texture != null and ped.scale == Vector2.ONE, "z01_02 grounds MemoryFragmentHub on memory_shrine_pedestal.png")
+			if cam != null and door != null:
+				var door_top := (door as Node2D).position.y - 96.0
+				var cam_top := cam.global_position.y - 180.0
+				_check(door_top >= cam_top, "z01_02 FinalSealDoor top (%.0f) fits unclipped inside zoom=2.0 viewport (cam_top=%.0f)" % [door_top, cam_top])
 
 		var bp := root.get_node_or_null("BulletPool")
 		if bp:
@@ -303,6 +309,11 @@ func _test_coralia_and_pelagia_bosses() -> void:
 	var pel := pel_room.get_node_or_null("PelagiaBoss")
 	var pel_spr := pel.get_node_or_null("GothicBossSprite") as Sprite2D if pel else null
 	_check(pel != null and pel_spr != null and pel_spr.texture.resource_path.ends_with("boss_pelagia_sheet.png"), "PelagiaBoss binds boss_pelagia_sheet.png in z05_04")
+	var pel_cam := pel_room.get_node_or_null("Camera2D") as Camera2D
+	if pel != null and pel_cam != null:
+		var pel_top := (pel as Node2D).global_position.y - 112.0
+		var pel_cam_top := pel_cam.global_position.y - 180.0
+		_check(pel_top >= pel_cam_top + 26.0, "PelagiaBoss top (%.0f) fits below top HUD inside zoom=2.0 viewport (cam_top=%.0f)" % [pel_top, pel_cam_top])
 	pel._telegraph_timer = 0.50
 	var p_tg_before: float = pel._telegraph_timer
 	pel.apply_damage(10.0, false)
@@ -333,3 +344,246 @@ func _test_map_overlay_16_rooms() -> void:
 	var rendered: Array = map_ov.call("get_rendered_room_ids")
 	_check("z00_01" in rendered and "z01_02" in rendered and "z05_04" in rendered and "z04_04" not in rendered, "MapOverlay renders visited PELAGOS 16-room ant-nest nodes accurately")
 	map_ov.queue_free()
+
+
+func _test_physical_vertical_traversal() -> void:
+	var gs := root.get_node_or_null("GameState")
+	var rm := root.get_node_or_null("RoomManager")
+	gs.call("start_new_journey", 3)
+
+	# 1. Static geometry audit across all 16 PELAGOS rooms: every BottomExit has an open Floor gap >= 96px
+	#    and every TopExit has stepped platforms <= 120px apart up to <= 165px.
+	var all_vertical_geo_ok := true
+	for rid in ALL_16_ROOMS:
+		var packed := load(str(rm.call("get_room_scene_path", rid))) as PackedScene
+		var r := packed.instantiate()
+		root.add_child(r)
+		await physics_frame
+
+		var bot_exit := r.get_node_or_null("BottomExit") as Area2D
+		if bot_exit != null and str(r.get("bottom_target_room")) != "":
+			var floor_l := r.get_node_or_null("Floor") as StaticBody2D
+			var floor_r := r.get_node_or_null("FloorRight") as StaticBody2D
+			if floor_l == null or floor_r == null:
+				all_vertical_geo_ok = false
+				printerr("[FAIL] Room %s missing split Floor/FloorRight for BottomExit" % rid)
+			else:
+				var l_sz := ((floor_l.get_node("CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size.x
+				var r_sz := ((floor_r.get_node("CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size.x
+				var gap_left := floor_l.position.x + l_sz * 0.5
+				var gap_right := floor_r.position.x - r_sz * 0.5
+				var gap_w := gap_right - gap_left
+				if gap_w < 96.0 or bot_exit.position.x < gap_left or bot_exit.position.x > gap_right:
+					all_vertical_geo_ok = false
+					printerr("[FAIL] Room %s BottomExit (x=%.0f) not inside Floor gap [%.0f..%.0f]" % [rid, bot_exit.position.x, gap_left, gap_right])
+
+		var top_exit := r.get_node_or_null("TopExit") as Area2D
+		if top_exit != null and str(r.get("top_target_room")) != "":
+			var highest_y := 585.0
+			for c in r.get_children():
+				if c is StaticBody2D and c.name.begins_with("Platform"):
+					highest_y = minf(highest_y, (c as Node2D).position.y)
+			if highest_y > 165.0:
+				all_vertical_geo_ok = false
+				printerr("[FAIL] Room %s TopExit unreachable: highest platform y=%.0f > 165" % [rid, highest_y])
+
+		r.queue_free()
+		await process_frame
+	_check(all_vertical_geo_ok, "All 13 vertical-exit PELAGOS rooms have open Floor shafts (>=96px) & climbable TopExit platforms")
+
+	# 2. Real physics walk + drop simulation: z00_01 -> z00_02 -> (fall through well!) -> z01_01 -> z01_02
+	var r01 := (load("res://scenes/rooms/pelagos/Z00Room01Dock.tscn") as PackedScene).instantiate()
+	root.add_child(r01)
+	await physics_frame
+	var p01 := r01.get_node("Player") as CharacterBody2D
+	var r01_target := str(r01.get("right_target_room"))
+	r01.set("right_target_room", "")
+	var r01_state := {"hit": false}
+	var right_exit_01 := r01.get_node("RightExit") as Area2D
+	right_exit_01.body_entered.connect(func(b: Node) -> void:
+		if b == p01:
+			r01_state["hit"] = true
+	)
+	Input.action_press("move_right")
+	for _f in range(300):
+		await physics_frame
+		if bool(r01_state["hit"]):
+			break
+	Input.action_release("move_right")
+	_check(bool(r01_state["hit"]) and r01_target == "z00_02", "Physics traversal: Player walks across z00_01 and enters RightExit -> z00_02")
+	r01.queue_free()
+	await process_frame
+
+	# z00_02: walk from FromLeft (120, 540) to well x=640 and physically drop into BottomExit
+	rm.pending_spawn_name = "FromLeft"
+	var r02 := (load("res://scenes/rooms/pelagos/Z00Room02Well.tscn") as PackedScene).instantiate()
+	root.add_child(r02)
+	await physics_frame
+	var p02 := r02.get_node("Player") as CharacterBody2D
+	var r02_target := str(r02.get("bottom_target_room"))
+	r02.set("bottom_target_room", "")
+	var r02_state := {"hit": false}
+	var bot_exit_02 := r02.get_node("BottomExit") as Area2D
+	bot_exit_02.body_entered.connect(func(b: Node) -> void:
+		if b == p02:
+			r02_state["hit"] = true
+	)
+	Input.action_press("move_right")
+	for _f in range(220):
+		await physics_frame
+		if bool(r02_state["hit"]):
+			break
+	Input.action_release("move_right")
+	_check(bool(r02_state["hit"]) and r02_target == "z01_01" and p02.global_position.y > 568.0, "Physics traversal: Player walks in z00_02 and physically falls through open Floor well into BottomExit (y=%.1f)" % p02.global_position.y)
+	r02.queue_free()
+	await process_frame
+
+	# z01_01: spawn at FromTop -> verify player lands safely on solid floor (no double-fall!), then walks to BottomExit -> z01_02
+	rm.pending_spawn_name = "FromTop"
+	var r11 := (load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene).instantiate()
+	root.add_child(r11)
+	await physics_frame
+	var p11 := r11.get_node("Player") as CharacterBody2D
+	var r11_bot_target := str(r11.get("bottom_target_room"))
+	var r11_top_target := str(r11.get("top_target_room"))
+	r11.set("bottom_target_room", "")
+	r11.set("top_target_room", "")
+	var r11_bot_state := {"hit": false}
+	var bot_exit_11 := r11.get_node("BottomExit") as Area2D
+	bot_exit_11.body_entered.connect(func(b: Node) -> void:
+		if b == p11:
+			r11_bot_state["hit"] = true
+	)
+	for _f in range(60):
+		await physics_frame
+	_check(p11.is_on_floor() and not bool(r11_bot_state["hit"]), "Physics traversal: z01_01 FromTop lands safely on solid floor without falling straight into BottomExit")
+
+	Input.action_press("move_right")
+	for _f in range(200):
+		await physics_frame
+		if bool(r11_bot_state["hit"]):
+			break
+	Input.action_release("move_right")
+	_check(bool(r11_bot_state["hit"]) and r11_bot_target == "z01_02", "Physics traversal: Player walks right in z01_01 and drops through BottomExit -> z01_02")
+
+	# z01_01: spawn at FromBottom -> verify safe floor landing + real jump climb up PlatformClimb1..4 into TopExit!
+	p11.global_position = (r11.get_node("Spawns/FromBottom") as Node2D).global_position
+	p11.velocity = Vector2.ZERO
+	r11_bot_state["hit"] = false
+	for _f in range(30):
+		await physics_frame
+	_check(p11.is_on_floor() and not bool(r11_bot_state["hit"]), "Physics traversal: z01_01 FromBottom lands safely beside well without re-triggering BottomExit")
+
+	var r11_top_state := {"hit": false}
+	var top_exit_11 := r11.get_node("TopExit") as Area2D
+	top_exit_11.body_entered.connect(func(b: Node) -> void:
+		if b == p11:
+			r11_top_state["hit"] = true
+	)
+	var climb_targets: Array[Vector2] = [
+		Vector2(370.0, 475.0),
+		Vector2(610.0, 365.0),
+		Vector2(430.0, 255.0),
+		Vector2(520.0, 155.0),
+	]
+	for tgt: Vector2 in climb_targets:
+		# Jump & steer horizontally toward next climb platform
+		for _step in range(110):
+			if p11.is_on_floor() and p11.global_position.y > tgt.y:
+				Input.action_press("jump")
+			else:
+				Input.action_release("jump")
+			var dx: float = tgt.x - p11.global_position.x
+			if dx > 10.0:
+				Input.action_press("move_right")
+				Input.action_release("move_left")
+			elif dx < -10.0:
+				Input.action_press("move_left")
+				Input.action_release("move_right")
+			else:
+				Input.action_release("move_left")
+				Input.action_release("move_right")
+			await physics_frame
+			if p11.is_on_floor() and p11.global_position.y <= tgt.y:
+				break
+	# Final jump from PlatformClimb4 (y=155) into TopExit (y=96)
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	if p11.is_on_floor():
+		Input.action_press("jump")
+	for _f in range(45):
+		await physics_frame
+		if bool(r11_top_state["hit"]):
+			break
+	Input.action_release("jump")
+	_check(bool(r11_top_state["hit"]) and r11_top_target == "z00_02", "Physics traversal: Player physically climbs 4 stepped platforms in z01_01 to reach TopExit -> z00_02")
+	r11.queue_free()
+	rm.pending_spawn_name = "DefaultSpawn"
+	await process_frame
+
+
+func _test_npc_sprites_boss_name_and_hud_polish() -> void:
+	var gs := root.get_node_or_null("GameState")
+	gs.call("start_new_journey", 3)
+
+	# 1. NPC Blender Sprite2D integration (z00_01 Orphe, z01_03 Kyle, z05_03 Kyle) + HUD prompt cleanup
+	var npc_checks := [
+		["res://scenes/rooms/pelagos/Z00Room01Dock.tscn", "PelagosNpc_orphe", "npc_orphe_sheet.png"],
+		["res://scenes/rooms/pelagos/Z01Room03Shelter.tscn", "PelagosNpc_kyle_hub", "npc_kyle_sheet.png"],
+		["res://scenes/rooms/pelagos/Z05Room03Antechamber.tscn", "PelagosNpc_kyle_canyon", "npc_kyle_sheet.png"],
+	]
+	for spec in npc_checks:
+		var r := (load(str(spec[0])) as PackedScene).instantiate()
+		root.add_child(r)
+		await physics_frame
+		var npc_node := r.get_node_or_null(str(spec[1])) as Node2D
+		var npc_spr := npc_node.get_node_or_null("NpcSprite") as Sprite2D if npc_node else null
+		var npc_mir := npc_node.get_node_or_null("NpcMirrorSprite") as Sprite2D if npc_node else null
+		_check(
+			npc_node != null and npc_spr != null and npc_spr.texture != null
+			and npc_spr.texture.resource_path.ends_with(str(spec[2]))
+			and npc_spr.scale == Vector2.ONE
+			and npc_mir != null,
+			"%s binds Blender %s with NpcMirrorSprite (zero draw_rect)" % [str(spec[1]), str(spec[2])]
+		)
+		if str(spec[1]) == "PelagosNpc_orphe":
+			var hud := r.get_node_or_null("MinimalHud")
+			var hint := hud.get_node_or_null("Overlay/ControlsHint") as Label if hud else null
+			_check(hint != null and not hint.text.contains("Q/E") and hint.text.contains("벤치(E/↑)"), "MinimalHud bottom hint removes Q/E and shows 벤치(E/↑)")
+			var world_prompt := r.get_node_or_null("BenchArea/PromptLabel") as Label
+			_check(world_prompt != null and not world_prompt.visible, "World-space BenchArea/PromptLabel is hidden (moved to HUD)")
+			var player := r.get_node("Player") as Node2D
+			var bench := r.get_node("BenchArea") as Node2D
+			player.global_position = bench.global_position
+			r.set("_near_bench", true)
+			r.call("_refresh_interact_prompt")
+			_check(hud != null and bool(hud.call("is_interact_prompt_visible")), "HUD InteractPrompt shows cleanly when near Deep-Sea Bench")
+			var bmenu := r.get_node_or_null("BenchMenu")
+			bmenu.call("open_bench", "z00_01")
+			r.call("_sync_modal_pause")
+			_check(hud != null and not bool(hud.call("is_interact_prompt_visible")), "HUD InteractPrompt hides immediately when BenchMenu modal opens")
+			bmenu.call("close_bench")
+		r.queue_free()
+		await process_frame
+
+	# 2. Nautilarch boss name branch (z01_05 vs legacy ch01_05) + zoom=2.0 framing
+	var z01_boss := (load("res://scenes/rooms/pelagos/Z01Room05Boss.tscn") as PackedScene).instantiate()
+	root.add_child(z01_boss)
+	await physics_frame
+	var wb_pelagos := z01_boss.get_node_or_null("WaveBoss")
+	var wb_cam := z01_boss.get_node_or_null("Camera2D") as Camera2D
+	_check(wb_pelagos != null and str(wb_pelagos.get("boss_name")) == "수문의 나선거수, 노틸라크", "z01_05 WaveBoss displays PELAGOS boss name '수문의 나선거수, 노틸라크'")
+	if wb_pelagos != null and wb_cam != null:
+		var wb_top := (wb_pelagos as Node2D).global_position.y - 10.0 - 128.0
+		var wb_cam_top := wb_cam.global_position.y - 180.0
+		_check(wb_top >= wb_cam_top + 26.0, "z01_05 Nautilarch top (%.0f) fits unclipped below HUD inside zoom=2.0 viewport (cam_top=%.0f)" % [wb_top, wb_cam_top])
+	z01_boss.queue_free()
+	await process_frame
+
+	# 3. Enemy bullet translucent glow removed (hard-pixel NEAREST CometSprite, no BLEND_MODE_ADD)
+	var bp := root.get_node_or_null("BulletPool")
+	if bp:
+		var eb := bp.call("spawn", Vector2(300, 300), Vector2(-300, 0), 1.0, 8.0, Color("FF6B5A"), false) as Area2D
+		var comet := eb.get_node_or_null("CometSprite") as Sprite2D if eb else null
+		_check(comet != null and comet.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and comet.material == null, "Boss/enemy bullet uses hard-pixel NEAREST CometSprite with 0% additive translucent glow")
+		bp.call("clear_active")

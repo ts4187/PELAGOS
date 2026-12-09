@@ -90,7 +90,7 @@ func _run() -> void:
 	await physics_frame
 
 	var zoom_v: Vector2 = ch1.get("BASE_CAMERA_ZOOM")
-	_check(zoom_v == Vector2(4.0, 4.0), "ch01_01 BASE_CAMERA_ZOOM == Vector2(4.0, 4.0)")
+	_check(zoom_v == Vector2(2.0, 2.0), "ch01_01 BASE_CAMERA_ZOOM == Vector2(2.0, 2.0)")
 
 	var tablet := ch1.get_node_or_null("GlassTablet") as Node2D
 	var tablet_spr := tablet.get_node_or_null("Sprite2D") as Sprite2D if tablet else null

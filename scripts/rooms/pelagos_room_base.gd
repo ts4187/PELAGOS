@@ -1,7 +1,7 @@
 extends "res://scripts/rooms/ch01_room_base.gd"
 
-## PELAGOS Phase 5-2b Room Base (4-Zone 16-Room Non-Linear Ant-Nest: z00_01 ~ z05_04).
-## Inherits 4x integer pixel grid (zoom=4.0, scale=1.0, Nearest), hanging chain platforms,
+## PELAGOS Phase 5-2b / 5-3 Room Base (4-Zone 16-Room Non-Linear Ant-Nest: z00_01 ~ z05_04).
+## Inherits 2x integer pixel grid (zoom=2.0, 640x360, scale=1.0, Nearest), hanging chain platforms,
 ## WebGL2-safe water reflection, and non-blocking AreaBanner.
 ## Adds:
 ## - 4-zone deep-sea backgrounds (z00_harbor, ch01, z04_kelp, z05_jellyfish)
@@ -11,6 +11,16 @@ extends "res://scripts/rooms/ch01_room_base.gd"
 ## - Boss wiring for Nautilarch (z01_05), Coralia (z04_04), and Pelagia ✦1st Seal (z05_04)
 
 const BENCH_MENU_SCENE := preload("res://scenes/ui/BenchMenu.tscn")
+const WELL_HALF_WIDTH := 56.0
+
+const NPC_ASSET_MAP := {
+	"orphe": {"base": "npc_orphe", "action": "idle"},
+	"kyle_hub": {"base": "npc_kyle", "action": "idle"},
+	"kyle_canyon": {"base": "npc_kyle", "action": "idle"},
+	"cornel": {"base": "npc_marina", "action": "idle"},
+	"marina": {"base": "npc_marina", "action": "idle"},
+	"bron": {"base": "npc_bron", "action": "forge_loop"},
+}
 
 const FORBIDDEN_LEGACY_PROPS := [
 	"ecg_monitor",
@@ -49,9 +59,16 @@ var _bench_menu: CanvasLayer = null
 var _final_seal_door: Node2D = null
 var _seal_glyph_node: Node2D = null
 var _dash_gate_body: StaticBody2D = null
+var _bottom_shaft_gate: StaticBody2D = null
 var _lever_node: Node2D = null
 var _near_lever: bool = false
 var _npc_node: Node2D = null
+var _npc_sprite: Sprite2D = null
+var _npc_mirror: Sprite2D = null
+var _npc_frame_w: int = 64
+var _npc_frame_h: int = 64
+var _npc_cols: int = 4
+var _npc_row: int = 0
 var _npc_panel: Control = null
 var _near_npc: bool = false
 var _npc_open: bool = false
@@ -79,7 +96,38 @@ func _get_zone_bg_paths() -> Array[String]:
 			return ["res://assets/backgrounds/ch01_far.png", "res://assets/backgrounds/ch01_mid.png"]
 
 
+func _get_zone_abyss_color() -> Color:
+	match pelagos_zone_key:
+		"z04":
+			return Color("07191A")
+		"z05":
+			return Color("09101E")
+		_:
+			return Color("07151C")
+
+
+func _get_bottom_well_x() -> float:
+	if bottom_target_room == "":
+		return -1.0
+	var bottom_exit := get_node_or_null("BottomExit") as Area2D
+	if bottom_exit == null:
+		return -1.0
+	return bottom_exit.position.x
+
+
 func _setup_parallax_layers() -> void:
+	# Upper deep-sea backdrop behind ParallaxBackground (layer=-11) so climbing never reveals empty void
+	var sky_layer := CanvasLayer.new()
+	sky_layer.name = "SkyBackdropLayer"
+	sky_layer.layer = -11
+	var sky_rect := ColorRect.new()
+	sky_rect.name = "UpperAbyssRect"
+	sky_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky_rect.color = _get_zone_abyss_color()
+	sky_layer.add_child(sky_rect)
+	add_child(sky_layer)
+
 	_parallax_bg = ParallaxBackground.new()
 	_parallax_bg.name = "ParallaxBackground"
 	_parallax_bg.layer = -10
@@ -140,6 +188,104 @@ func _setup_parallax_layers() -> void:
 	_parallax_bg.add_child(mist_layer)
 	_mist_draw_node = mist_draw
 	mist_draw.queue_redraw()
+
+
+func _setup_gothic_tiles() -> void:
+	super._setup_gothic_tiles()
+	var well_x := _get_bottom_well_x()
+	if well_x < 0.0 or _gothic_tiles_root == null:
+		return
+	var floor_y := _get_floor_y()
+	var left_w := maxf(0.0, well_x - WELL_HALF_WIDTH)
+	var right_start := well_x + WELL_HALF_WIDTH
+	var right_w := maxf(0.0, float(room_width) - right_start)
+
+	var left_floor := _gothic_tiles_root.get_node_or_null("GothicStoneFloor") as Sprite2D
+	if left_floor != null:
+		left_floor.region_rect = Rect2(0.0, 0.0, left_w, 64.0)
+		if right_w > 0.0 and left_floor.texture != null:
+			var right_floor := Sprite2D.new()
+			right_floor.name = "GothicStoneFloorRight"
+			right_floor.texture = left_floor.texture
+			right_floor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			right_floor.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			right_floor.centered = false
+			right_floor.region_enabled = true
+			right_floor.region_rect = Rect2(right_start, 0.0, right_w, 64.0)
+			right_floor.position = Vector2(right_start, floor_y - 2.0)
+			right_floor.scale = Vector2.ONE
+			right_floor.z_index = 0
+			_gothic_tiles_root.add_child(right_floor)
+
+	var well_vis := Node2D.new()
+	well_vis.name = "WellShaftVisual"
+	well_vis.z_index = 1
+	well_vis.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	well_vis.draw.connect(_draw_well_shaft_visual.bind(well_vis, well_x, floor_y))
+	_gothic_tiles_root.add_child(well_vis)
+	well_vis.queue_redraw()
+
+
+func _draw_well_shaft_visual(node: Node2D, well_x: float, floor_y: float) -> void:
+	var ink := Color("040608")
+	var stone := Color("1B3B48")
+	var rim := Color("2E9A9E")
+	var cyan := Color("54E8D0")
+	var lx := well_x - WELL_HALF_WIDTH
+	var rx := well_x + WELL_HALF_WIDTH
+	# Dark vertical abyss opening cutting through floor & water
+	node.draw_rect(Rect2(lx, floor_y - 2.0, WELL_HALF_WIDTH * 2.0, 142.0), Color(0.016, 0.035, 0.055, 0.96))
+	# Stone/iron well curbs on left and right rims
+	node.draw_rect(Rect2(lx - 10.0, floor_y - 6.0, 12.0, 72.0), ink)
+	node.draw_rect(Rect2(lx - 9.0, floor_y - 5.0, 10.0, 70.0), stone)
+	node.draw_rect(Rect2(lx - 9.0, floor_y - 5.0, 10.0, 2.0), rim)
+	node.draw_rect(Rect2(rx - 2.0, floor_y - 6.0, 12.0, 72.0), ink)
+	node.draw_rect(Rect2(rx - 1.0, floor_y - 5.0, 10.0, 70.0), stone)
+	node.draw_rect(Rect2(rx - 1.0, floor_y - 5.0, 10.0, 2.0), rim)
+	# Crisp pixel downward arrow & ascending bubbles indicating vertical drop
+	var ay := floor_y + 10.0
+	node.draw_rect(Rect2(well_x - 1.0, ay - 6.0, 2.0, 8.0), cyan)
+	node.draw_rect(Rect2(well_x - 3.0, ay + 2.0, 6.0, 2.0), cyan)
+	node.draw_rect(Rect2(well_x - 2.0, ay + 4.0, 4.0, 2.0), cyan)
+	node.draw_rect(Rect2(well_x - 1.0, ay + 6.0, 2.0, 2.0), Color("F4FCFD"))
+	for b_off in [Vector2(-18.0, 24.0), Vector2(16.0, 34.0), Vector2(-10.0, 46.0), Vector2(20.0, 18.0)]:
+		node.draw_rect(Rect2(well_x + b_off.x, floor_y + b_off.y, 2.0, 2.0), cyan)
+
+
+func _setup_water_reflection() -> void:
+	super._setup_water_reflection()
+	var well_x := _get_bottom_well_x()
+	if well_x < 0.0:
+		return
+	var floor_y := _get_floor_y()
+	var left_w := maxf(0.0, well_x - WELL_HALF_WIDTH)
+	var right_start := well_x + WELL_HALF_WIDTH
+	var right_w := maxf(0.0, float(room_width) - right_start)
+
+	var w_bg := get_node_or_null("WaterBackdrop") as ColorRect
+	if w_bg != null:
+		w_bg.size.x = left_w
+		if right_w > 0.0:
+			var w_bg_r := ColorRect.new()
+			w_bg_r.name = "WaterBackdropRight"
+			w_bg_r.z_index = w_bg.z_index
+			w_bg_r.position = Vector2(right_start, floor_y)
+			w_bg_r.size = Vector2(right_w, w_bg.size.y)
+			w_bg_r.color = w_bg.color
+			add_child(w_bg_r)
+
+	var w_ref := get_node_or_null("WaterReflection") as ColorRect
+	if w_ref != null:
+		w_ref.size.x = left_w
+		if right_w > 0.0:
+			var w_ref_r := ColorRect.new()
+			w_ref_r.name = "WaterReflectionRight"
+			w_ref_r.z_index = w_ref.z_index
+			w_ref_r.position = Vector2(right_start, w_ref.position.y)
+			w_ref_r.size = Vector2(right_w, w_ref.size.y)
+			w_ref_r.color = w_ref.color
+			w_ref_r.material = w_ref.material
+			add_child(w_ref_r)
 
 
 func _setup_gothic_props() -> void:
@@ -375,31 +521,116 @@ func _setup_pelagos_interactables() -> void:
 		_dash_gate_body = gate
 		gate.queue_redraw()
 
-	# 3) NPC Encounter (Orphe / Kyle / Cornel)
-	if npc_id != "":
-		var npc := Node2D.new()
-		npc.name = "PelagosNpc_%s" % npc_id
-		npc.position = Vector2(npc_x, floor_y - 28.0)
-		npc.z_index = 3
-		npc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		npc.draw.connect(_draw_pelagos_npc.bind(npc))
-		add_child(npc)
-		_npc_node = npc
-		npc.queue_redraw()
+	# 2b) Bottom Shaft Gate (covers BottomExit hole while shortcut or boss lock is active)
+	var well_x := _get_bottom_well_x()
+	if well_x >= 0.0 and (bottom_shortcut_id != "" or is_boss_room):
+		var sgate := StaticBody2D.new()
+		sgate.name = "BottomShaftGate"
+		sgate.position = Vector2(well_x, floor_y + 7.0)
+		sgate.collision_layer = 1
+		sgate.collision_mask = 0
+		var scs := CollisionShape2D.new()
+		var srect := RectangleShape2D.new()
+		srect.size = Vector2(WELL_HALF_WIDTH * 2.0, 14.0)
+		scs.shape = srect
+		sgate.add_child(scs)
+		sgate.draw.connect(_draw_bottom_shaft_gate.bind(sgate))
+		add_child(sgate)
+		_bottom_shaft_gate = sgate
+		sgate.queue_redraw()
 
-		var layer := CanvasLayer.new()
-		layer.name = "NpcUiLayer"
-		layer.layer = 97
-		add_child(layer)
-		var npanel := Control.new()
-		npanel.name = "NpcDialoguePanel"
-		npanel.position = Vector2(280.0, 68.0)
-		npanel.size = Vector2(720.0, 124.0)
-		npanel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		npanel.visible = false
-		npanel.draw.connect(_on_npc_panel_draw.bind(npanel))
-		layer.add_child(npanel)
-		_npc_panel = npanel
+	# 3) NPC Encounter (Blender P0 Sprite2D + *_pivot.json Ground_Center alignment)
+	if npc_id != "":
+		_setup_pelagos_npc(floor_y)
+
+
+func _setup_pelagos_npc(floor_y: float) -> void:
+	var spec: Dictionary = NPC_ASSET_MAP.get(npc_id, {"base": "npc_orphe", "action": "idle"})
+	var base_name := str(spec.get("base", "npc_orphe"))
+	var action_name := str(spec.get("action", "idle"))
+	var sheet_path := "res://assets/sprites/npcs_gothic/%s_sheet.png" % base_name
+	var pivot_path := "res://assets/sprites/npcs_gothic/%s_pivot.json" % base_name
+
+	_npc_frame_w = 64
+	_npc_frame_h = 64
+	_npc_cols = 4
+	_npc_row = 0
+	var gc := Vector2(32.0, 60.0)
+
+	if FileAccess.file_exists(pivot_path):
+		var ptext := FileAccess.get_file_as_string(pivot_path)
+		var parsed: Variant = JSON.parse_string(ptext)
+		if parsed is Dictionary:
+			var pdict := parsed as Dictionary
+			var res: Dictionary = pdict.get("resolution", {})
+			_npc_frame_w = maxi(16, int(res.get("width", 64)))
+			_npc_frame_h = maxi(16, int(res.get("height", 64)))
+			var layout: Dictionary = pdict.get("sheet_layout", {})
+			_npc_cols = maxi(1, int(layout.get("cols", 4)))
+			var actions: Dictionary = pdict.get("actions", {})
+			var frames_var: Variant = actions.get(action_name, null)
+			if not (frames_var is Array) and not actions.is_empty():
+				var first_key := str(actions.keys()[0])
+				frames_var = actions[first_key]
+			if frames_var is Array and not (frames_var as Array).is_empty():
+				var f0: Dictionary = (frames_var as Array)[0]
+				_npc_row = int(f0.get("row", 0))
+				var pivots: Dictionary = f0.get("pivots", {})
+				if pivots.has("Ground_Center"):
+					var gc_dict: Dictionary = pivots["Ground_Center"]
+					gc = Vector2(float(gc_dict.get("x", _npc_frame_w * 0.5)), float(gc_dict.get("y", _npc_frame_h - 4)))
+				else:
+					gc = Vector2(float(_npc_frame_w) * 0.5, float(_npc_frame_h) - 4.0)
+
+	var npc := Node2D.new()
+	npc.name = "PelagosNpc_%s" % npc_id
+	npc.position = Vector2(npc_x, floor_y)
+	npc.z_index = 3
+	npc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(npc)
+	_npc_node = npc
+
+	var spr_offset := Vector2(float(_npc_frame_w) * 0.5 - gc.x, float(_npc_frame_h) * 0.5 - gc.y)
+	var sheet_tex := load(sheet_path) as Texture2D if ResourceLoader.exists(sheet_path) else null
+	if sheet_tex != null:
+		var mirror := Sprite2D.new()
+		mirror.name = "NpcMirrorSprite"
+		mirror.texture = sheet_tex
+		mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		mirror.region_enabled = true
+		mirror.region_rect = Rect2(0, _npc_row * _npc_frame_h, _npc_frame_w, _npc_frame_h)
+		mirror.position = Vector2(spr_offset.x, (gc.y - float(_npc_frame_h) * 0.5) * 0.65 + 4.0)
+		mirror.scale = Vector2(1.0, -0.65)
+		mirror.modulate = Color(0.55, 0.80, 0.84, 0.28)
+		mirror.z_index = -2
+		mirror.z_as_relative = false
+		npc.add_child(mirror)
+		_npc_mirror = mirror
+
+		var spr := Sprite2D.new()
+		spr.name = "NpcSprite"
+		spr.texture = sheet_tex
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.region_enabled = true
+		spr.region_rect = Rect2(0, _npc_row * _npc_frame_h, _npc_frame_w, _npc_frame_h)
+		spr.position = spr_offset
+		spr.scale = Vector2.ONE
+		npc.add_child(spr)
+		_npc_sprite = spr
+
+	var layer := CanvasLayer.new()
+	layer.name = "NpcUiLayer"
+	layer.layer = 97
+	add_child(layer)
+	var npanel := Control.new()
+	npanel.name = "NpcDialoguePanel"
+	npanel.position = Vector2(280.0, 68.0)
+	npanel.size = Vector2(720.0, 124.0)
+	npanel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	npanel.visible = false
+	npanel.draw.connect(_on_npc_panel_draw.bind(npanel))
+	layer.add_child(npanel)
+	_npc_panel = npanel
 
 
 func _draw_shortcut_lever(node: Node2D) -> void:
@@ -418,12 +649,12 @@ func _draw_dash_gate(node: Node2D) -> void:
 	node.draw_rect(Rect2(-14.0, -96.0, 28.0, 192.0), Color("54E8D0"), false, 2.0)
 
 
-func _draw_pelagos_npc(node: Node2D) -> void:
-	# Clean grounded deep-sea NPC silhouette (1px ink outline, 0% hospital props)
-	node.draw_rect(Rect2(-11.0, -24.0, 22.0, 52.0), Color("040608"))
-	node.draw_rect(Rect2(-9.0, -22.0, 18.0, 48.0), Color("1B3B48"))
-	node.draw_rect(Rect2(-6.0, -20.0, 12.0, 10.0), Color("F4FCFD"))
-	node.draw_rect(Rect2(-4.0, -6.0, 8.0, 6.0), Color("FFD27D"))
+func _draw_bottom_shaft_gate(node: Node2D) -> void:
+	node.draw_rect(Rect2(-WELL_HALF_WIDTH, -7.0, WELL_HALF_WIDTH * 2.0, 14.0), Color("040608"))
+	node.draw_rect(Rect2(-WELL_HALF_WIDTH + 2.0, -5.0, WELL_HALF_WIDTH * 2.0 - 4.0, 10.0), Color("1B3B48"))
+	for gx in range(int(-WELL_HALF_WIDTH + 8.0), int(WELL_HALF_WIDTH - 4.0), 16):
+		node.draw_rect(Rect2(float(gx), -5.0, 4.0, 10.0), Color("2E9A9E"))
+	node.draw_rect(Rect2(-WELL_HALF_WIDTH, -7.0, WELL_HALF_WIDTH * 2.0, 2.0), Color("54E8D0"))
 
 
 func _on_npc_panel_draw(panel: Control) -> void:
@@ -462,6 +693,15 @@ func _refresh_pelagos_gates() -> void:
 		_dash_gate_body.collision_layer = 0 if unlocked else 1
 		_dash_gate_body.visible = not unlocked
 		_dash_gate_body.queue_redraw()
+	if _bottom_shaft_gate != null:
+		var shaft_open := true
+		if bottom_shortcut_id != "" and not GameState.is_shortcut_opened(bottom_shortcut_id):
+			shaft_open = false
+		if is_boss_room and _right_exit_locked:
+			shaft_open = false
+		_bottom_shaft_gate.collision_layer = 0 if shaft_open else 1
+		_bottom_shaft_gate.visible = not shaft_open
+		_bottom_shaft_gate.queue_redraw()
 	if _seal_glyph_node != null:
 		_seal_glyph_node.queue_redraw()
 
@@ -530,6 +770,7 @@ func _connect_room_triggers() -> void:
 	if bench_area != null:
 		_bench_prompt = bench_area.get_node_or_null("PromptLabel") as Label
 		if _bench_prompt:
+			_bench_prompt.visible = false
 			_bench_prompt.modulate.a = 0.0
 		bench_area.body_entered.connect(func(body: Node) -> void:
 			if body == player:
@@ -595,6 +836,7 @@ func _setup_boss_room_if_needed() -> void:
 			boss.boss_defeated.connect(func(defeat_pos: Vector2) -> void:
 				_set_barrier_active(barrier, false)
 				_right_exit_locked = false
+				_refresh_pelagos_gates()
 				GameState.mark_boss_defeated(boss_id)
 				if boss_id == "z01_nautilarch":
 					GameState.unlock_tide_dash()
@@ -611,16 +853,43 @@ func _setup_boss_room_if_needed() -> void:
 			)
 
 
+func _refresh_interact_prompt() -> void:
+	if _hud == null or not _hud.has_method("set_interact_prompt"):
+		return
+	var hide_prompt := is_any_modal_open() or _tablet_open or _is_death_sequence or RoomManager.is_transitioning()
+	if not hide_prompt and _boss_cinematic != null and _boss_cinematic.is_playing():
+		hide_prompt = true
+	if hide_prompt:
+		_hud.call("set_interact_prompt", "", false)
+		return
+	if _near_bench:
+		_hud.call("set_interact_prompt", "[E / ↑] 심해 벤치", true)
+	elif _near_tablet:
+		_hud.call("set_interact_prompt", "[↑ / E] 유리 비석 조사", true)
+	elif _near_lever and shortcut_lever_id != "" and not GameState.is_shortcut_opened(shortcut_lever_id):
+		_hud.call("set_interact_prompt", "[E / ↑] 숏컷 레버 작동", true)
+	else:
+		_hud.call("set_interact_prompt", "", false)
+
+
 func _process(delta: float) -> void:
-	super._process(delta)
 	if _lever_node != null and is_instance_valid(player):
 		_near_lever = player.global_position.distance_to(_lever_node.position) <= 56.0
 	if _npc_node != null and is_instance_valid(player):
-		_near_npc = absf(player.global_position.x - _npc_node.position.x) <= 68.0
+		var npc_dx := absf(player.global_position.x - _npc_node.position.x)
+		var npc_dy := absf(player.global_position.y - _get_floor_y())
+		_near_npc = npc_dx <= 68.0 and npc_dy <= 64.0
+		var col := int(_lane_time * 5.0) % maxi(1, _npc_cols)
+		var reg := Rect2(col * _npc_frame_w, _npc_row * _npc_frame_h, _npc_frame_w, _npc_frame_h)
+		if _npc_sprite:
+			_npc_sprite.region_rect = reg
+		if _npc_mirror:
+			_npc_mirror.region_rect = reg
 		if _npc_panel != null:
-			_npc_panel.visible = _near_npc
-			if _near_npc:
+			_npc_panel.visible = _near_npc and not is_any_modal_open() and not _tablet_open
+			if _npc_panel.visible:
 				_npc_panel.queue_redraw()
+	super._process(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:

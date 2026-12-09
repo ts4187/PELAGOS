@@ -71,11 +71,11 @@ func _run() -> void:
 		var rw := float(r.get("room_width"))
 		var floor_y := float(r.call("_get_floor_y"))
 		var base_zoom: Vector2 = r.get("BASE_CAMERA_ZOOM")
-		_check(base_zoom == Vector2(4.0, 4.0), "%s BASE_CAMERA_ZOOM == Vector2(4.0, 4.0) (actual=%s)" % [rname, str(base_zoom)])
+		_check(base_zoom == Vector2(2.0, 2.0), "%s BASE_CAMERA_ZOOM == Vector2(2.0, 2.0) (actual=%s)" % [rname, str(base_zoom)])
 
 		var cam := r.get_node("Camera2D") as Camera2D
-		var cam_top := cam.global_position.y - 90.0
-		var cam_bot := cam.global_position.y + 90.0
+		var cam_top := cam.global_position.y - 180.0
+		var cam_bot := cam.global_position.y + 180.0
 		var pbg := r.get_node_or_null("ParallaxBackground") as ParallaxBackground
 		var far_layer := pbg.get_node_or_null("FarArchWindows") as ParallaxLayer if pbg else null
 		var mid_layer := pbg.get_node_or_null("MidPoolStructure") as ParallaxLayer if pbg else null

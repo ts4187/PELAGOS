@@ -43,19 +43,15 @@ func _ensure_visual_nodes() -> void:
 		_comet_sprite = Sprite2D.new()
 		_comet_sprite.name = "CometSprite"
 		_comet_sprite.texture = _comet_tex
-		_comet_sprite.offset = Vector2(-12.0, 0.0)
-		var mat := CanvasItemMaterial.new()
-		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		_comet_sprite.material = mat
+		_comet_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_comet_sprite.offset = Vector2(-10.0, 0.0)
 		add_child(_comet_sprite)
 	if _echo_sprite == null:
 		_echo_sprite = Sprite2D.new()
 		_echo_sprite.name = "EchoSprite"
 		_echo_sprite.texture = _comet_tex
-		_echo_sprite.offset = Vector2(-16.0, 0.0)
-		var emat := CanvasItemMaterial.new()
-		emat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		_echo_sprite.material = emat
+		_echo_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_echo_sprite.offset = Vector2(-14.0, 0.0)
 		_echo_sprite.visible = false
 		add_child(_echo_sprite)
 
@@ -101,18 +97,16 @@ func _sync_comet_visual() -> void:
 	if _comet_sprite == null:
 		return
 	var ang := velocity.angle() if velocity.length_squared() > 0.01 else 0.0
-	var base_scale := clampf(radius / 6.0, 0.75, 1.8)
-	var boost_mult := 1.35 if is_echo_boosted else 1.0
 	_comet_sprite.visible = is_active and _comet_tex != null
 	_comet_sprite.rotation = ang
-	_comet_sprite.scale = Vector2(0.75, 0.55) * base_scale * boost_mult
-	_comet_sprite.modulate = Color(rim_color.r * 1.15, rim_color.g * 1.15, rim_color.b * 1.15, 0.92)
+	_comet_sprite.scale = Vector2.ONE
+	_comet_sprite.modulate = Color(rim_color.r, rim_color.g, rim_color.b, 1.0)
 
 	if _echo_sprite != null:
 		_echo_sprite.visible = is_active and is_echo_boosted and _comet_tex != null
 		_echo_sprite.rotation = ang
-		_echo_sprite.scale = Vector2(0.95, 0.75) * base_scale * 1.35
-		_echo_sprite.modulate = Color(1.0, 0.90, 0.52, 0.78)
+		_echo_sprite.scale = Vector2.ONE
+		_echo_sprite.modulate = Color(1.0, 0.90, 0.52, 1.0)
 
 
 func deactivate() -> void:
@@ -229,23 +223,19 @@ func _on_area_entered(area: Area2D) -> void:
 func _draw() -> void:
 	if not is_active:
 		return
-	# Fluid soft tail (double gold-cyan tail when echo_shot boosted)
-	for i in range(1, _trail.size()):
-		var t := 1.0 - float(i) / float(_trail.size())
-		var p1 := to_local(_trail[i - 1])
-		var p2 := to_local(_trail[i])
-		var c := rim_color
-		c.a = 0.44 * t
-		var width_mult := 1.85 if is_echo_boosted else 1.4
-		draw_line(p1, p2, c, radius * width_mult * t, true)
-		if is_echo_boosted:
-			var cyan_tail := Color(0.62, 0.96, 0.97, 0.42 * t)
-			draw_line(p1 + Vector2(0.0, 2.0), p2 + Vector2(0.0, 2.0), cyan_tail, radius * 0.95 * t, true)
+	# Hard-pixel high-contrast bullet (1px #040608 ink outline + opaque rim_color + pure white core, 0% translucent glow)
+	var visual_r := roundf(clampf(radius * (1.15 if is_echo_boosted else 1.0), 4.0, 12.0))
+	var ink := Color("040608")
+	var opaque_rim := Color(rim_color.r, rim_color.g, rim_color.b, 1.0)
+	var core_r := maxf(2.0, roundf(visual_r * 0.55))
 
-	# Outer neon glow + rim + crisp white core (always >= 4.5:1 readability)
-	var visual_r := radius * (1.22 if is_echo_boosted else 1.0)
-	var glow := rim_color
-	glow.a = 0.30
-	draw_circle(Vector2.ZERO, visual_r * 1.9, glow)
-	draw_circle(Vector2.ZERO, visual_r * 1.18, rim_color)
-	draw_circle(Vector2.ZERO, visual_r * 0.72, Color.WHITE)
+	# Stepped pixel octagon for crisp hard-pixel silhouette at 1x scale (zero AA/translucent halo)
+	var outer_r := visual_r + 1.0
+	draw_rect(Rect2(-outer_r, -outer_r + 2.0, outer_r * 2.0, (outer_r - 2.0) * 2.0), ink)
+	draw_rect(Rect2(-outer_r + 2.0, -outer_r, (outer_r - 2.0) * 2.0, outer_r * 2.0), ink)
+
+	draw_rect(Rect2(-visual_r, -visual_r + 1.0, visual_r * 2.0, (visual_r - 1.0) * 2.0), opaque_rim)
+	draw_rect(Rect2(-visual_r + 1.0, -visual_r, (visual_r - 1.0) * 2.0, visual_r * 2.0), opaque_rim)
+
+	draw_rect(Rect2(-core_r, -core_r + 1.0, core_r * 2.0, (core_r - 1.0) * 2.0), Color.WHITE)
+	draw_rect(Rect2(-core_r + 1.0, -core_r, (core_r - 1.0) * 2.0, core_r * 2.0), Color.WHITE)
