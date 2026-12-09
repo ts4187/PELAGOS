@@ -1,0 +1,167 @@
+{
+  "frames": [
+    {
+      "filename": "orkanos_coral_eruption_0.png",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 128
+      },
+      "duration": 83
+    },
+    {
+      "filename": "orkanos_coral_eruption_1.png",
+      "frame": {
+        "x": 64,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 128
+      },
+      "duration": 83
+    },
+    {
+      "filename": "orkanos_coral_eruption_2.png",
+      "frame": {
+        "x": 128,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 128
+      },
+      "duration": 83
+    },
+    {
+      "filename": "orkanos_coral_eruption_3.png",
+      "frame": {
+        "x": 192,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 128
+      },
+      "duration": 83
+    },
+    {
+      "filename": "orkanos_coral_eruption_4.png",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 128
+      },
+      "duration": 83
+    },
+    {
+      "filename": "orkanos_coral_eruption_5.png",
+      "frame": {
+        "x": 320,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 128
+      },
+      "duration": 83
+    }
+  ],
+  "meta": {
+    "app": "pixelfx + pelagos_p0_gate",
+    "image": "orkanos_coral_eruption.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 384,
+      "h": 128
+    },
+    "pixelfx": {
+      "source": "ice/ice-spikes",
+      "fps": 12,
+      "loop": false,
+      "frameSize": [
+        64,
+        128
+      ],
+      "frames": 6,
+      "columns": 6,
+      "pivot": [
+        32,
+        126
+      ],
+      "palette": [
+        "#040608",
+        "#6E1E26",
+        "#A83238",
+        "#FF6B5A",
+        "#FFD27D"
+      ]
+    }
+  }
+}

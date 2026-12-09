@@ -1,0 +1,144 @@
+{
+  "frames": [
+    {
+      "filename": "buoyancy_double_jump_0.png",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "duration": 83
+    },
+    {
+      "filename": "buoyancy_double_jump_1.png",
+      "frame": {
+        "x": 48,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "duration": 83
+    },
+    {
+      "filename": "buoyancy_double_jump_2.png",
+      "frame": {
+        "x": 96,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "duration": 83
+    },
+    {
+      "filename": "buoyancy_double_jump_3.png",
+      "frame": {
+        "x": 144,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "duration": 83
+    },
+    {
+      "filename": "buoyancy_double_jump_4.png",
+      "frame": {
+        "x": 192,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 48,
+        "h": 32
+      },
+      "sourceSize": {
+        "w": 48,
+        "h": 32
+      },
+      "duration": 83
+    }
+  ],
+  "meta": {
+    "app": "pixelfx + pelagos_p0_gate",
+    "image": "buoyancy_double_jump.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 240,
+      "h": 32
+    },
+    "pixelfx": {
+      "source": "water/splash",
+      "fps": 12,
+      "loop": false,
+      "frameSize": [
+        48,
+        32
+      ],
+      "frames": 5,
+      "columns": 5,
+      "pivot": [
+        24,
+        30
+      ],
+      "palette": [
+        "#040608",
+        "#2E9A9E",
+        "#54E8D0",
+        "#F4FCFD"
+      ]
+    }
+  }
+}

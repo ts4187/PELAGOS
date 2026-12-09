@@ -1,0 +1,122 @@
+{
+  "frames": [
+    {
+      "filename": "nerea_searchlight_beam_0.png",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 48
+      },
+      "duration": 83
+    },
+    {
+      "filename": "nerea_searchlight_beam_1.png",
+      "frame": {
+        "x": 128,
+        "y": 0,
+        "w": 128,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 48
+      },
+      "duration": 83
+    },
+    {
+      "filename": "nerea_searchlight_beam_2.png",
+      "frame": {
+        "x": 256,
+        "y": 0,
+        "w": 128,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 48
+      },
+      "duration": 83
+    },
+    {
+      "filename": "nerea_searchlight_beam_3.png",
+      "frame": {
+        "x": 384,
+        "y": 0,
+        "w": 128,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 48
+      },
+      "duration": 83
+    }
+  ],
+  "meta": {
+    "app": "pixelfx + pelagos_p0_gate",
+    "image": "nerea_searchlight_beam.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 512,
+      "h": 48
+    },
+    "pixelfx": {
+      "source": "arcane/arcane-beam",
+      "fps": 12,
+      "loop": true,
+      "frameSize": [
+        128,
+        48
+      ],
+      "frames": 4,
+      "columns": 4,
+      "pivot": [
+        64,
+        24
+      ],
+      "palette": [
+        "#040608",
+        "#8A6B3A",
+        "#FFD27D",
+        "#F4FCFD"
+      ]
+    }
+  }
+}
