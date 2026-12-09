@@ -57,6 +57,7 @@
 - 5-2b 맵 1단계(초반 4구역 16방) · 실크송 벤치 · 4버튼 전투 지시서: `기획/5-2b PELAGOS 맵 1단계 및 4버튼 전투/`
 - 5-2c 애니메이션 생동감(Juice) & 하드 픽셀 VFX 보정 지시서 (비블렌더): `기획/5-2c PELAGOS 애니메이션 생동감(Juice) 및 전투 연출 보정/`
 - 5-3 키아트 비주얼 리마스터(캐릭터·보스·NPC·무기 5종·타이틀) & 5-2b 핫픽스(`zoom=2.0` 전환): `기획/5-3 PELAGOS 키아트 비주얼 리마스터 및 5-2b 핫픽스/`
+- 5-4 중후반 4구역(32방 본편 완주) · 보스 ④~⑥ 통합 · `pixelfx` VFX 10종 · `camera-systems`/`level-design` 적용 지시서: `기획/5-4 PELAGOS 중후반 4구역·보스 4~6인 통합 및 pixelfx VFX 확장/`
 - 블렌더 3D→2D 순위별 제작 지시서: `기획/블렌더 3D→2D 제작 지시서/00_블렌더_제작_로드맵.md`
 - 외부 교안·개발 피드백 분석 아카이브: `개발 피드백 및 분석/README.md`
 - Blender 3D→2D 파이프라인 & P0 픽셀 게이트: `README_PELAGOS_PIPELINE.md`, `art_src/palettes/pelagos_master.gpl`, `tools/export_pelagos_sprite.py`, `tools/p0_pixel_gate.py`, `.github/workflows/pelagos-p0-gate.yml`
@@ -119,7 +120,11 @@
 - Blender 4.x 헤드리스 정투영 렌더 & 피벗 추출기: `tools/export_pelagos_sprite.py`
 - P0 후처리기(`process`) & 품질 검증기(`check`): `tools/p0_pixel_gate.py` (`tools/requirements.txt`, `Pillow` 단일 의존성)
 - Blender MCP 예시 설정(`uvx blender-mcp`): `tools/mcp_config.example.json` *(실제 로컬 설정은 `.mcp_local.json` 사용, 커밋 금지)*
-- Godot MCP 활용(개발·검수 로컬 환경): `.tscn` 씬 트리 자동 점검/생성, 라이브 실행 및 디버거 에러 캡처, `UID`/스프라이트/피벗 정합성 선행 검증 *(로컬 MCP 설정 역시 `.mcp_local.json`만 사용, 커밋 금지)*
+- Godot MCP 활용(`godot-forge`, 개발·검수·기획 로컬 환경): 60씬·55스크립트 정적 감사(`godot_analyze_scene`/`godot_analyze_script`), LSP 진단, 라이브 실행 및 디버거 에러 캡처 선행 검증 *(로컬 MCP 설정은 `~/.gemini/config/mcp_config.json` 사용, 절대 경로 커밋 금지)*
+- 추가 MCP · 플러그인 · 53종 스킬 표준 (`.agents/skills/` 커밋 완료):
+  - **무료 픽셀 VFX:** `pixelfx` (MIT, Node 18+) → `tools/p0_pixel_gate.py process` 후처리(`semi=0`, `≤ 16색`)로 P0 하드 픽셀 시트 제작
+  - **카메라·레벨 품질 게이트:** `camera-systems` (프레임 독립 지수 스무딩·데드존·룩어헤드·`reset_smoothing`), `level-design` (`measure_jump` 실측·`goal_reachable` BFS 소프트락 0건 검증)
+  - **UI 시안 & 컨텍스트 최적화:** `stitch` MCP (UI/HUD/맵 프로토타이핑), `context-mode` (`ctx_search`/`ctx_execute`), `chrome-devtools-plugin` (WebGL 로딩/메모리 감사). *(유료 크레딧 기반 `meshy` 및 타 엔진용 `unity` 플러그인은 PELAGOS 미사용)*
 - GitHub Actions 자동 게이트: `.github/workflows/pelagos-p0-gate.yml` (PR / `main` push 시 `actions/checkout@v4` + `lfs: true`로 자동 검증)
 
 ### 3D→2D 제작 및 P0 검증 필수 규칙
