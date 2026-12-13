@@ -117,7 +117,8 @@ static func apply_juice_to_sprite(spr: Sprite2D, base_offset: Vector2, juice: An
 	var vib_x := compute_windup_vibration(windup_progress, anim_time) if windup_progress > 0.0 else 0.0
 	spr.scale = juice.current_scale
 	spr.rotation = juice.current_rot
-	spr.position = Vector2(base_offset.x + vib_x + juice.get_recoil_px(), base_offset.y + juice.bob_offset_y)
+	# 합산한 최종 좌표를 정수 픽셀로 맞춰 믹셀·서브픽셀 흔들림을 막습니다.
+	spr.position = Vector2(roundf(base_offset.x + vib_x + juice.get_recoil_px()), roundf(base_offset.y + juice.bob_offset_y))
 	var mirror := spr.get_node_or_null("MirrorSprite") as Sprite2D
 	if mirror:
 		mirror.scale = Vector2(juice.current_scale.x, -0.65 * juice.current_scale.y)

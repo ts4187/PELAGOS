@@ -78,6 +78,7 @@ const HURT_ANIM_DURATION := 0.25
 const SHOOT_ANIM_DURATION := 0.14
 const MELEE_COMBO_WINDOW := 0.75
 const FEET_PIVOT_DIST := 26.0
+const CORNER_CORRECTION_PX := 6      # 상승 중 머리 모서리가 걸렸을 때 옆으로 비켜 줄 최대 거리
 const CHARGE_HITSTOP_MS := 55
 
 signal rare_idle_triggered()
@@ -85,6 +86,21 @@ signal resonance_spell_cast(spell_id: String)
 
 const SLASH_EFFECT_SCENE := preload("res://scenes/vfx/SlashEffect.tscn")
 const DASH_GHOST_SCENE := preload("res://scenes/vfx/DashGhost.tscn")
+
+# Phase 7-1: 2D 잉크·셀 주인공 시트 (셀 192x192, 발바닥은 셀 위에서 176px, 원본은 모두 오른쪽을 봄)
+const USE_INKCEL_VISUALS := true
+const INKCEL_IDLE := "res://assets/inkcel/player/player_idle_4f.png"
+const INKCEL_RUN := "res://assets/inkcel/player/player_run_6f.png"
+const INKCEL_JUMP_FALL := "res://assets/inkcel/player/player_jump_fall_6f.png"
+const INKCEL_ATTACK := "res://assets/inkcel/player/player_attack_side_5f.png"
+const INKCEL_ATTACK_VFX := "res://assets/inkcel/player/player_attack_vfx_5f.png"
+const INKCEL_HURT := "res://assets/inkcel/player/player_hurt_4f.png"
+const INKCEL_CELL := Vector2(192.0, 192.0)
+const INKCEL_FEET_Y := 176.0
+const INKCEL_SLASH_OFFSET := Vector2(48.0, -20.0)   # 옆 공격 참격 위치 (보이는 위치만, 판정과 무관)
+const INKCEL_STRIKE_FRAME := 2                      # 공격 시트에서 칼을 끝까지 뻗는 프레임
+const INKCEL_CUE_CENTER := Vector2(0.0, -38.0)      # 키 112px 몸의 한가운데
+const INKCEL_CUE_SCALE := 2.0                       # 몸에 두르는 원형 신호가 큰 몸에 가려지지 않게 키우는 배율
 
 var facing: int = 1
 var is_dead: bool = false
@@ -137,6 +153,10 @@ var _spark_tex: Texture2D = null
 var _lantern_sheet_tex: Texture2D = null
 var _weapon_sheet_tex: Texture2D = null
 
+var _use_inkcel: bool = false
+var _inkcel_ground_y: float = 18.0
+var _inkcel_attack_playing: bool = false
+
 var _lantern_aura: Node2D = null
 var _juice: AnimationJuice = AnimationJuice.new()
 var _run_lean: float = 0.0
@@ -183,6 +203,12 @@ func _exit_tree() -> void:
 			GameState.equipment_changed.disconnect(_on_equipment_changed)
 
 
+func _notification(what: int) -> void:
+	# 메뉴가 열린 사이 C/K를 뗐다면, 메뉴를 닫을 때 주문·회복이 멋대로 나가지 않게 입력을 지웁니다.
+	if what == NOTIFICATION_UNPAUSED and _resonance_holding and not Input.is_action_pressed("shoot"):
+		_cancel_focus(true)
+
+
 func _setup_visuals() -> void:
 	_ripple_tex = load("res://assets/vfx/ripple_ring.png") as Texture2D
 	_spark_tex = load("res://assets/vfx/impact_spark.png") as Texture2D
@@ -221,7 +247,10 @@ func _setup_visuals() -> void:
 		fmat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		focus_particles.material = fmat
 
-	if animated_sprite:
+	_use_inkcel = USE_INKCEL_VISUALS and animated_sprite != null and _has_inkcel_sheets()
+	if _use_inkcel:
+		_setup_inkcel_visuals()
+	elif animated_sprite:
 		animated_sprite.sprite_frames = _build_sprite_frames()
 		animated_sprite.play("idle")
 		_current_anim = "idle"
@@ -229,6 +258,105 @@ func _setup_visuals() -> void:
 		animated_sprite.self_modulate.a = 0.0
 
 	_apply_equipment_visuals()
+
+
+## 시트 6장이 모두 있을 때만 2D 잉크·셀 모드를 켭니다. 하나라도 없으면 예전 픽셀 모습으로 돌아갑니다.
+func _has_inkcel_sheets() -> bool:
+	for path in [INKCEL_IDLE, INKCEL_RUN, INKCEL_JUMP_FALL, INKCEL_ATTACK, INKCEL_ATTACK_VFX, INKCEL_HURT]:
+		if not ResourceLoader.exists(path):
+			return false
+	return true
+
+
+func _setup_inkcel_visuals() -> void:
+	# 땅에 닿는 높이는 숫자를 외워 쓰지 않고 실제 충돌 상자의 아랫변에서 읽습니다. (현재 -3 + 42/2 = +18)
+	var body := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if body and body.shape is RectangleShape2D:
+		_inkcel_ground_y = body.position.y + (body.shape as RectangleShape2D).size.y * 0.5
+	animated_sprite.sprite_frames = _build_inkcel_sprite_frames()
+	animated_sprite.centered = true
+	animated_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	animated_sprite.self_modulate.a = 1.0
+	animated_sprite.visible = true
+	# 예전에 몸을 그리던 CloakSprite와 같은 층에 그립니다.
+	animated_sprite.z_index = cloak_sprite.z_index if cloak_sprite else 5
+	_place_inkcel_sprite(Vector2.ONE, 0.0, 0.0)
+	animated_sprite.play("idle")
+	_current_anim = "idle"
+	_hide_pixel_layers()
+
+
+## 노드는 지우지 않고 숨기기만 합니다. (장비 교체 코드와 테스트가 계속 참조함)
+func _hide_pixel_layers() -> void:
+	for layer in [cloak_sprite, lantern_sprite, weapon_sprite, chest_core, mirror_sprite]:
+		if layer:
+			layer.visible = false
+
+
+## 늘어나거나 기울어도 발바닥이 늘 땅 높이에 붙어 있도록 스프라이트 위치를 거꾸로 계산합니다.
+func _place_inkcel_sprite(body_scale: Vector2, rot: float, recoil_x: float) -> void:
+	var feet_from_center := (INKCEL_FEET_Y - INKCEL_CELL.y * 0.5) * body_scale.y
+	animated_sprite.scale = body_scale
+	animated_sprite.rotation = rot
+	animated_sprite.position = Vector2(recoil_x, _inkcel_ground_y) - Vector2(0.0, feet_from_center).rotated(rot)
+
+
+func _build_inkcel_sprite_frames() -> SpriteFrames:
+	var specs: Array[Dictionary] = [
+		{"names": ["idle"], "path": INKCEL_IDLE, "frames": [0, 1, 2, 3], "fps": 6.0, "loop": true},
+		{"names": ["run"], "path": INKCEL_RUN, "frames": [0, 1, 2, 3, 4, 5], "fps": 11.0, "loop": true},
+		{"names": ["jump", "jump_rise"], "path": INKCEL_JUMP_FALL, "frames": [0, 1, 2], "fps": 10.0, "loop": false},
+		{"names": ["fall"], "path": INKCEL_JUMP_FALL, "frames": [3, 4], "fps": 10.0, "loop": false},
+		{"names": ["land"], "path": INKCEL_JUMP_FALL, "frames": [5], "fps": 12.0, "loop": false},
+		{"names": ["attack", "melee_side", "melee_up", "melee_down"], "path": INKCEL_ATTACK, "frames": [0, 1, 2, 3, 4], "fps": 18.0, "loop": false},
+		{"names": ["hurt"], "path": INKCEL_HURT, "frames": [0, 1, 2, 3], "fps": 10.0, "loop": false},
+		# 아래는 전용 시트(MVP 2차)가 나올 때까지 쓰는 임시 연결입니다.
+		{"names": ["dash"], "path": INKCEL_RUN, "frames": [2, 3], "fps": 16.0, "loop": false},
+		{"names": ["death"], "path": INKCEL_HURT, "frames": [3], "fps": 8.0, "loop": false},
+		{"names": ["shoot"], "path": INKCEL_ATTACK, "frames": [0, 1], "fps": 18.0, "loop": false},
+		{"names": ["focus", "focus_heal"], "path": INKCEL_IDLE, "frames": [0, 1, 2, 3], "fps": 6.0, "loop": true},
+		{"names": ["wall_slide"], "path": INKCEL_JUMP_FALL, "frames": [3], "fps": 8.0, "loop": true},
+	]
+	var sf := SpriteFrames.new()
+	for spec in specs:
+		var sheet := load(str(spec["path"])) as Texture2D
+		for anim_name: String in spec["names"]:
+			sf.add_animation(anim_name)
+			sf.set_animation_speed(anim_name, float(spec["fps"]))
+			sf.set_animation_loop(anim_name, bool(spec["loop"]))
+			for col: int in spec["frames"]:
+				var atlas := AtlasTexture.new()
+				atlas.atlas = sheet
+				atlas.region = Rect2(Vector2(float(col) * INKCEL_CELL.x, 0.0), INKCEL_CELL)
+				sf.add_frame(anim_name, atlas)
+	sf.remove_animation("default")
+	return sf
+
+
+## 지금 상태에 맞는 그림을 재생합니다. 공격 상태(약 0.12초)가 5프레임 재생보다 짧으므로,
+## 판정이 끝난 뒤에도 칼을 거두는 그림은 끝까지 보여 줍니다. 조작·판정 시간에는 영향이 없습니다.
+func _play_inkcel_anim(state_changed: bool) -> void:
+	if _current_anim.begins_with("melee_"):
+		_inkcel_attack_playing = true
+		if animated_sprite.animation != _current_anim:
+			animated_sprite.play(_current_anim)
+		if _melee_startup_timer > 0.0:
+			# 준비 동작: 무기마다 다른 준비 시간에 맞춰 0번 → 1번 프레임
+			var windup_frame := 0 if _melee_startup_timer > get_melee_startup() * 0.5 else 1
+			animated_sprite.play(_current_anim)
+			animated_sprite.set_frame_and_progress(windup_frame, 0.0)
+		elif animated_sprite.frame < INKCEL_STRIKE_FRAME:
+			# 판정이 켜지는 순간 칼을 뻗는 그림이 나오게 맞춥니다.
+			animated_sprite.set_frame_and_progress(INKCEL_STRIKE_FRAME, 0.0)
+		return
+	if _inkcel_attack_playing:
+		if animated_sprite.is_playing() and _current_anim in ["idle", "run", "jump_rise", "fall", "land"]:
+			return
+		_inkcel_attack_playing = false
+		state_changed = true
+	if state_changed:
+		animated_sprite.play(_current_anim)
+		animated_sprite.set_frame_and_progress(0, 0.0)
 
 
 func _draw_lantern_dither_aura(_aura: Node2D) -> void:
@@ -517,19 +645,22 @@ func _update_visuals(delta: float) -> void:
 
 	if animated_sprite:
 		animated_sprite.flip_h = (facing == -1)
-		if target_anim != _current_anim:
+		var state_changed := target_anim != _current_anim
+		if state_changed:
 			_current_anim = target_anim
 			_prev_idle_frame = 0
 			if target_anim != "idle":
 				_idle_variant = 0
 				_idle_variant_timer = 0.0
-			if animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(_current_anim):
+			if not _use_inkcel and animated_sprite.sprite_frames and animated_sprite.sprite_frames.has_animation(_current_anim):
 				animated_sprite.play(_current_anim)
-		elif _current_anim == "idle" and animated_sprite.is_playing():
+		elif _current_anim == "idle" and animated_sprite.is_playing() and not _inkcel_attack_playing:
 			var cur_idle_frame := animated_sprite.frame
 			if cur_idle_frame < _prev_idle_frame:
 				trigger_idle_loop_transition()
 			_prev_idle_frame = cur_idle_frame
+		if _use_inkcel:
+			_play_inkcel_anim(state_changed)
 		animated_sprite.visible = not blink_hidden
 		animated_sprite.modulate = sprite_mod
 
@@ -553,6 +684,11 @@ func _update_visuals(delta: float) -> void:
 	var recoil_x := _juice.get_recoil_px()
 	var pivot_dx := (sin(final_rot) * FEET_PIVOT_DIST if final_rot != 0.0 else 0.0) + recoil_x
 	var pivot_dy := FEET_PIVOT_DIST * (1.0 - final_scale.y)
+
+	if _use_inkcel:
+		_place_inkcel_sprite(final_scale, final_rot, recoil_x)
+		if _current_anim == "idle" and _idle_variant == 3 and _hit_flash_timer <= 0.0:
+			animated_sprite.modulate = Color(0.90, 1.06, 1.08, 1.0)
 
 	var cloak_row := _get_gothic_cloak_row(_current_anim)
 	var max_cols := _get_gothic_cloak_frame_count(cloak_row)
@@ -611,6 +747,9 @@ func _update_visuals(delta: float) -> void:
 	if chest_core:
 		chest_core.visible = false
 
+	if _use_inkcel:
+		_hide_pixel_layers()
+
 	if _lantern_aura:
 		_lantern_aura.visible = false
 
@@ -639,7 +778,7 @@ func _spawn_dash_ghost(tint: Color) -> void:
 	var ghost := DASH_GHOST_SCENE.instantiate() as Sprite2D
 	if ghost == null:
 		return
-	if cloak_sprite and cloak_sprite.texture:
+	if not _use_inkcel and cloak_sprite and cloak_sprite.texture:
 		host.add_child(ghost)
 		ghost.setup(
 			cloak_sprite.global_position,
@@ -664,6 +803,10 @@ func _spawn_dash_ghost(tint: Color) -> void:
 		ghost.queue_free()
 		return
 	host.add_child(ghost)
+	if _use_inkcel:
+		ghost.setup(animated_sprite.global_position, tex, animated_sprite.flip_h, tint, z_index - 1, Rect2(), animated_sprite.scale, animated_sprite.rotation)
+		ghost.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		return
 	ghost.setup(animated_sprite.global_position, tex, animated_sprite.flip_h, tint, z_index - 1)
 
 
@@ -748,12 +891,14 @@ func _spawn_slash_vfx() -> void:
 		return
 	host.add_child(slash)
 	var slash_offset := get_hand_r_slash_offset(_melee_dir, reach_mult)
+	if _use_inkcel and _melee_dir.y == 0.0:
+		slash_offset = Vector2(_melee_dir.x * INKCEL_SLASH_OFFSET.x, INKCEL_SLASH_OFFSET.y)
 	slash.setup(
 		global_position + slash_offset,
 		_melee_dir,
 		reach_mult,
 		tint_col,
-		str(wdef["slash_tex"]),
+		INKCEL_ATTACK_VFX if _use_inkcel else str(wdef["slash_tex"]),
 		_melee_combo_step == 1,
 		_melee_is_charged,
 		self,
@@ -773,6 +918,9 @@ func _spawn_slash_vfx_trail(slash_offset: Vector2, reach_mult: float) -> void:
 		vfx_id = "weapon_axe_thermal_cleave"
 	elif GameState.equipped_weapon == "hammer":
 		vfx_id = "weapon_hammer_bell_quake"
+	elif _use_inkcel:
+		# 잉크 참격 시트가 궤적까지 그리므로 픽셀 궤적을 겹치지 않습니다.
+		return
 	PixelFxPlayer.spawn(host, vfx_id, global_position + slash_offset, reach_mult, 0.24)
 
 
@@ -877,7 +1025,7 @@ func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
 
 	if input_locked:
-		_focus_timer = 0.0
+		_cancel_focus(true)
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 		if not is_on_floor():
 			velocity.y = minf(MAX_FALL_SPEED, velocity.y + GRAVITY * delta)
@@ -907,18 +1055,21 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("shoot"):
 		_resonance_holding = true
 		_resonance_hold_timer = 0.0
-	if _resonance_holding and Input.is_action_pressed("shoot"):
-		_resonance_hold_timer += delta
-	if _resonance_holding and Input.is_action_just_released("shoot"):
-		if _resonance_hold_timer < RESONANCE_HOLD_THRESHOLD:
-			cast_resonance_spell()
-		_resonance_holding = false
-		_resonance_hold_timer = 0.0
+	if _resonance_holding:
+		if Input.is_action_pressed("shoot"):
+			_resonance_hold_timer += delta
+		else:
+			# just_released 신호는 한 프레임 어긋나거나 놓칠 수 있어, "안 눌림" 자체를 해제로 처리합니다.
+			if _resonance_hold_timer < RESONANCE_HOLD_THRESHOLD:
+				cast_resonance_spell()
+			_resonance_holding = false
+			_resonance_hold_timer = 0.0
 
 	# Focus Heal (F key OR holding C/K >= 0.22s while grounded)
 	var focus_req := get_focus_duration()
 	var holding_focus := Input.is_action_pressed("focus_heal") or (_resonance_holding and _resonance_hold_timer >= RESONANCE_HOLD_THRESHOLD)
-	if holding_focus and is_on_floor() and _dash_timer <= 0.0 and GameState.hp < GameState.max_hp and GameState.energy >= FOCUS_ENERGY_COST:
+	var is_busy := _dash_timer > 0.0 or _melee_startup_timer > 0.0 or _melee_active_timer > 0.0 or _hurt_anim_timer > 0.0
+	if holding_focus and is_on_floor() and not is_busy and GameState.hp < GameState.max_hp and GameState.energy >= FOCUS_ENERGY_COST:
 		_focus_timer += delta
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 		if _focus_timer >= focus_req:
@@ -934,9 +1085,7 @@ func _physics_process(delta: float) -> void:
 
 	# Bench Rest (press Up or E near Deep-Sea Bench)
 	if _near_bench and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("swap_weapon_next")) and is_on_floor():
-		GameState.rest_at_bench(_bench_room_id)
-		HitFeel.trigger_shake(1.5, 0.08)
-		bench_interact_requested.emit(_bench_room_id)
+		_request_bench_rest()
 
 	# Whale Resonance Sonar (Q key -> reveal truth murals & cracked walls)
 	if Input.is_action_just_pressed("swap_weapon_prev"):
@@ -950,6 +1099,7 @@ func _physics_process(delta: float) -> void:
 		_dash_ghost_timer = 0.0
 		_dash_ghost_count = 0
 		_is_gliding = false
+		_cancel_focus()
 		velocity = Vector2(facing * DASH_SPEED, 0.0)
 		_juice.trigger_squash(1.26, 0.78, 14.0)
 		_juice.trigger_tilt(float(facing) * deg_to_rad(7.0), 16.0)
@@ -1028,6 +1178,7 @@ func _physics_process(delta: float) -> void:
 	if _melee_active_timer > 0.0:
 		_check_melee_hits()
 
+	_apply_corner_correction(delta)
 	move_and_slide()
 
 	# Footstep cadence on floor
@@ -1054,6 +1205,37 @@ func _physics_process(delta: float) -> void:
 
 	_update_visuals(delta)
 	queue_redraw()
+
+
+## 집중 회복을 취소합니다. 짧게 누르는 중인 주문 입력은 살려 두고,
+## clear_pending_tap이 true(피격·입력 잠금)일 때만 그 입력까지 지웁니다.
+func _cancel_focus(clear_pending_tap: bool = false) -> void:
+	_focus_timer = 0.0
+	if clear_pending_tap or _resonance_hold_timer >= RESONANCE_HOLD_THRESHOLD:
+		_resonance_holding = false
+		_resonance_hold_timer = 0.0
+
+
+## 코너 보정: 상승 중 머리 모서리만 천장에 살짝 걸리면 옆으로 몇 px 비켜 통과시킵니다.
+## 속도는 바꾸지 않으므로 점프 높이는 그대로입니다.
+func _apply_corner_correction(delta: float) -> void:
+	if velocity.y >= 0.0 or _dash_timer > 0.0:
+		return
+	var rise := Vector2(0.0, velocity.y * delta)
+	var hit := KinematicCollision2D.new()
+	# 아래를 향한 면(천장)에 부딪힐 때만 보정하고, 옆 벽에 스친 경우는 제외합니다.
+	if not test_move(global_transform, rise, hit) or hit.get_normal().y < 0.7:
+		return
+	# 물리 안전 여백 때문에 겹친 길이보다 1px 더 비켜야 통과하므로 끝값에 1px을 더합니다.
+	for px in range(1, CORNER_CORRECTION_PX + 2):
+		for dir: float in [-1.0, 1.0]:
+			# 플레이어가 움직이는 방향과 반대로는 밀지 않습니다.
+			if velocity.x * dir < 0.0:
+				continue
+			var shift := Vector2(dir * float(px), 0.0)
+			if not test_move(global_transform, shift) and not test_move(global_transform.translated(shift), rise):
+				global_position += shift
+				return
 
 
 func try_air_leap() -> bool:
@@ -1116,8 +1298,11 @@ func try_wall_jump(wall_normal_x: float) -> bool:
 
 
 func _tick_timers(delta: float) -> void:
-	_coyote_timer = maxf(0.0, _coyote_timer - delta)
-	_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
+	# 대시(0.15초) 중에는 점프할 수 없으므로 코요테·점프 버퍼(각 0.10초)를 멈춰 둡니다.
+	# 절벽 끝에서 대시하다 누른 점프가 사라지지 않고 대시 직후 나갑니다.
+	if _dash_timer <= 0.0:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 	_air_leap_vfx_timer = maxf(0.0, _air_leap_vfx_timer - delta)
 	_wall_jump_lock_timer = maxf(0.0, _wall_jump_lock_timer - delta)
 	_wall_jump_vfx_timer = maxf(0.0, _wall_jump_vfx_timer - delta)
@@ -1169,6 +1354,7 @@ func _start_melee(forced_dir: Vector2 = Vector2.ZERO, is_charged: bool = false) 
 		_melee_combo_step = 1 - _melee_combo_step
 	else:
 		_melee_combo_step = 0
+	_cancel_focus()
 	_melee_is_charged = is_charged
 	_melee_combo_window_timer = MELEE_COMBO_WINDOW
 	_melee_cd_timer = get_melee_cooldown()
@@ -1260,6 +1446,7 @@ func _check_melee_hits() -> void:
 			if is_pogo:
 				_apply_pogo_rebound()
 				HitFeel.trigger_shake(3.0, 0.09, Vector2(0.0, -3.5))
+				HitFeel.trigger_hitstop(POGO_HITSTOP_MS, 80)  # 가시·기둥 포고와 같은 손맛
 			else:
 				velocity.x -= _melee_dir.x * 110.0 * kb_mult
 				HitFeel.trigger_shake(2.5 * kb_mult, 0.06, -_melee_dir * (2.5 * kb_mult))
@@ -1334,7 +1521,7 @@ func apply_player_damage(amount: int) -> bool:
 	_invuln_timer = get_invuln_duration()
 	_hit_flash_timer = 0.12
 	_hurt_anim_timer = HURT_ANIM_DURATION
-	_focus_timer = 0.0
+	_cancel_focus(true)
 	var died := GameState.take_damage(amount)
 	if died:
 		is_dead = true
@@ -1354,13 +1541,30 @@ func apply_player_damage(amount: int) -> bool:
 
 func set_near_bench(flag: bool, room_id: String = "") -> void:
 	_near_bench = flag
-	if flag:
-		_bench_room_id = room_id
+	# 벤치에서 멀어지면 이전 방 ID가 남지 않도록 비웁니다.
+	_bench_room_id = room_id if flag else ""
+
+
+## 벤치에 앉기를 요청합니다. 회복·저장은 벤치 창을 여는 쪽(방)이 한 번만 처리합니다.
+func _request_bench_rest() -> void:
+	if bench_interact_requested.get_connections().size() > 0:
+		var was_paused := get_tree().paused
+		bench_interact_requested.emit(_bench_room_id)
+		# 방은 벤치 창을 실제로 열었을 때만 게임을 일시정지합니다.
+		# 다른 창 때문에 거절되면 일시정지로 바뀌지 않으므로 흔들림도 내지 않습니다.
+		if get_tree().paused and not was_paused:
+			HitFeel.trigger_shake(1.5, 0.08)
+		return
+	# 듣는 방이 없을 때(단독 Player 테스트·시험장)만 직접 회복·저장합니다.
+	GameState.rest_at_bench(_bench_room_id)
+	HitFeel.trigger_shake(1.5, 0.08)
 
 
 func _draw() -> void:
 	# Body is rendered by AnimatedSprite2D + ChestCore; _draw() only renders lightweight combat/ability cues.
 	if is_dead:
+		if _use_inkcel:
+			draw_set_transform(INKCEL_CUE_CENTER)
 		# 4 chest-core fracture crack lines on death
 		var core := Vector2(0.0, 2.0)
 		var cracks: Array[Vector2] = [
@@ -1374,9 +1578,16 @@ func _draw() -> void:
 		draw_circle(core, 4.5, Color(1.0, 1.0, 1.0, 0.90))
 		return
 
+	# 잉크·셀 몸은 예전보다 커서, 몸에 두르는 신호는 몸 한가운데로 옮기고 키워서 그립니다.
+	var cue_origin := INKCEL_CUE_CENTER if _use_inkcel else Vector2.ZERO
+	var cue_scale := Vector2.ONE * (INKCEL_CUE_SCALE if _use_inkcel else 1.0)
+
 	# Echo Shot ready halo
+	draw_set_transform(cue_origin, 0.0, cue_scale)
 	if _echo_shot_timer > 0.0:
 		draw_arc(Vector2(0, -2), 20.0, 0.0, TAU, 20, Color(0.96, 0.92, 0.65, 0.55), 1.6, true)
+
+	draw_set_transform(Vector2.ZERO)
 
 	# Pulse Echo wall-jump echo arc
 	if _wall_jump_vfx_timer > 0.0:
@@ -1384,6 +1595,8 @@ func _draw() -> void:
 		var wr := lerpf(12.0, 48.0, wp)
 		var base_a := 0.0 if _wall_jump_vfx_dir > 0.0 else PI
 		draw_arc(Vector2(-_wall_jump_vfx_dir * 12.0, 0), wr, base_a - 1.2, base_a + 1.2, 18, Color(0.612, 0.969, 1.0, 0.88 * (1.0 - wp)), 2.2, true)
+
+	draw_set_transform(cue_origin, 0.0, cue_scale)
 
 	# Focus Heal progress ring
 	if _focus_timer > 0.0:
@@ -1402,12 +1615,17 @@ func _draw() -> void:
 		var rp := clampf(1.0 - (_idle_variant_timer / 0.90), 0.0, 1.0)
 		draw_arc(Vector2(0, -6), 12.0 + rp * 18.0, 0.0, TAU, 24, Color(0.42, 0.90, 0.96, 0.65 * (1.0 - rp)), 1.5, true)
 
+	draw_set_transform(Vector2.ZERO)
+
 	# Muzzle flash
 	if _muzzle_flash_timer > 0.0:
 		draw_circle(Vector2(facing * 20.0, -4.0), 8.0, Color(0.75, 0.98, 1.0, 0.85))
 
 	# Jellyfish Glide bioluminescent rounded pixel bell canopy (Button 1 airborne hold after Pelagia)
 	if _is_gliding:
+		if _use_inkcel:
+			# 갓 아래쪽(기존 y=-36)이 머리 꼭대기에 걸치도록 맞춥니다.
+			draw_set_transform(Vector2(0.0, -18.0), 0.0, cue_scale)
 		var ink := Color("040608")
 		var deep := Color("2E9A9E")
 		var rim := Color("54E8D0")
@@ -1451,10 +1669,14 @@ func _draw() -> void:
 				draw_rect(Rect2(tx + sway - 1.0, py, 3.0, 2.0), ink)
 				draw_rect(Rect2(tx + sway, py, 1.0, 2.0), rim if seg < 2 else hi)
 
+	draw_set_transform(cue_origin, 0.0, cue_scale)
+
 	# Charge Strike ready golden aura (0.65s hold on X/J)
 	if _charge_ready:
 		var cp := 1.0 + sin(_bob_time * 18.0) * 0.12
 		draw_arc(Vector2(float(facing) * 10.0, -4.0), 14.0 * cp, 0.0, TAU, 16, Color("FFD27D"), 2.0, false)
+
+	draw_set_transform(Vector2.ZERO)
 
 	# Whale Geyser 2-stage vertical cyan resonance pillar (C/K + Up)
 	if _geyser_vfx_timer > 0.0:

@@ -1,11 +1,12 @@
 extends CharacterBody2D
 
-## New Enemy 1: High-speed linear charger ("재촉하는 생각" / "스쳐 가는 수치").
-## HP 42, detect 340px -> 0.45s straight beam telegraph -> 440 px/s dash (0.40s) -> 0.70s cooldown.
+## 새 적 1: 한 줄로 빠르게 돌진하는 적 ("재촉하는 생각" / "스쳐 가는 수치").
+## 체력 42, 340px 안에서 발견 -> 0.65초 직선 빛줄기 예고 -> 초속 440px 돌진(0.40초) -> 0.70초 쉬기.
+## 예고 시간은 가독성 원칙(0.6~1.0초)을 지킨다.
 
 const MAX_HP := 42.0
 const DETECT_RANGE := 340.0
-const TELEGRAPH_TIME := 0.45
+const TELEGRAPH_TIME := 0.65
 const DASH_SPEED := 440.0
 const DASH_TIME := 0.40
 const WAIT_TIME := 0.70

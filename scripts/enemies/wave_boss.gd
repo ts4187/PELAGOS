@@ -16,7 +16,12 @@ var boss_name: String = ""
 var hp: float = 520.0
 var phase: int = 1
 var is_defeated: bool = false
-var cinematic_paused: bool = false
+var cinematic_paused: bool = false:
+	set(value):
+		if cinematic_paused == value:
+			return
+		cinematic_paused = value
+		_set_intro_hit_guard(value)
 
 const NAUTILARCH_SHEET_PATH := "res://assets/sprites/bosses_gothic/boss_nautilarch_sheet.png"
 const NAUTILARCH_FRAME_SIZE := 256
@@ -29,12 +34,31 @@ const ATTACK_ANIM_DURATION := 0.42
 const HIT_FLASH_DURATION := 0.09
 const BOSS_BASE_OFFSET := Vector2(0.0, -10.0)
 
+# 부채꼴 공격: 예고 그림과 실제 탄환이 같은 값을 써서 항상 같은 방향을 가리킵니다.
+const FAN_TELEGRAPH_TIME := 0.60
+const FAN_BULLET_COUNT := 7
+const FAN_HALF_ANGLE := 0.52
+const FAN_ORIGIN := Vector2(-70.0, -30.0)
+# 예고 섬광 위치: 보스 그림에 가리지 않도록 발사점보다 왼쪽(가운데 탄환이 지나는 길 위)에 둡니다.
+const FAN_GLINT_POS := Vector2(-96.0, -30.0)
+
+# 공격별 효과음 (모두 AudioManager에 이미 등록된 ID)
+const ATTACK_SFX := {
+	"fan": "wpn_great_swing",
+	"double_fan": "wpn_great_swing",
+	"double_fan_followup": "wpn_great_swing",
+	"lane": "dash_wave",
+	"dual_lane": "dash_wave",
+	"aim": "lantern_shot",
+	"crest": "land_heavy",
+}
+
 var _pattern_index: int = 0
 var _last_pattern_id: int = -1
 var _pattern_timer: float = 1.5
 var _phase_stagger_timer: float = 0.0
 var _followup_fan_timer: float = 0.0
-var _telegraph_kind: String = ""  # "lane", "dual_lane", "aim", "crest"
+var _telegraph_kind: String = ""  # "fan", "double_fan", "lane", "dual_lane", "aim", "crest"
 var _telegraph_timer: float = 0.0
 var _telegraph_duration: float = 0.85
 var _attack_anim_timer: float = 0.0
@@ -47,6 +71,7 @@ var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
 var _boss_sprite: Sprite2D = null
 var _juice: AnimationJuice = AnimationJuice.new()
+var _layer_before_intro: int = 0
 
 
 func _is_pelagos_context() -> bool:
@@ -185,6 +210,7 @@ func _physics_process(delta: float) -> void:
 		_followup_fan_timer -= delta
 		if _followup_fan_timer <= 0.0:
 			_attack_anim_timer = ATTACK_ANIM_DURATION
+			_announce_attack("double_fan_followup")
 			_fire_fan_spread(6, 300.0, 0.07)
 
 	if _telegraph_timer > 0.0:
@@ -238,8 +264,8 @@ func _run_next_pattern() -> void:
 	if phase == 1:
 		match p:
 			0:
-				_attack_anim_timer = ATTACK_ANIM_DURATION
-				_fire_fan_spread(7, 280.0, 0.0)
+				# 부채꼴: 즉시 쏘지 않고 0.60초 예고 후 발사
+				_start_fan_telegraph("fan")
 				_pattern_timer = 1.9
 			1:
 				_telegraph_kind = "lane"
@@ -258,10 +284,8 @@ func _run_next_pattern() -> void:
 	else:
 		match p:
 			0:
-				# double_fan: 7 bullets + 0.45s later staggered 6 bullets at 300 px/s
-				_attack_anim_timer = ATTACK_ANIM_DURATION
-				_fire_fan_spread(7, 300.0, 0.0)
-				_followup_fan_timer = 0.45
+				# 이중 부채꼴: 0.60초 예고 → 7발 → 0.45초 뒤 엇갈린 6발 (300px/s)
+				_start_fan_telegraph("double_fan")
 				_pattern_timer = 1.75
 			1:
 				# dual_lane_surge: 0.85s dual horizontal light-beam telegraph
@@ -282,10 +306,32 @@ func _run_next_pattern() -> void:
 				_pattern_timer = 1.85
 
 
+func _start_fan_telegraph(kind: String) -> void:
+	_telegraph_kind = kind
+	_telegraph_duration = FAN_TELEGRAPH_TIME
+	_telegraph_timer = FAN_TELEGRAPH_TIME
+	_telegraph_ys.clear()
+
+
+## 공격이 실제로 나가는 순간을 방 연출(시그널)과 효과음에 알립니다.
+func _announce_attack(kind: String) -> void:
+	if not ATTACK_SFX.has(kind):
+		return
+	boss_attack_fired.emit(kind)
+	# play_sfx()는 AudioManager가 없으면 조용히 넘어갑니다.
+	GothicEnemyVisual.play_sfx(ATTACK_SFX[kind], 0.05, -2.0)
+
+
 func _execute_telegraphed_attack() -> void:
 	_attack_anim_timer = ATTACK_ANIM_DURATION
 	_juice.trigger_squash(1.18, 0.84, 14.0)
+	_announce_attack(_telegraph_kind)
 	match _telegraph_kind:
+		"fan":
+			_fire_fan_spread(FAN_BULLET_COUNT, 280.0, 0.0)
+		"double_fan":
+			_fire_fan_spread(FAN_BULLET_COUNT, 300.0, 0.0)
+			_followup_fan_timer = 0.45
 		"lane":
 			HitFeel.trigger_shake(8.0, 0.22)
 			HitFeel.trigger_hitstop(45, 140)
@@ -312,9 +358,9 @@ func _execute_telegraphed_attack() -> void:
 func _fire_fan_spread(count: int, speed: float, angle_shift: float) -> void:
 	var base_angle := PI + angle_shift
 	for i in range(count):
-		var offset := lerpf(-0.52, 0.52, float(i) / float(maxi(1, count - 1)))
+		var offset := lerpf(-FAN_HALF_ANGLE, FAN_HALF_ANGLE, float(i) / float(maxi(1, count - 1)))
 		var dir := Vector2.from_angle(base_angle + offset)
-		BulletPool.spawn(global_position + Vector2(-70.0, -30.0), dir * speed, 1.0, 8.0, Color(0.980, 0.439, 0.400, 1.0), false)
+		BulletPool.spawn(global_position + FAN_ORIGIN, dir * speed, 1.0, 8.0, Color(0.980, 0.439, 0.400, 1.0), false)
 
 
 func _fire_lane_surge(target_y: float, count: int, speed: float) -> void:
@@ -339,6 +385,18 @@ func _compute_aim_dir() -> Vector2:
 
 func _get_player() -> Node2D:
 	return get_node_or_null(player_path) as Node2D
+
+
+## 등장 연출 무적: 연출 중에는 피격 판정(충돌 레이어)을 꺼서 탄환·근접 공격이 닿지 않게 합니다.
+## 연출이 끝나거나 건너뛰면 BossCinematic이 cinematic_paused를 풀고, 이때 원래 레이어로 돌아옵니다.
+func _set_intro_hit_guard(active: bool) -> void:
+	if is_defeated:
+		return  # 쓰러진 보스의 판정은 다시 켜지 않습니다.
+	if active:
+		_layer_before_intro = collision_layer
+		collision_layer = 0
+	else:
+		collision_layer = _layer_before_intro
 
 
 func apply_damage(amount: float, is_heavy: bool) -> void:
@@ -443,8 +501,24 @@ func _update_vfx(delta: float) -> void:
 			_shards.remove_at(i)
 
 
+## 부채꼴 예고: 탄환 7발이 지나갈 길을 불투명한 정수 픽셀 점선으로 미리 보여 줍니다.
+## 시간이 갈수록 점선이 길어지고, 양 끝 경계선(±0.52rad)은 더 굵게 그려 안전지대를 알 수 있습니다.
+func _draw_fan_telegraph(p: float) -> void:
+	var reach := lerpf(200.0, 560.0, p)
+	for i in range(FAN_BULLET_COUNT):
+		var is_edge := i == 0 or i == FAN_BULLET_COUNT - 1
+		var px := 3.0 if is_edge else 2.0
+		var col := Color.WHITE if p >= 0.65 else (Color("FA7066") if is_edge else Color("FFE4A8"))
+		var dir := Vector2.from_angle(PI + lerpf(-FAN_HALF_ANGLE, FAN_HALF_ANGLE, float(i) / float(FAN_BULLET_COUNT - 1)))
+		var dist := 24.0
+		while dist < reach:
+			draw_rect(Rect2((FAN_ORIGIN + dir * dist).round(), Vector2(px, px)), col)
+			dist += 10.0
+	GothicEnemyVisual.draw_cross_glint(self, FAN_GLINT_POS, p)
+
+
 func _draw() -> void:
-	# Attack telegraphs (0.65s..0.85s translucent light-beam / laser)
+	# 공격 예고 (0.60~0.85초: 부채꼴 점선 / 조준선 / 빛줄기)
 	if _telegraph_timer > 0.0 and not is_defeated:
 		var p := 1.0 - (_telegraph_timer / maxf(0.01, _telegraph_duration))
 		if _telegraph_kind == "aim":
@@ -452,6 +526,8 @@ func _draw() -> void:
 			var end_pt := origin + _aim_dir * 980.0
 			draw_line(origin, end_pt, Color(0.980, 0.439, 0.400, 0.30 + 0.55 * p), 3.0, true)
 			draw_line(origin, end_pt, Color(1.0, 1.0, 1.0, 0.55 + 0.40 * p), 1.2, true)
+		elif _telegraph_kind == "fan" or _telegraph_kind == "double_fan":
+			_draw_fan_telegraph(p)
 		else:
 			var is_coral := _telegraph_kind == "crest"
 			for ty in _telegraph_ys:

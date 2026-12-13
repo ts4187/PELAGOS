@@ -1,13 +1,13 @@
 extends CharacterBody2D
 
 ## Chapter 1 Enemy 1: "피로의 그림자" (Fatigue Shadow)
-## Ground melee rusher: HP 48, patrol 95 px/s, detect 260px -> 0.40s telegraph -> 0.35s rush at 220 px/s.
+## 지상 돌진형 근접 적: 체력 48, 순찰 95px/s, 260px 안에서 감지 → 0.60초 예고 → 220px/s로 0.35초 돌진.
 
 const MAX_HP := 48.0
 const PATROL_SPEED := 95.0
 const RUSH_SPEED := 220.0
 const DETECT_RANGE := 260.0
-const TELEGRAPH_TIME := 0.55
+const TELEGRAPH_TIME := 0.60  # 공격 예고 최소 기준 0.6초
 const RUSH_TIME := 0.35
 const RECOVER_TIME := 0.45
 const GRAVITY := 1480.0
