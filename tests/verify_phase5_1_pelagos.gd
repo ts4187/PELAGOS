@@ -3,7 +3,7 @@ extends SceneTree
 ## Phase 5-1 PELAGOS Headless Verification Suite:
 ## - data/story/pelagos_lore_ko.json loads & contains Zones 1-3 names, depth, tablet inscriptions, seal quotes
 ## - WeaponData 5 weapons, 3 lanterns, 3 cloaks aligned to PELAGOS deep-sea relics while preserving balance
-## - TitleScreen displays PELAGOS (펠라고스) with integer 4x hero scale (no fractional 2.4 mixel)
+## - TitleScreen displays PELAGOS (펠라고스) with 2D ink-cel illustration (title_pelagos_bg.png, Linear, scale=1.0)
 ## - ch01_01 loads with GlassTablet, BASE_CAMERA_ZOOM == Vector2(4.0, 4.0), non-blocking AreaBanner, zero filter_linear_mipmap
 ## - ch02_01 loads with RivalCoralia NPC/encounter and proximity dialogue trigger
 ## - BossCinematic.play_seal_vision() displays 4x NEAREST seal_vision_whale.png and restores player control on skip
@@ -62,7 +62,7 @@ func _run() -> void:
 	_check(str(WeaponData.get_lantern("glass_lantern").get("name", "")) == "심해 황동 등불", "WeaponData lantern renamed to 심해 황동 등불")
 	_check(str(WeaponData.get_cloak("wet_robe").get("name", "")) == "고래뼈 순례복", "WeaponData cloak renamed to 고래뼈 순례복")
 
-	# 3. TitleScreen PELAGOS + integer hero scale + no lantern + display/window/stretch/aspect == keep
+	# 3. TitleScreen PELAGOS + Phase 7-1 Day 3 2D 잉크·셀 타이틀 일러스트 검증 + 구 픽셀 타이틀 주인공/물그림자/등불 미노출
 	_check(str(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "keep", "project.godot window/stretch/aspect == 'keep' (no cropping)")
 	var title_scene := load("res://scenes/ui/TitleScreen.tscn") as PackedScene
 	var title := title_scene.instantiate()
@@ -70,11 +70,21 @@ func _run() -> void:
 	await process_frame
 	var t_lbl := title.get_node_or_null("UiLayer/Root/TitleLabel") as Label
 	var sub_lbl := title.get_node_or_null("UiLayer/Root/SubtitleLabel") as Label
-	var hero_cloak := title.get_node_or_null("TitleHeroCloak") as Sprite2D
+	var title_bg := title.get_node_or_null("GothicTitleBg") as Sprite2D
 	_check(t_lbl != null and t_lbl.text.contains("PELAGOS"), "TitleScreen displays PELAGOS main title")
 	_check(sub_lbl != null and sub_lbl.text == "펠라고스", "TitleScreen displays Korean subtitle 펠라고스")
-	var scale_ok := hero_cloak != null and is_equal_approx(hero_cloak.scale.x, roundf(hero_cloak.scale.x)) and hero_cloak.scale == Vector2(4.0, 4.0)
-	_check(scale_ok, "TitleScreen hero scale is strictly integer Vector2(4, 4) (zero 2.4 mixel)")
+	var ink_bg_ok := (
+		title_bg != null
+		and title_bg.texture != null
+		and title_bg.texture.resource_path.ends_with("title_pelagos_bg.png")
+		and title_bg.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR
+		and title_bg.scale == Vector2.ONE
+	)
+	_check(ink_bg_ok, "TitleScreen uses 2D ink-cel title_pelagos_bg.png (Linear, scale=1.0)")
+	_check(
+		title.get_node_or_null("TitleHeroCloak") == null and title.get_node_or_null("TitleHeroMirror") == null,
+		"TitleScreen omits legacy pixel TitleHeroCloak and TitleHeroMirror"
+	)
 	_check(title.get_node_or_null("TitleHeroLantern") == null, "TitleScreen removes left-hand TitleHeroLantern")
 	title.queue_free()
 	await process_frame
