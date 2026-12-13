@@ -16,7 +16,12 @@ var boss_name: String = ""
 var hp: float = 520.0
 var phase: int = 1
 var is_defeated: bool = false
-var cinematic_paused: bool = false
+var cinematic_paused: bool = false:
+	set(value):
+		if cinematic_paused == value:
+			return
+		cinematic_paused = value
+		_set_intro_hit_guard(value)
 
 const NAUTILARCH_SHEET_PATH := "res://assets/sprites/bosses_gothic/boss_nautilarch_sheet.png"
 const NAUTILARCH_FRAME_SIZE := 256
@@ -34,6 +39,8 @@ const FAN_TELEGRAPH_TIME := 0.60
 const FAN_BULLET_COUNT := 7
 const FAN_HALF_ANGLE := 0.52
 const FAN_ORIGIN := Vector2(-70.0, -30.0)
+# 예고 섬광 위치: 보스 그림에 가리지 않도록 발사점보다 왼쪽(가운데 탄환이 지나는 길 위)에 둡니다.
+const FAN_GLINT_POS := Vector2(-96.0, -30.0)
 
 # 공격별 효과음 (모두 AudioManager에 이미 등록된 ID)
 const ATTACK_SFX := {
@@ -64,6 +71,7 @@ var _ripples: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
 var _boss_sprite: Sprite2D = null
 var _juice: AnimationJuice = AnimationJuice.new()
+var _layer_before_intro: int = 0
 
 
 func _is_pelagos_context() -> bool:
@@ -379,6 +387,18 @@ func _get_player() -> Node2D:
 	return get_node_or_null(player_path) as Node2D
 
 
+## 등장 연출 무적: 연출 중에는 피격 판정(충돌 레이어)을 꺼서 탄환·근접 공격이 닿지 않게 합니다.
+## 연출이 끝나거나 건너뛰면 BossCinematic이 cinematic_paused를 풀고, 이때 원래 레이어로 돌아옵니다.
+func _set_intro_hit_guard(active: bool) -> void:
+	if is_defeated:
+		return  # 쓰러진 보스의 판정은 다시 켜지 않습니다.
+	if active:
+		_layer_before_intro = collision_layer
+		collision_layer = 0
+	else:
+		collision_layer = _layer_before_intro
+
+
 func apply_damage(amount: float, is_heavy: bool) -> void:
 	if is_defeated:
 		return
@@ -494,7 +514,7 @@ func _draw_fan_telegraph(p: float) -> void:
 		while dist < reach:
 			draw_rect(Rect2((FAN_ORIGIN + dir * dist).round(), Vector2(px, px)), col)
 			dist += 10.0
-	GothicEnemyVisual.draw_cross_glint(self, FAN_ORIGIN, p)
+	GothicEnemyVisual.draw_cross_glint(self, FAN_GLINT_POS, p)
 
 
 func _draw() -> void:

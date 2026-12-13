@@ -944,9 +944,7 @@ func _physics_process(delta: float) -> void:
 
 	# Bench Rest (press Up or E near Deep-Sea Bench)
 	if _near_bench and (Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("swap_weapon_next")) and is_on_floor():
-		GameState.rest_at_bench(_bench_room_id)
-		HitFeel.trigger_shake(1.5, 0.08)
-		bench_interact_requested.emit(_bench_room_id)
+		_request_bench_rest()
 
 	# Whale Resonance Sonar (Q key -> reveal truth murals & cracked walls)
 	if Input.is_action_just_pressed("swap_weapon_prev"):
@@ -1402,8 +1400,23 @@ func apply_player_damage(amount: int) -> bool:
 
 func set_near_bench(flag: bool, room_id: String = "") -> void:
 	_near_bench = flag
-	if flag:
-		_bench_room_id = room_id
+	# 벤치에서 멀어지면 이전 방 ID가 남지 않도록 비웁니다.
+	_bench_room_id = room_id if flag else ""
+
+
+## 벤치에 앉기를 요청합니다. 회복·저장은 벤치 창을 여는 쪽(방)이 한 번만 처리합니다.
+func _request_bench_rest() -> void:
+	if bench_interact_requested.get_connections().size() > 0:
+		var was_paused := get_tree().paused
+		bench_interact_requested.emit(_bench_room_id)
+		# 방은 벤치 창을 실제로 열었을 때만 게임을 일시정지합니다.
+		# 다른 창 때문에 거절되면 일시정지로 바뀌지 않으므로 흔들림도 내지 않습니다.
+		if get_tree().paused and not was_paused:
+			HitFeel.trigger_shake(1.5, 0.08)
+		return
+	# 듣는 방이 없을 때(단독 Player 테스트·시험장)만 직접 회복·저장합니다.
+	GameState.rest_at_bench(_bench_room_id)
+	HitFeel.trigger_shake(1.5, 0.08)
 
 
 func _draw() -> void:
