@@ -210,7 +210,6 @@ func _process(delta: float) -> void:
 		_hero_mirror.region_rect = Rect2(idle_col * 64, 0, 64, 64)
 	if _hero_weapon:
 		_hero_weapon.region_rect = Rect2((idle_col % 2) * 64, 0, 64, 64)
-	queue_redraw()
 
 	if settings_overlay.is_open or RoomManager.is_transitioning():
 		return
@@ -227,6 +226,16 @@ func _process(delta: float) -> void:
 		_refresh_menu()
 	elif Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_accept"):
 		_activate_selected()
+
+
+## 메인 메뉴에서 ESC(pause)로 설정창을 연다.
+## 설정창이 닫힐 때 소비한 ESC는 여기까지 내려오지 않으므로, 닫히자마자 다시 열리지 않는다.
+func _unhandled_input(event: InputEvent) -> void:
+	if settings_overlay.is_open or RoomManager.is_transitioning() or _slot_mode:
+		return
+	if event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		settings_overlay.open_settings()
 
 
 func _process_slot_input() -> void:

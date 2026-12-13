@@ -151,6 +151,9 @@ func _adjust_current(dir: int) -> void:
 				idx = 1
 			idx = clampi(idx + dir, 0, 2)
 			HitFeel.shake_scale = scales[idx]
+			# 0%로 내리면 이미 남아 있던 흔들림도 즉시 멈춘다 (clear_shake가 없는 버전에서는 건너뜀)
+			if is_equal_approx(HitFeel.shake_scale, 0.0) and HitFeel.has_method("clear_shake"):
+				HitFeel.call("clear_shake")
 			HitFeel.shake_scale_changed.emit(HitFeel.shake_scale)
 		"vibration":
 			HitFeel.vibration_enabled = not HitFeel.vibration_enabled
@@ -180,6 +183,8 @@ func _activate_current() -> void:
 			close_settings()
 		"title":
 			is_open = false
+			# close_settings()를 거치지 않는 경로이므로 여기서 직접 설정을 저장한다
+			GameState.save_settings()
 			visible = false
 			overlay_closed.emit()
 			RoomManager.go_to_title()
