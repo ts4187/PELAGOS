@@ -1,18 +1,18 @@
 extends Camera2D
 class_name PelagosCamera
 
-## Frame-rate-independent PELAGOS camera rig (camera-systems skill):
-## - Strict integer 2x pixel grid zoom (Vector2(2.0, 2.0), 640x360 native viewport)
-## - Exponential smoothing: alpha = 1.0 - exp(-FOLLOW_RATE * dt)
-## - Box deadzone + eased horizontal look-ahead
-## - Room-bounds clamping, instant reset_smoothing_at(), and zero-shake accessibility guard
+## PELAGOS 프레임 독립 2D 잉크·셀 카메라 리그 (Phase 7-1 전환):
+## - 1280x720 네이티브 1.0x 기본 줌 (2D 잉크·셀 선화 선명도 유지)
+## - 지수 스무딩: alpha = 1.0 - exp(-FOLLOW_RATE * dt)
+## - 박스 데드존 + 감속 수평 룩어헤드
+## - 방 경계 클램프, 즉시 스냅(reset_smoothing), shake_scale=0% 완전 차단 가드
 
-const FIXED_ZOOM := Vector2(2.0, 2.0)
+const FIXED_ZOOM := Vector2(1.0, 1.0)
 const FOLLOW_RATE := 7.5
-const LOOK_AHEAD_DIST := 42.0
+const LOOK_AHEAD_DIST := 64.0
 const LOOK_AHEAD_RATE := 4.5
-const DEADZONE_HALF := Vector2(36.0, 22.0)
-const VERTICAL_LEAD := 8.0
+const DEADZONE_HALF := Vector2(54.0, 32.0)
+const VERTICAL_LEAD := 10.0
 
 var room_width_px: int = 1280
 var room_height_px: int = 720
@@ -41,14 +41,19 @@ func configure_room(p_room_width: int, p_room_height: int, p_bottom_limit: int) 
 
 
 func _get_clamped_pos(raw_pos: Vector2) -> Vector2:
-	var half_w := 640.0 / maxf(1.0, zoom.x)
-	var half_h := 360.0 / maxf(1.0, zoom.y)
-	var max_x := maxf(half_w, float(room_width_px) - half_w)
-	var max_y := maxf(half_h, float(bottom_limit_px) - half_h)
-	return Vector2(
-		clampf(raw_pos.x, half_w, max_x),
-		clampf(raw_pos.y, half_h, max_y)
-	)
+	var half_w := 640.0 / maxf(0.5, zoom.x)
+	var half_h := 360.0 / maxf(0.5, zoom.y)
+	var clamped_x: float
+	if float(room_width_px) <= half_w * 2.0:
+		clamped_x = float(room_width_px) * 0.5
+	else:
+		clamped_x = clampf(raw_pos.x, half_w, float(room_width_px) - half_w)
+	var clamped_y: float
+	if float(bottom_limit_px) <= half_h * 2.0:
+		clamped_y = float(bottom_limit_px) * 0.5
+	else:
+		clamped_y = clampf(raw_pos.y, half_h, float(bottom_limit_px) - half_h)
+	return Vector2(clamped_x, clamped_y)
 
 
 func snap_to_target(target_pos: Vector2, facing_dir: float = 1.0) -> void:
