@@ -306,7 +306,7 @@ func _build_inkcel_sprite_frames() -> SpriteFrames:
 		{"names": ["idle"], "path": INKCEL_IDLE, "frames": [0, 1, 2, 3], "fps": 6.0, "loop": true},
 		{"names": ["run"], "path": INKCEL_RUN, "frames": [0, 1, 2, 3, 4, 5], "fps": 11.0, "loop": true},
 		{"names": ["jump", "jump_rise"], "path": INKCEL_JUMP_FALL, "frames": [0, 1, 2], "fps": 10.0, "loop": false},
-		{"names": ["fall"], "path": INKCEL_JUMP_FALL, "frames": [3, 4, 5], "fps": 10.0, "loop": false},
+		{"names": ["fall"], "path": INKCEL_JUMP_FALL, "frames": [3, 4], "fps": 10.0, "loop": false},
 		{"names": ["land"], "path": INKCEL_JUMP_FALL, "frames": [5], "fps": 12.0, "loop": false},
 		{"names": ["attack", "melee_side", "melee_up", "melee_down"], "path": INKCEL_ATTACK, "frames": [0, 1, 2, 3, 4], "fps": 18.0, "loop": false},
 		{"names": ["hurt"], "path": INKCEL_HURT, "frames": [0, 1, 2, 3], "fps": 10.0, "loop": false},
