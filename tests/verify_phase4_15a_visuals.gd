@@ -66,10 +66,17 @@ func _run_suite() -> void:
 	_check(is_equal_approx(float(player.get("POGO_VELOCITY")), -380.0), "Phase 1 POGO_VELOCITY == -380.0 preserved")
 
 	var anim_sprite := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	var mirror_sprite := player.get_node_or_null("MirrorSprite") as Sprite2D
 	var chest_core := player.get_node_or_null("ChestCore") as Sprite2D
 	var wall_p := player.get_node_or_null("WallSlideParticles") as CPUParticles2D
 	var focus_p := player.get_node_or_null("FocusParticles") as CPUParticles2D
-	_check(anim_sprite != null and anim_sprite.position == Vector2(0, -8), "Player has AnimatedSprite2D at (0,-8)")
+	# Phase 7-1: 2D 잉크·셀 주인공 모드(feet_y=176 접지 오차 0px -> position=(0,-62), Linear 필터, 구 MirrorSprite 숨김)
+	var use_inkcel := bool(player.get("_use_inkcel"))
+	_check(
+		use_inkcel and anim_sprite != null and anim_sprite.position == Vector2(0, -62) and anim_sprite.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+		"Player has 2D ink-cel AnimatedSprite2D at (0,-62) with Linear filter"
+	)
+	_check(mirror_sprite != null and not mirror_sprite.visible, "Player hides legacy pixel MirrorSprite in 2D ink-cel mode")
 	_check(chest_core != null and chest_core.texture != null, "Player has ChestCore Sprite2D with soft_particle texture")
 	_check(wall_p != null and focus_p != null, "Player has WallSlideParticles and FocusParticles")
 

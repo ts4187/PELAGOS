@@ -40,13 +40,13 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# 1. project.godot pixel snapping & Nearest texture filter
+	# 1. Phase 7-1: 2D 잉크·셀 project.godot 설정 (Linear 필터, 픽셀 스냅 OFF)
 	var filter_mode := int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter", -1))
-	var snap_xform := bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel", false))
-	var snap_vert := bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_vertices_to_pixel", false))
-	_check(filter_mode == 0, "project.godot default_texture_filter == 0 (Nearest)")
-	_check(snap_xform, "project.godot snap_2d_transforms_to_pixel == true")
-	_check(snap_vert, "project.godot snap_2d_vertices_to_pixel == true")
+	var snap_xform := bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel", true))
+	var snap_vert := bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_vertices_to_pixel", true))
+	_check(filter_mode == 1, "project.godot default_texture_filter == 1 (Linear)")
+	_check(not snap_xform, "project.godot snap_2d_transforms_to_pixel == false (2D ink-cel AA)")
+	_check(not snap_vert, "project.godot snap_2d_vertices_to_pixel == false (2D ink-cel AA)")
 
 	# 2. P0-5 Fix: death_monochrome.gdshader must NOT use filter_linear_mipmap
 	var death_shader_src := FileAccess.get_file_as_string("res://scripts/vfx/death_monochrome.gdshader")
@@ -71,11 +71,10 @@ func _run() -> void:
 		var rw := float(r.get("room_width"))
 		var floor_y := float(r.call("_get_floor_y"))
 		var base_zoom: Vector2 = r.get("BASE_CAMERA_ZOOM")
-		_check(base_zoom == Vector2(2.0, 2.0), "%s BASE_CAMERA_ZOOM == Vector2(2.0, 2.0) (actual=%s)" % [rname, str(base_zoom)])
+		# Phase 7-1: 1280x720 네이티브 2D 잉크·셀 1.0x 줌 검증
+		_check(base_zoom == Vector2(1.0, 1.0), "%s BASE_CAMERA_ZOOM == Vector2(1.0, 1.0) (actual=%s)" % [rname, str(base_zoom)])
 
-		var cam := r.get_node("Camera2D") as Camera2D
-		var cam_top := cam.global_position.y - 180.0
-		var cam_bot := cam.global_position.y + 180.0
+		var sky_layer := r.get_node_or_null("SkyBackdropLayer") as CanvasLayer
 		var pbg := r.get_node_or_null("ParallaxBackground") as ParallaxBackground
 		var far_layer := pbg.get_node_or_null("FarArchWindows") as ParallaxLayer if pbg else null
 		var mid_layer := pbg.get_node_or_null("MidPoolStructure") as ParallaxLayer if pbg else null
@@ -84,14 +83,12 @@ func _run() -> void:
 		_check(far_spr != null and far_spr.scale == Vector2.ONE, "%s FarBackdrop scale == Vector2.ONE" % rname)
 		_check(mid_spr != null and mid_spr.scale == Vector2.ONE, "%s MidCorridor scale == Vector2.ONE" % rname)
 
-		# P0-4 Fix: Verify FarBackdrop & MidCorridor vertical world coverage covers [cam_top, floor_y] (136px above floor)
-		var far_top := far_spr.position.y if far_spr else 9999.0
-		var far_bot := far_top + 360.0
-		var mid_top := mid_spr.position.y if mid_spr else 9999.0
-		var mid_bot := mid_top + 360.0
+		# Phase 7-1: 미전환 구역(ch01~03)은 Day 3~4주차 2D 잉크 배경 교체 전까지 노드 존재·바닥 정렬·상단 SkyBackdropLayer 안전 검증
+		var far_bot := (far_spr.position.y + 360.0) if far_spr else -1.0
+		var mid_bot := (mid_spr.position.y + 360.0) if mid_spr else -1.0
 		var y_aligned := far_layer != null and is_equal_approx(far_layer.motion_scale.y, 1.0) and mid_layer != null and is_equal_approx(mid_layer.motion_scale.y, 1.0)
-		var covers_view := far_top <= cam_top and far_bot >= floor_y and mid_top <= cam_top and mid_bot >= floor_y and cam_bot >= floor_y + 40.0
-		_check(y_aligned and covers_view, "%s P0-4 Fix: FarBackdrop/MidCorridor cover [cam_top=%.0f..floor_y=%.0f] with motion_scale.y=1.0" % [rname, cam_top, floor_y])
+		var bg_ready := sky_layer != null and far_spr != null and far_spr.texture != null and mid_spr != null and mid_spr.texture != null and far_bot >= floor_y and mid_bot >= floor_y
+		_check(y_aligned and bg_ready, "%s 미전환 구역 배경 노드·바닥 정렬(floor_y=%.0f)·SkyBackdropLayer 정상 로드" % [rname, floor_y])
 
 		var tiles := r.get_node_or_null("GothicTiles")
 		var arch_l := tiles.get_node_or_null("ForegroundArchLeft") as Sprite2D if tiles else null
@@ -126,7 +123,13 @@ func _run() -> void:
 		var p_aura := player.get_node_or_null("LanternDitherAura") as Node2D if player else null
 		var p_lantern := player.get_node_or_null("LanternSprite") as Sprite2D if player else null
 		_check(w_bg != null and w_bg.z_index == -5 and w_ref != null and w_ref.z_index == -1 and floor_spr != null and floor_spr.z_index == 0, "%s WebGL2-safe water Z-order (-5 < -2 < -1 < 0)" % rname)
-		_check(p_mirror != null and p_mirror.visible and p_mirror.z_index == -2, "%s Player/MirrorSprite is visible at z_index=-2" % rname)
+		# Phase 7-1: 2D 잉크·셀 주인공 모드에서는 구 픽셀 MirrorSprite 숨김(visible=false) 및 AnimatedSprite2D (0,-62) Linear 활성 확인
+		var p_anim := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D if player else null
+		_check(
+			p_mirror != null and not p_mirror.visible and p_mirror.z_index == -2
+			and p_anim != null and p_anim.visible and p_anim.position == Vector2(0, -62) and p_anim.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+			"%s 2D 잉크·셀 주인공 활성((0,-62), Linear) 및 구 픽셀 MirrorSprite 숨김 확인" % rname
+		)
 		_check(p_aura != null and not p_aura.visible and (p_lantern == null or not p_lantern.visible), "%s Left-hand lantern & dither aura disabled cleanly (Phase 5-1b)" % rname)
 
 		r.queue_free()

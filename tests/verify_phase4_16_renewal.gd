@@ -28,8 +28,8 @@ func _run_suite() -> void:
 		quit(1)
 		return
 
-	# 1. Nearest texture filter & 4-bus AudioManager + 25 SFX
-	_check(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter", -1)) == 0, "Project default_texture_filter == 0 (Nearest)")
+	# 1. Phase 7-1 2D 잉크·셀 Linear 텍스처 필터 및 4-버스 AudioManager + 25 SFX 검증
+	_check(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter", -1)) == 1, "Project default_texture_filter == 1 (Linear)")
 	var bus_names: Array[String] = am.call("get_bus_names")
 	_check("Master" in bus_names and "BGM" in bus_names and "SFX" in bus_names and "Ambience" in bus_names, "AudioManager has 4 buses (Master, BGM, SFX, Ambience)")
 	_check(int(am.call("get_loaded_sfx_count")) == 25, "AudioManager preloaded all 25 core WAV SFX (actual=%d)" % int(am.call("get_loaded_sfx_count")))
@@ -49,7 +49,8 @@ func _run_suite() -> void:
 	_check(bool(ch2_r1.get("show_chapter_intro")) and bool(gs.call("is_cutscene_seen", "ch02_intro")), "4-1.5C P1-1 Fix: Ch02Room01Corridor triggers ch02_intro even after ch01_intro")
 	var cam2 := ch2_r1.get_node("Camera2D") as Camera2D
 	var base_z2: Vector2 = ch2_r1.get("BASE_CAMERA_ZOOM")
-	_check(cam2.zoom == base_z2 and cam2.zoom.x >= 1.75, "Close-up Camera2D.zoom matches BASE_CAMERA_ZOOM >= 1.75 (actual=%s)" % str(cam2.zoom))
+	# Phase 7-1: 1280x720 네이티브 2D 잉크·셀 기본 줌 1.0x 검증
+	_check(cam2.zoom == base_z2 and cam2.zoom == Vector2(1.0, 1.0), "2D ink-cel Camera2D.zoom matches BASE_CAMERA_ZOOM == Vector2(1.0, 1.0) (actual=%s)" % str(cam2.zoom))
 	var we2 := ch2_r1.get("_world_env") as WorldEnvironment
 	_check(we2 != null and we2.environment.glow_intensity <= 0.35, "Dark Gothic tone: exploration glow_intensity <= 0.35 (actual=%.2f)" % (we2.environment.glow_intensity if we2 else -1.0))
 	var props2 := ch2_r1.get_node_or_null("GothicProps")

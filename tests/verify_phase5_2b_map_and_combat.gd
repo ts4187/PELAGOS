@@ -93,7 +93,8 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 		await process_frame
 
 		var cam := room.get_node_or_null("Camera2D") as Camera2D
-		var zoom_ok := cam != null and cam.zoom == Vector2(2.0, 2.0)
+		# Phase 7-1: 1280x720 네이티브 2D 잉크·셀 기본 줌 1.0x 검증
+		var zoom_ok := cam != null and cam.zoom == Vector2(1.0, 1.0)
 		var props_root := room.get_node_or_null("GothicProps")
 		var forbidden_found := ""
 		if props_root:
@@ -101,11 +102,39 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 				if c.name in FORBIDDEN_PROPS:
 					forbidden_found = c.name
 					break
-		_check(zoom_ok and forbidden_found == "", "Room %s loads with zoom=(2,2) and 0 legacy hospital/pool props" % rid)
+		_check(zoom_ok and forbidden_found == "", "Room %s loads with zoom=(1,1) and 0 legacy hospital/pool props" % rid)
 
 		if rid == "z00_01":
+			# Phase 7-1 Day 2: z00 등대 항구 2D 잉크·셀 배경(1280x720 풀커버)·심해 벤치·유리 기록관 검증
+			var far_bg := room.get_node_or_null("ParallaxBackground/FarArchWindows/FarBackdrop") as Sprite2D
+			var mid_bg := room.get_node_or_null("ParallaxBackground/MidPoolStructure/MidCorridor") as Sprite2D
+			var bg_ok := (
+				far_bg != null and far_bg.texture != null
+				and far_bg.texture.resource_path.ends_with("assets/inkcel/backgrounds/z00_harbor_far.png")
+				and far_bg.texture.get_size() == Vector2(1280.0, 720.0)
+				and far_bg.position == Vector2.ZERO and far_bg.scale == Vector2.ONE
+				and far_bg.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR
+				and mid_bg != null and mid_bg.texture != null
+				and mid_bg.texture.resource_path.ends_with("assets/inkcel/backgrounds/z00_harbor_mid.png")
+				and mid_bg.texture.get_size() == Vector2(1280.0, 720.0)
+				and mid_bg.position == Vector2.ZERO and mid_bg.scale == Vector2.ONE
+				and mid_bg.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR
+			)
+			_check(bg_ok, "z00_01 2D 잉크·셀 항구 배경(z00_harbor_far/mid 1280x720, Linear, (0,0) 풀커버) 검증")
 			var bench_spr := props_root.get_node_or_null("DeepSeaBenchSprite") as Sprite2D if props_root else null
-			_check(bench_spr != null and bench_spr.texture != null and bench_spr.scale == Vector2.ONE, "z00_01 places grounded bench_deep_sea.png at scale=1.0")
+			_check(
+				bench_spr != null and bench_spr.texture != null
+				and bench_spr.texture.resource_path.ends_with("assets/inkcel/props/bench_deep_sea.png")
+				and bench_spr.scale == Vector2.ONE and bench_spr.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+				"z00_01 places 2D ink-cel bench_deep_sea.png at scale=1.0 (Linear)"
+			)
+			var archive_spr := props_root.get_node_or_null("HarborGlassArchive") as Sprite2D if props_root else null
+			_check(
+				archive_spr != null and archive_spr.texture != null
+				and archive_spr.texture.resource_path.ends_with("assets/inkcel/props/harbor_glass_archive.png")
+				and archive_spr.scale == Vector2.ONE and archive_spr.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+				"z00_01 places 2D ink-cel harbor_glass_archive.png at scale=1.0 (Linear)"
+			)
 		elif rid == "z01_02":
 			var door := props_root.get_node_or_null("FinalSealDoor") if props_root else null
 			var ped := props_root.get_node_or_null("MemoryShrinePedestal_0") as Sprite2D if props_root else null
@@ -113,8 +142,9 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 			_check(ped != null and ped.texture != null and ped.scale == Vector2.ONE, "z01_02 grounds MemoryFragmentHub on memory_shrine_pedestal.png")
 			if cam != null and door != null:
 				var door_top := (door as Node2D).position.y - 96.0
-				var cam_top := cam.global_position.y - 180.0
-				_check(door_top >= cam_top, "z01_02 FinalSealDoor top (%.0f) fits unclipped inside zoom=2.0 viewport (cam_top=%.0f)" % [door_top, cam_top])
+				# Phase 7-1: zoom=1.0 (1280x720) 뷰포트 상단 = cam.global_position.y - 360.0
+				var cam_top := cam.global_position.y - 360.0
+				_check(door_top >= cam_top, "z01_02 FinalSealDoor top (%.0f) fits unclipped inside zoom=1.0 viewport (cam_top=%.0f)" % [door_top, cam_top])
 
 		var bp := root.get_node_or_null("BulletPool")
 		if bp:
@@ -312,8 +342,9 @@ func _test_coralia_and_pelagia_bosses() -> void:
 	var pel_cam := pel_room.get_node_or_null("Camera2D") as Camera2D
 	if pel != null and pel_cam != null:
 		var pel_top := (pel as Node2D).global_position.y - 112.0
-		var pel_cam_top := pel_cam.global_position.y - 180.0
-		_check(pel_top >= pel_cam_top + 26.0, "PelagiaBoss top (%.0f) fits below top HUD inside zoom=2.0 viewport (cam_top=%.0f)" % [pel_top, pel_cam_top])
+		# Phase 7-1: zoom=1.0 (1280x720) 뷰포트 상단 = pel_cam.global_position.y - 360.0
+		var pel_cam_top := pel_cam.global_position.y - 360.0
+		_check(pel_top >= pel_cam_top + 26.0, "PelagiaBoss top (%.0f) fits below top HUD inside zoom=1.0 viewport (cam_top=%.0f)" % [pel_top, pel_cam_top])
 	pel._telegraph_timer = 0.50
 	var p_tg_before: float = pel._telegraph_timer
 	pel.apply_damage(10.0, false)
@@ -526,9 +557,63 @@ func _test_npc_sprites_boss_name_and_hud_polish() -> void:
 	var gs := root.get_node_or_null("GameState")
 	gs.call("start_new_journey", 3)
 
-	# 1. NPC Blender Sprite2D integration (z00_01 Orphe, z01_03 Kyle, z05_03 Kyle) + HUD prompt cleanup
+	# 1. Phase 7-1 Day 2: z00_01 2D 잉크·셀 NPC 2인(오르페 + 세레나) 및 미전환 구역(z01_03/z05_03) NPC 검증
+	var z00_room := (load("res://scenes/rooms/pelagos/Z00Room01Dock.tscn") as PackedScene).instantiate()
+	root.add_child(z00_room)
+	await physics_frame
+	for ink_npc in [
+		["PelagosNpc_orphe", "assets/inkcel/npcs/npc_orphe_idle_4f.png"],
+		["PelagosNpc_serena", "assets/inkcel/npcs/npc_serena_idle_4f.png"],
+	]:
+		var inpc := z00_room.get_node_or_null(str(ink_npc[0])) as Node2D
+		var ispr := inpc.get_node_or_null("NpcSprite") as Sprite2D if inpc else null
+		var imir := inpc.get_node_or_null("NpcMirrorSprite") as Sprite2D if inpc else null
+		_check(
+			inpc != null and ispr != null and ispr.texture != null
+			and ispr.texture.resource_path.ends_with(str(ink_npc[1]))
+			and ispr.scale == Vector2.ONE
+			and ispr.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR
+			and ispr.position == Vector2(0.0, -80.0)
+			and imir == null,
+			"%s binds 2D ink-cel %s (Linear, foot=-80, no legacy NpcMirrorSprite)" % [str(ink_npc[0]), str(ink_npc[1]).get_file()]
+		)
+
+	var hud := z00_room.get_node_or_null("MinimalHud")
+	var hint := hud.get_node_or_null("Overlay/ControlsHint") as Label if hud else null
+	_check(hint != null and not hint.text.contains("Q/E") and hint.text.contains("벤치(E/↑)"), "MinimalHud bottom hint removes Q/E and shows 벤치(E/↑)")
+	var world_prompt := z00_room.get_node_or_null("BenchArea/PromptLabel") as Label
+	_check(world_prompt != null and not world_prompt.visible, "World-space BenchArea/PromptLabel is hidden (moved to HUD)")
+	var player := z00_room.get_node("Player") as Node2D
+	var bench := z00_room.get_node("BenchArea") as Node2D
+	player.global_position = bench.global_position
+	z00_room.set("_near_bench", true)
+	z00_room.call("_refresh_interact_prompt")
+	_check(hud != null and bool(hud.call("is_interact_prompt_visible")), "HUD InteractPrompt shows cleanly when near Deep-Sea Bench")
+	var bmenu := z00_room.get_node_or_null("BenchMenu")
+	bmenu.call("open_bench", "z00_01")
+	z00_room.call("_sync_modal_pause")
+	_check(hud != null and not bool(hud.call("is_interact_prompt_visible")), "HUD InteractPrompt hides immediately when BenchMenu modal opens")
+	bmenu.call("close_bench")
+
+	# Phase 7-1 Day 2: SettingsOverlay 빠른 ESC 닫기→재오픈 시 이전 닫힘 트윈이 새 창을 숨기지 않는지 검증
+	var settings_ov := z00_room.get("_settings_overlay") as CanvasLayer
+	if settings_ov != null:
+		settings_ov.call("open_settings")
+		settings_ov.call("close_settings")
+		settings_ov.call("open_settings")
+		await create_timer(0.22).timeout
+		_check(
+			bool(settings_ov.get("is_open")) and settings_ov.visible,
+			"SettingsOverlay 빠른 ESC 재오픈 레이스 방지 (이전 닫힘 트윈이 새 창을 숨기지 않음)"
+		)
+		settings_ov.call("close_settings")
+		await create_timer(0.20).timeout
+
+	z00_room.queue_free()
+	await process_frame
+
+	# 미전환 구역(z01_03, z05_03) NPC는 기존 블렌더 시트 + NpcMirrorSprite 검증 유지
 	var npc_checks := [
-		["res://scenes/rooms/pelagos/Z00Room01Dock.tscn", "PelagosNpc_orphe", "npc_orphe_sheet.png"],
 		["res://scenes/rooms/pelagos/Z01Room03Shelter.tscn", "PelagosNpc_kyle_hub", "npc_kyle_sheet.png"],
 		["res://scenes/rooms/pelagos/Z05Room03Antechamber.tscn", "PelagosNpc_kyle_canyon", "npc_kyle_sheet.png"],
 	]
@@ -546,27 +631,10 @@ func _test_npc_sprites_boss_name_and_hud_polish() -> void:
 			and npc_mir != null,
 			"%s binds Blender %s with NpcMirrorSprite (zero draw_rect)" % [str(spec[1]), str(spec[2])]
 		)
-		if str(spec[1]) == "PelagosNpc_orphe":
-			var hud := r.get_node_or_null("MinimalHud")
-			var hint := hud.get_node_or_null("Overlay/ControlsHint") as Label if hud else null
-			_check(hint != null and not hint.text.contains("Q/E") and hint.text.contains("벤치(E/↑)"), "MinimalHud bottom hint removes Q/E and shows 벤치(E/↑)")
-			var world_prompt := r.get_node_or_null("BenchArea/PromptLabel") as Label
-			_check(world_prompt != null and not world_prompt.visible, "World-space BenchArea/PromptLabel is hidden (moved to HUD)")
-			var player := r.get_node("Player") as Node2D
-			var bench := r.get_node("BenchArea") as Node2D
-			player.global_position = bench.global_position
-			r.set("_near_bench", true)
-			r.call("_refresh_interact_prompt")
-			_check(hud != null and bool(hud.call("is_interact_prompt_visible")), "HUD InteractPrompt shows cleanly when near Deep-Sea Bench")
-			var bmenu := r.get_node_or_null("BenchMenu")
-			bmenu.call("open_bench", "z00_01")
-			r.call("_sync_modal_pause")
-			_check(hud != null and not bool(hud.call("is_interact_prompt_visible")), "HUD InteractPrompt hides immediately when BenchMenu modal opens")
-			bmenu.call("close_bench")
 		r.queue_free()
 		await process_frame
 
-	# 2. Nautilarch boss name branch (z01_05 vs legacy ch01_05) + zoom=2.0 framing
+	# 2. Nautilarch boss name branch (z01_05 vs legacy ch01_05) + zoom=1.0 framing
 	var z01_boss := (load("res://scenes/rooms/pelagos/Z01Room05Boss.tscn") as PackedScene).instantiate()
 	root.add_child(z01_boss)
 	await physics_frame
@@ -575,8 +643,9 @@ func _test_npc_sprites_boss_name_and_hud_polish() -> void:
 	_check(wb_pelagos != null and str(wb_pelagos.get("boss_name")) == "수문의 나선거수, 노틸라크", "z01_05 WaveBoss displays PELAGOS boss name '수문의 나선거수, 노틸라크'")
 	if wb_pelagos != null and wb_cam != null:
 		var wb_top := (wb_pelagos as Node2D).global_position.y - 10.0 - 128.0
-		var wb_cam_top := wb_cam.global_position.y - 180.0
-		_check(wb_top >= wb_cam_top + 26.0, "z01_05 Nautilarch top (%.0f) fits unclipped below HUD inside zoom=2.0 viewport (cam_top=%.0f)" % [wb_top, wb_cam_top])
+		# Phase 7-1: zoom=1.0 (1280x720) 뷰포트 상단 = wb_cam.global_position.y - 360.0
+		var wb_cam_top := wb_cam.global_position.y - 360.0
+		_check(wb_top >= wb_cam_top + 26.0, "z01_05 Nautilarch top (%.0f) fits unclipped below HUD inside zoom=1.0 viewport (cam_top=%.0f)" % [wb_top, wb_cam_top])
 	z01_boss.queue_free()
 	await process_frame
 

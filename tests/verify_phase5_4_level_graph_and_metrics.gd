@@ -98,7 +98,8 @@ func _test_pelagos_camera_metrics() -> void:
 
 	cam_a.call("snap_to_target", Vector2(240.0, 540.0), 1.0)
 	cam_b.call("snap_to_target", Vector2(240.0, 540.0), 1.0)
-	_check(cam_a.zoom == Vector2(2.0, 2.0), "PelagosCamera keeps exact 2x zoom (640x360 grid)")
+	# Phase 7-1: 1280x720 네이티브 2D 잉크·셀 1.0x 고정 줌 검증
+	_check(cam_a.zoom == Vector2(1.0, 1.0), "PelagosCamera keeps exact 1x zoom (1280x720 ink-cel grid)")
 
 	var move_target := Vector2(680.0, 440.0)
 	for _i in range(15):
@@ -138,7 +139,8 @@ func _test_all_32_rooms_and_build_graph() -> Dictionary:
 		await process_frame
 
 		var cam := inst.get_node_or_null("Camera2D") as Camera2D
-		var cam_ok: bool = cam != null and cam.get_script() == PELAGOS_CAMERA_SCRIPT and cam.zoom == Vector2(2.0, 2.0)
+		# Phase 7-1: 1280x720 네이티브 2D 잉크·셀 1.0x 줌 검증
+		var cam_ok: bool = cam != null and cam.get_script() == PELAGOS_CAMERA_SCRIPT and cam.zoom == Vector2(1.0, 1.0)
 		var no_legacy := true
 		var props_root := inst.get_node_or_null("GothicProps")
 		if props_root:
@@ -159,7 +161,7 @@ func _test_all_32_rooms_and_build_graph() -> Dictionary:
 		if t_target != "":
 			vertical_ok = vertical_ok and (inst.get_node_or_null("PlatformClimb1") != null) and (inst.get_node_or_null("TopExit") != null)
 
-		_check(cam_ok and no_legacy and vertical_ok, "Room %s valid (2x PelagosCamera, 0 legacy props, open vertical shafts)" % rid)
+		_check(cam_ok and no_legacy and vertical_ok, "Room %s valid (1x PelagosCamera, 0 legacy props, open vertical shafts)" % rid)
 
 		var edges: Array[Dictionary] = []
 		if l_target != "":
