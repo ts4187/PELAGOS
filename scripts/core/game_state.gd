@@ -98,12 +98,16 @@ var abilities := {
 	"light_glide": false,  # Unlocked in Zone 5 Boss (Pelagia -> has_jellyfish_glide)
 }
 
-# Phase 5-2b & Phase 5-4 permanent PELAGOS progression flags
+# Phase 5-2b, Phase 5-4 및 PELAGOS 2.0 영구 진행 플래그
 var has_tide_dash: bool = false
 var has_jellyfish_glide: bool = false
 var has_buoyancy_leap: bool = false
 var has_whale_sonar: bool = false
 var truth_awakened: bool = false
+var has_resonance_fork: bool = false       # PELAGOS 2.0: 공명 음차 보유 여부 (z13_03 코랄리아 2차전 보상)
+var kyle_confessed: bool = false           # PELAGOS 2.0: 선배 카일 진실 고백 및 항구 복귀 완료 여부
+var coralia_final_defeated: bool = false   # PELAGOS 2.0: z13_03 코랄리아 2차전 격파 여부
+var subject17_defeated: bool = false       # PELAGOS 2.0: z08_02 히든 보스 제17호 격파 여부
 var ending_reached: String = ""
 var unlocked_seals: Array[String] = []
 var opened_shortcuts: Array[String] = []
@@ -134,8 +138,10 @@ var boss_defeated := {
 	"z01_nautilarch": false,
 	"z04_coralia_1": false,
 	"z05_pelagia": false,
+	"z08_subject17": false,
 	"z08_aurel": false,
 	"z09_nerea": false,
+	"z13_coralia_2": false,
 	"z13_orkanos": false,
 }
 var boss_intro_seen := {
@@ -145,8 +151,10 @@ var boss_intro_seen := {
 	"z01_nautilarch": false,
 	"z04_coralia_1": false,
 	"z05_pelagia": false,
+	"z08_subject17": false,
 	"z08_aurel": false,
 	"z09_nerea": false,
+	"z13_coralia_2": false,
 	"z13_orkanos": false,
 }
 var cutscenes_seen: Array[String] = []
@@ -424,6 +432,10 @@ func start_new_journey(slot: int = -1) -> void:
 	has_buoyancy_leap = false
 	has_whale_sonar = false
 	truth_awakened = false
+	has_resonance_fork = false
+	kyle_confessed = false
+	coralia_final_defeated = false
+	subject17_defeated = false
 	ending_reached = ""
 	unlocked_seals.clear()
 	opened_shortcuts.clear()
@@ -439,8 +451,10 @@ func start_new_journey(slot: int = -1) -> void:
 		"z01_nautilarch": false,
 		"z04_coralia_1": false,
 		"z05_pelagia": false,
+		"z08_subject17": false,
 		"z08_aurel": false,
 		"z09_nerea": false,
+		"z13_coralia_2": false,
 		"z13_orkanos": false,
 	}
 	boss_intro_seen = {
@@ -450,8 +464,10 @@ func start_new_journey(slot: int = -1) -> void:
 		"z01_nautilarch": false,
 		"z04_coralia_1": false,
 		"z05_pelagia": false,
+		"z08_subject17": false,
 		"z08_aurel": false,
 		"z09_nerea": false,
+		"z13_coralia_2": false,
 		"z13_orkanos": false,
 	}
 	cutscenes_seen.clear()
@@ -554,6 +570,47 @@ func unlock_whale_sonar() -> void:
 func awaken_truth() -> void:
 	if not truth_awakened:
 		truth_awakened = true
+		stats_changed.emit()
+		save_game()
+
+
+func unlock_resonance_fork() -> void:
+	if not has_resonance_fork:
+		has_resonance_fork = true
+		acquisition_banner_requested.emit("유물", "공명 음차", "오르카노스의 노래에 진심으로 응답하는 심해의 조율 음차")
+		stats_changed.emit()
+		save_game()
+
+
+func mark_kyle_confessed() -> void:
+	if not kyle_confessed:
+		kyle_confessed = true
+		stats_changed.emit()
+		save_game()
+
+
+func mark_coralia_final_defeated() -> void:
+	var changed := false
+	if not coralia_final_defeated:
+		coralia_final_defeated = true
+		changed = true
+	if not bool(boss_defeated.get("z13_coralia_2", false)):
+		boss_defeated["z13_coralia_2"] = true
+		changed = true
+	if changed:
+		stats_changed.emit()
+		save_game()
+
+
+func mark_subject17_defeated() -> void:
+	var changed := false
+	if not subject17_defeated:
+		subject17_defeated = true
+		changed = true
+	if not bool(boss_defeated.get("z08_subject17", false)):
+		boss_defeated["z08_subject17"] = true
+		changed = true
+	if changed:
 		stats_changed.emit()
 		save_game()
 
@@ -886,6 +943,10 @@ func save_game(slot: int = -1) -> void:
 		"has_buoyancy_leap": has_buoyancy_leap,
 		"has_whale_sonar": has_whale_sonar,
 		"truth_awakened": truth_awakened,
+		"has_resonance_fork": has_resonance_fork,
+		"kyle_confessed": kyle_confessed,
+		"coralia_final_defeated": coralia_final_defeated,
+		"subject17_defeated": subject17_defeated,
 		"ending_reached": ending_reached,
 		"unlocked_seals": unlocked_seals,
 		"opened_shortcuts": opened_shortcuts,
@@ -950,6 +1011,10 @@ func _apply_save_dict(parsed: Dictionary) -> void:
 	if has_whale_sonar:
 		abilities["pulse_echo"] = true
 	truth_awakened = bool(parsed.get("truth_awakened", false))
+	has_resonance_fork = bool(parsed.get("has_resonance_fork", false))
+	kyle_confessed = bool(parsed.get("kyle_confessed", false))
+	coralia_final_defeated = bool(parsed.get("coralia_final_defeated", false))
+	subject17_defeated = bool(parsed.get("subject17_defeated", false))
 	ending_reached = str(parsed.get("ending_reached", ""))
 
 	unlocked_seals.clear()
