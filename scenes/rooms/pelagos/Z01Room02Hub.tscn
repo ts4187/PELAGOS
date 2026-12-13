@@ -50,7 +50,7 @@ bottom_target_spawn = "FromTop"
 right_shortcut_id = "z01_06_to_hub"
 bottom_shortcut_id = "z05_01_to_hub"
 tablet_id = "1-B"
-tablet_x = 580.0
+tablet_x = 1100.0
 has_final_seal_door = true
 final_seal_door_x = 960.0
 

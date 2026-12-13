@@ -8,6 +8,12 @@ const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
 const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
 const FONT_SEMIBOLD := preload("res://assets/fonts/Pretendard-SemiBold.otf")
 
+# 2D 잉크·셀 타이틀 일러스트(1280x720). 파일이 없으면 구 픽셀 배경과 주인공으로 돌아간다
+const INKCEL_TITLE_BG := "res://assets/inkcel/ui/title_pelagos_bg.png"
+const INK := Color(0.016, 0.031, 0.047)
+const BRASS := Color("C99A4B")
+const JADE := Color("54E8D0")
+
 var _menu_items: Array[Dictionary] = []
 var _selected_idx: int = 0
 var _anim_time: float = 0.0
@@ -29,6 +35,7 @@ var _settings_just_closed: bool = false
 @onready var settings_overlay: CanvasLayer = $SettingsOverlay
 
 
+var _ink_title: bool = false
 var _bg_sprite: Sprite2D = null
 var _hero_cloak: Sprite2D = null
 var _hero_weapon: Sprite2D = null
@@ -59,7 +66,32 @@ func _ready() -> void:
 	_play_intro_animation()
 
 
+## 일러스트를 1:1로 깔고, 글자가 잘 읽히도록 제목·메뉴 글자에 부드러운 심해 그림자를 준다.
+func _setup_inkcel_title_stage() -> void:
+	_bg_sprite = Sprite2D.new()
+	_bg_sprite.name = "GothicTitleBg"
+	_bg_sprite.texture = load(INKCEL_TITLE_BG) as Texture2D
+	_bg_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_bg_sprite.centered = false
+	_bg_sprite.scale = Vector2.ONE
+	_bg_sprite.z_index = -30
+	add_child(_bg_sprite)
+	for lbl in [title_label, subtitle_label, hint_label]:
+		_apply_ink_shadow(lbl, 14 if lbl == title_label else 8)
+
+
+func _apply_ink_shadow(lbl: Label, spread: int) -> void:
+	lbl.add_theme_color_override("font_shadow_color", Color(INK, 0.55))
+	lbl.add_theme_constant_override("shadow_offset_x", 0)
+	lbl.add_theme_constant_override("shadow_offset_y", 3)
+	lbl.add_theme_constant_override("shadow_outline_size", spread)
+
+
 func _setup_gothic_title_stage() -> void:
+	_ink_title = ResourceLoader.exists(INKCEL_TITLE_BG)
+	if _ink_title:
+		_setup_inkcel_title_stage()
+		return
 	var bg_tex := load("res://assets/backgrounds/title_gothic_pool.png") as Texture2D
 	if bg_tex:
 		_bg_sprite = Sprite2D.new()
@@ -317,11 +349,14 @@ func _refresh_menu() -> void:
 			lbl.add_theme_color_override("font_shadow_color", Color(0.620, 0.961, 0.973, 0.65))
 			lbl.add_theme_constant_override("shadow_offset_x", 0)
 			lbl.add_theme_constant_override("shadow_offset_y", 0)
-			lbl.add_theme_constant_override("shadow_outline_size", 8)
+			lbl.add_theme_constant_override("shadow_outline_size", 5 if _ink_title else 8)
 		else:
-			lbl.add_theme_color_override("font_color", Color(0.824, 0.910, 0.902, 0.72))
-			lbl.remove_theme_color_override("font_shadow_color")
-			lbl.remove_theme_constant_override("shadow_outline_size")
+			lbl.add_theme_color_override("font_color", Color(0.824, 0.910, 0.902, 0.88 if _ink_title else 0.72))
+			if _ink_title:
+				_apply_ink_shadow(lbl, 8)
+			else:
+				lbl.remove_theme_color_override("font_shadow_color")
+				lbl.remove_theme_constant_override("shadow_outline_size")
 
 
 func _on_slot_canvas_draw() -> void:
@@ -330,6 +365,13 @@ func _on_slot_canvas_draw() -> void:
 	var base_y := 320.0
 	var row_w := 560.0
 	var row_h := 72.0
+
+	if _ink_title:
+		# 밝은 일러스트 위에서도 기록이 읽히도록 짙은 남색 판과 황동·옥색 이중 테두리를 깐다
+		var panel := Rect2(base_x, base_y, row_w, row_h * 3.0).grow(14.0)
+		slot_canvas.draw_rect(panel, Color8(7, 19, 30, 225))
+		slot_canvas.draw_rect(panel, BRASS, false, 1.6, true)
+		slot_canvas.draw_rect(panel.grow(-5.0), Color(JADE, 0.45), false, 1.0, true)
 
 	for i in range(3):
 		var slot_num := i + 1
@@ -362,6 +404,9 @@ func _on_slot_canvas_draw() -> void:
 
 func _on_divider_draw() -> void:
 	var w := divider.size.x
+	if _ink_title:
+		_draw_ink_divider(w)
+		return
 	var segs := 28
 	for i in range(segs):
 		var t0 := float(i) / float(segs)
@@ -371,7 +416,28 @@ func _on_divider_draw() -> void:
 		divider.draw_line(Vector2(w * t0, 0.5), Vector2(w * t1, 0.5), Color(0.910, 1.0, 1.0, a), 1.0, true)
 
 
+## 가운데 황동 마름모에서 양쪽으로 가늘어지는 붓선. 위는 황동, 아래는 옥색 한 줄.
+func _draw_ink_divider(w: float) -> void:
+	var c := Vector2(w * 0.5, 3.0)
+	for side in [-1.0, 1.0]:
+		var tip := c + Vector2(side * w * 0.5, 0.0)
+		var root := c + Vector2(side * 14.0, 0.0)
+		for i in range(12):
+			# 바깥으로 갈수록 가늘고 흐려지게 12토막으로 나눠 긋는다
+			var k := 1.0 - float(i) / 12.0
+			var a := root.lerp(tip, float(i) / 12.0)
+			var b := root.lerp(tip, float(i + 1) / 12.0)
+			divider.draw_line(a, b, Color(INK, 0.8 * k), 2.0 + 3.0 * k, true)
+			divider.draw_line(a, b, Color(BRASS, k), 0.8 + 1.4 * k, true)
+		divider.draw_line(root + Vector2(side * 10.0, 6.0), c + Vector2(side * w * 0.32, 6.0), Color(JADE, 0.75), 1.0, true)
+	for spec in [[9.0, INK], [6.5, BRASS], [3.0, JADE]]:
+		var r: float = spec[0]
+		divider.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), spec[1])
+
+
 func _draw() -> void:
+	if _ink_title:
+		return  # 빛줄기와 물결은 일러스트에 이미 그려져 있다
 	# 1. Single top-left diagonal Ordered Bayer dithered beam (strictly x <= 388, zero center rays)
 	var beam_col := Color(0.784, 0.925, 0.902, 0.36)
 	var y_top := 80

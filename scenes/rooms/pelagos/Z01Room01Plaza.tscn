@@ -50,7 +50,7 @@ top_target_spawn = "FromBottom"
 bottom_target_room = "z01_02"
 bottom_target_spawn = "FromTop"
 tablet_id = "1-A"
-tablet_x = 340.0
+tablet_x = 240.0
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(640, 360)

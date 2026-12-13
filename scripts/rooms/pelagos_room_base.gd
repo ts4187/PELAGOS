@@ -1,7 +1,8 @@
 extends "res://scripts/rooms/ch01_room_base.gd"
 
 ## PELAGOS Phase 5-2b / 5-3 Room Base (4-Zone 16-Room Non-Linear Ant-Nest: z00_01 ~ z05_04).
-## Phase 7-1: z00 등대 항구는 2D 잉크·셀(1280x720, zoom=1.0, Linear) 에셋으로 조립하고, 나머지 구역은 교체 전까지 구 픽셀 에셋을 쓴다.
+## Phase 7-1: z00 등대 항구와 z01 유리 회랑은 2D 잉크·셀(1280x720, zoom=1.0, Linear) 에셋으로 조립한다.
+## 나머지 구역은 교체 전까지 구 픽셀 배경을 2배로 키워 화면을 채운다.
 ## Inherits scale=1.0 world assets, hanging chain platforms,
 ## WebGL2-safe water reflection, and non-blocking AreaBanner.
 ## Adds:
@@ -14,25 +15,37 @@ extends "res://scripts/rooms/ch01_room_base.gd"
 const BENCH_MENU_SCENE := preload("res://scenes/ui/BenchMenu.tscn")
 const WELL_HALF_WIDTH := 56.0
 
+# "ink"는 2D 잉크·셀 시트 경로. 파일이 있으면 먼저 쓰고, 없으면 "base" 픽셀 시트로 돌아간다.
 const NPC_ASSET_MAP := {
-	"orphe": {"base": "npc_orphe", "action": "idle"},
-	"kyle_hub": {"base": "npc_kyle", "action": "idle"},
-	"kyle_canyon": {"base": "npc_kyle", "action": "idle"},
-	"cornel": {"base": "npc_marina", "action": "idle"},
+	"orphe": {"base": "npc_orphe", "action": "idle", "ink": "res://assets/inkcel/npcs/npc_orphe_idle_4f.png"},
+	"kyle_hub": {"base": "npc_kyle", "action": "idle", "ink": "res://assets/inkcel/npcs/npc_kyle_idle_4f.png"},
+	"kyle_canyon": {"base": "npc_kyle", "action": "idle", "ink": "res://assets/inkcel/npcs/npc_kyle_idle_4f.png"},
+	"cornel": {"base": "npc_marina", "action": "idle", "ink": "res://assets/inkcel/npcs/npc_cornel_idle_4f.png"},
 	"marina": {"base": "npc_marina", "action": "idle"},
 	"bron": {"base": "npc_bron", "action": "forge_loop"},
-	"serena": {"base": "npc_marina", "action": "idle"},  # 잉크 시트가 없을 때만 쓰는 폴백
+	"serena": {"base": "npc_marina", "action": "idle", "ink": "res://assets/inkcel/npcs/npc_serena_idle_4f.png"},
 }
 
-# === 2D 잉크·셀 항구(z00) 에셋 ===
-const INKCEL_HARBOR_FAR := "res://assets/inkcel/backgrounds/z00_harbor_far.png"
-const INKCEL_HARBOR_MID := "res://assets/inkcel/backgrounds/z00_harbor_mid.png"
+# === 2D 잉크·셀 구역(z00 항구, z01 유리 회랑) 에셋 ===
+const INKCEL_ZONE_BG := {
+	"z00": ["res://assets/inkcel/backgrounds/z00_harbor_far.png", "res://assets/inkcel/backgrounds/z00_harbor_mid.png"],
+	"z01": ["res://assets/inkcel/backgrounds/z01_corridor_far.png", "res://assets/inkcel/backgrounds/z01_corridor_mid.png"],
+}
+# 아직 구 픽셀 배경을 쓰는 구역의 위쪽에 더해 줄 은은한 심해 빛 색
+const LEGACY_ZONE_GLOW := {
+	"z04": Color("12403F"),
+	"z05": Color("1A2C52"),
+	"z08": Color("22305A"),
+	"z11": Color("45201A"),
+	"z09": Color("1D3350"),
+	"z13": Color("122B4A"),
+}
 const INKCEL_BENCH := "res://assets/inkcel/props/bench_deep_sea.png"
 const INKCEL_ARCHIVE := "res://assets/inkcel/props/harbor_glass_archive.png"
-const INKCEL_NPC_SHEETS := {
-	"orphe": "res://assets/inkcel/npcs/npc_orphe_idle_4f.png",
-	"serena": "res://assets/inkcel/npcs/npc_serena_idle_4f.png",
-}
+const INKCEL_TABLET := "res://assets/inkcel/props/glass_tablet.png"
+const INKCEL_WELL_FRAME := "res://assets/inkcel/props/harbor_well_frame.png"
+const INKCEL_LEVER := "res://assets/inkcel/props/shortcut_lever.png"
+const INKCEL_SEAL_DOOR := "res://assets/inkcel/props/final_seal_door.png"
 const INKCEL_VIEW := Vector2(1280.0, 720.0)
 const INKCEL_NPC_FRAME := 192
 const INKCEL_NPC_COLS := 4
@@ -40,6 +53,15 @@ const INKCEL_NPC_COLS := 4
 const INKCEL_NPC_FOOT := 80.0
 const INKCEL_BENCH_FOOT := 60.0
 const INKCEL_ARCHIVE_FOOT := 92.0
+const INKCEL_TABLET_FOOT := 68.0
+const INKCEL_WELL_FRAME_FOOT := 60.0
+const INKCEL_LEVER_FOOT := 52.0
+const INKCEL_SEAL_DOOR_FOOT := 116.0
+# 발판은 중경 그림의 돌바닥 앞면(y 602~646)을 잘라 쓴다
+const INKCEL_LEDGE_SRC_Y := 602.0
+const INKCEL_LEDGE_H := 44.0
+# 우물 뒤쪽에 남겨 두는 돌바닥 폭. 우물 프레임 기둥이 이 위에 선다
+const INKCEL_WELL_BACK_LIP := 12.0
 const NPC_TALK_RANGE := 68.0
 
 const FORBIDDEN_LEGACY_PROPS := [
@@ -118,9 +140,15 @@ func _exit_tree() -> void:
 	super._exit_tree()
 
 
-## z00 항구를 2D 잉크·셀 에셋으로 그릴지 여부. 원경·중경이 모두 있어야 켜지고, 없으면 구 픽셀 배경으로 돌아간다.
-func _is_inkcel_harbor() -> bool:
-	return pelagos_zone_key == "z00" and ResourceLoader.exists(INKCEL_HARBOR_FAR) and ResourceLoader.exists(INKCEL_HARBOR_MID)
+## 이 구역을 2D 잉크·셀 에셋으로 그릴지 여부. 원경·중경이 모두 있어야 켜지고, 없으면 구 픽셀 배경으로 돌아간다.
+func _is_inkcel_zone() -> bool:
+	var paths: Array = INKCEL_ZONE_BG.get(pelagos_zone_key, [])
+	return paths.size() == 2 and ResourceLoader.exists(paths[0]) and ResourceLoader.exists(paths[1])
+
+
+## 잉크 구역이고 소품 그림 파일도 있을 때만 true. 파일이 없으면 구 픽셀 소품을 쓴다.
+func _uses_inkcel_prop(path: String) -> bool:
+	return _is_inkcel_zone() and ResourceLoader.exists(path)
 
 
 func _add_inkcel_sprite(parent: Node, node_name: String, path: String, pos: Vector2, z: int) -> Sprite2D:
@@ -211,8 +239,8 @@ func _setup_parallax_layers() -> void:
 	_parallax_bg.scroll_ignore_camera_zoom = false
 	add_child(_parallax_bg)
 
-	if _is_inkcel_harbor():
-		_setup_inkcel_harbor_layers()
+	if _is_inkcel_zone():
+		_setup_inkcel_zone_layers()
 		return
 
 	var paths := _get_zone_bg_paths()
@@ -220,13 +248,15 @@ func _setup_parallax_layers() -> void:
 	var far_tex := load(paths[0]) as Texture2D if ResourceLoader.exists(paths[0]) else load(fb_paths[0]) as Texture2D
 	var mid_tex := load(paths[1]) as Texture2D if ResourceLoader.exists(paths[1]) else load(fb_paths[1]) as Texture2D
 	var floor_y := _get_floor_y()
-	var bg_y := floor_y - 316.0
+	# 640x360 픽셀 배경을 정확히 2배로 키워 화면 위쪽 빈틈을 없앤다. 그림 속 바닥선(y=316)은 그대로 바닥 윗면에 맞춘다.
+	var bg_scale := Vector2(2.0, 2.0)
+	var bg_y := floor_y - 316.0 * bg_scale.y
 	var tile_w := maxf(640.0, float(room_width))
 
 	var far_layer := ParallaxLayer.new()
 	far_layer.name = "FarArchWindows"
 	far_layer.motion_scale = Vector2(0.18, 1.0)
-	far_layer.motion_mirroring = Vector2(640.0, 0.0)
+	far_layer.motion_mirroring = Vector2(640.0 * bg_scale.x, 0.0)
 	var far_spr := Sprite2D.new()
 	far_spr.name = "FarBackdrop"
 	far_spr.texture = far_tex
@@ -235,16 +265,17 @@ func _setup_parallax_layers() -> void:
 	far_spr.centered = false
 	far_spr.region_enabled = true
 	far_spr.region_rect = Rect2(0.0, 0.0, tile_w, 360.0)
-	far_spr.scale = Vector2.ONE
+	far_spr.scale = bg_scale
 	far_spr.position = Vector2(0.0, bg_y)
 	far_spr.z_index = -25
 	far_layer.add_child(far_spr)
 	_parallax_bg.add_child(far_layer)
+	_add_upper_glow_layer()
 
 	var mid_layer := ParallaxLayer.new()
 	mid_layer.name = "MidPoolStructure"
 	mid_layer.motion_scale = Vector2(0.48, 1.0)
-	mid_layer.motion_mirroring = Vector2(640.0, 0.0)
+	mid_layer.motion_mirroring = Vector2(640.0 * bg_scale.x, 0.0)
 	var mid_spr := Sprite2D.new()
 	mid_spr.name = "MidCorridor"
 	mid_spr.texture = mid_tex
@@ -253,7 +284,7 @@ func _setup_parallax_layers() -> void:
 	mid_spr.centered = false
 	mid_spr.region_enabled = true
 	mid_spr.region_rect = Rect2(0.0, 0.0, tile_w, 360.0)
-	mid_spr.scale = Vector2.ONE
+	mid_spr.scale = bg_scale
 	mid_spr.position = Vector2(0.0, bg_y)
 	mid_spr.z_index = -15
 	mid_layer.add_child(mid_spr)
@@ -272,13 +303,44 @@ func _setup_parallax_layers() -> void:
 	mist_draw.queue_redraw()
 
 
+## 구 픽셀 원경은 윗부분이 거의 검은색이라, 위에서 스며드는 구역색 빛을 더해(가산 혼합) 새까맣게 비어 보이지 않게 한다.
+func _add_upper_glow_layer() -> void:
+	var tint: Color = LEGACY_ZONE_GLOW.get(pelagos_zone_key, Color("123A48"))
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.45, 0.85])
+	grad.colors = PackedColorArray([tint, Color(tint, 0.55), Color(tint, 0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 8
+	tex.height = 256
+	tex.fill_from = Vector2(0.0, 0.0)
+	tex.fill_to = Vector2(0.0, 1.0)
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var layer := ParallaxLayer.new()
+	layer.name = "UpperGlow"
+	layer.motion_scale = Vector2.ZERO  # 화면에 고정
+	var spr := Sprite2D.new()
+	spr.name = "UpperGlowGradient"
+	spr.texture = tex
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	spr.centered = false
+	spr.position = Vector2(-40.0, -40.0)
+	spr.scale = Vector2((INKCEL_VIEW.x + 80.0) / 8.0, (INKCEL_VIEW.y + 80.0) / 256.0)
+	spr.material = mat
+	spr.z_index = -20
+	layer.add_child(spr)
+	_parallax_bg.add_child(layer)
+
+
 ## 1280x720 원화를 화면 (0,0)~(1280,720)에 1:1로 깐다. 바닥 돌은 중경 그림에 함께 그려져 있다.
-func _setup_inkcel_harbor_layers() -> void:
+func _setup_inkcel_zone_layers() -> void:
+	var paths: Array = INKCEL_ZONE_BG[pelagos_zone_key]
 	# 원경은 세로로 고정해 화면이 흔들려도 위아래 빈틈이 생기지 않게 하고,
 	# 중경은 캐릭터가 딛는 바닥을 포함하므로 월드와 똑같이(1.0) 움직인다.
 	var specs := [
-		{"layer": "FarArchWindows", "sprite": "FarBackdrop", "path": INKCEL_HARBOR_FAR, "motion": Vector2(0.18, 0.0), "z": -25},
-		{"layer": "MidPoolStructure", "sprite": "MidCorridor", "path": INKCEL_HARBOR_MID, "motion": Vector2.ONE, "z": -15},
+		{"layer": "FarArchWindows", "sprite": "FarBackdrop", "path": paths[0], "motion": Vector2(0.18, 0.0), "z": -25},
+		{"layer": "MidPoolStructure", "sprite": "MidCorridor", "path": paths[1], "motion": Vector2.ONE, "z": -15},
 	]
 	for spec in specs:
 		var layer := ParallaxLayer.new()
@@ -291,11 +353,13 @@ func _setup_inkcel_harbor_layers() -> void:
 
 
 func _setup_gothic_tiles() -> void:
-	if _is_inkcel_harbor():
-		# 구 픽셀 바닥·발판·쇠사슬·앞쪽 아치는 만들지 않고, 승강 우물이 있는 방에만 구멍을 그린다
+	if _is_inkcel_zone():
+		# 구 픽셀 바닥·앞쪽 아치는 만들지 않는다. 발판은 중경 그림의 돌로, 승강 우물은 구멍으로 그린다
 		_gothic_tiles_root = Node2D.new()
 		_gothic_tiles_root.name = "GothicTiles"
 		add_child(_gothic_tiles_root)
+		_setup_inkcel_floor_cover()
+		_setup_inkcel_platforms()
 		var ink_well_x := _get_bottom_well_x()
 		if ink_well_x >= 0.0:
 			var ink_well := Node2D.new()
@@ -304,6 +368,8 @@ func _setup_gothic_tiles() -> void:
 			ink_well.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			ink_well.draw.connect(_draw_inkcel_well.bind(ink_well, ink_well_x, _get_floor_y()))
 			_gothic_tiles_root.add_child(ink_well)
+			if pelagos_zone_key == "z00" and ResourceLoader.exists(INKCEL_WELL_FRAME):
+				_add_inkcel_sprite(_gothic_tiles_root, "HarborWellFrame", INKCEL_WELL_FRAME, Vector2(ink_well_x, _get_floor_y() - INKCEL_WELL_FRAME_FOOT), 2)
 		return
 	super._setup_gothic_tiles()
 	var well_x := _get_bottom_well_x()
@@ -340,12 +406,76 @@ func _setup_gothic_tiles() -> void:
 	well_vis.queue_redraw()
 
 
+## 구 픽셀 적·보스·NPC의 물그림자(z=-2)가 돌바닥에 비치지 않도록, 중경 그림의 바닥 부분만 같은 자리(z=-1)에 한 겹 더 깐다.
+func _setup_inkcel_floor_cover() -> void:
+	var floor_y := _get_floor_y()
+	var spr := _add_inkcel_sprite(_gothic_tiles_root, "InkFloorCover", str(INKCEL_ZONE_BG[pelagos_zone_key][1]), Vector2(0.0, floor_y), -1)
+	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	spr.centered = false
+	spr.region_enabled = true
+	spr.region_rect = Rect2(0.0, floor_y, float(room_width), INKCEL_VIEW.y - floor_y)
+
+
+## 잉크 구역의 공중 발판. 충돌 모양은 씬 그대로 두고, 중경 그림의 돌을 잘라 천장 쇠사슬에 매달린 모습으로 그린다.
+func _setup_inkcel_platforms() -> void:
+	var ledges: Array[Rect2] = []
+	for child in get_children():
+		if child is StaticBody2D and child.name.begins_with("Platform"):
+			var cs := child.get_node_or_null("CollisionShape2D") as CollisionShape2D
+			if cs == null or not (cs.shape is RectangleShape2D):
+				continue
+			var sz := (cs.shape as RectangleShape2D).size
+			var top_left := (child as StaticBody2D).position - sz * 0.5
+			var spr := _add_inkcel_sprite(_gothic_tiles_root, "Tile_%s" % child.name, INKCEL_ZONE_BG[pelagos_zone_key][1], top_left, 3)
+			spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			spr.centered = false
+			spr.region_enabled = true
+			spr.region_rect = Rect2(top_left.x, INKCEL_LEDGE_SRC_Y, sz.x, INKCEL_LEDGE_H)
+			var rim := Node2D.new()
+			rim.name = "InkRim"
+			rim.draw.connect(func() -> void: rim.draw_rect(Rect2(0.0, 0.0, sz.x, INKCEL_LEDGE_H), Color("040608"), false, 2.5, true))
+			spr.add_child(rim)
+			ledges.append(Rect2(top_left, Vector2(sz.x, INKCEL_LEDGE_H)))
+		elif child is StaticBody2D and child.is_in_group("pogoable") and child.get_node_or_null("PogoSpikeSprite") == null:
+			var spike := _add_inkcel_sprite(child, "PogoSpikeSprite", "res://assets/tiles/pogo_spike.png", Vector2(0.0, 8.0), 4)
+			spike.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 잉크 가시 그림이 나오기 전까지 구 픽셀 그림 유지
+	if ledges.is_empty():
+		return
+	var chains := Node2D.new()
+	chains.name = "PlatformHangingChains"
+	chains.z_index = 1
+	chains.draw.connect(_draw_inkcel_chains.bind(chains, ledges))
+	chains.modulate = Color(1.0, 1.0, 1.0, 0.72)  # 배경 아치보다 튀지 않게 살짝 가라앉힌다
+	_gothic_tiles_root.add_child(chains)
+
+
+func _draw_inkcel_chains(node: Node2D, ledges: Array[Rect2]) -> void:
+	var ink := Color("040608")
+	var iron := Color("3A5663")
+	for r in ledges:
+		for cx in [r.position.x + 14.0, r.end.x - 14.0]:
+			var y: float = r.position.y
+			var link := 0
+			while y > -12.0:
+				# 앞을 보는 고리(타원)와 옆을 보는 고리(막대)를 번갈아 그린다
+				if link % 2 == 0:
+					node.draw_set_transform(Vector2(cx, y - 6.0), 0.0, Vector2(0.55, 1.0))
+					node.draw_arc(Vector2.ZERO, 6.5, 0.0, TAU, 16, ink, 5.0, true)
+					node.draw_arc(Vector2.ZERO, 6.5, 0.0, TAU, 16, iron, 2.0, true)
+					node.draw_set_transform(Vector2.ZERO)
+				else:
+					node.draw_line(Vector2(cx, y), Vector2(cx, y - 11.0), ink, 4.5, true)
+					node.draw_line(Vector2(cx, y - 1.0), Vector2(cx, y - 10.0), iron, 1.8, true)
+				y -= 10.0
+				link += 1
+
+
 ## 중경 그림의 돌바닥 위에 승강 우물 구멍을 덮어 그린다. 안쪽 벽은 같은 그림의 벽돌을 어둡게 재사용한다.
 func _draw_inkcel_well(node: Node2D, well_x: float, floor_y: float) -> void:
 	var ink := Color("040608")
 	var lx := well_x - WELL_HALF_WIDTH
 	var rx := well_x + WELL_HALF_WIDTH
-	var top := floor_y - 1.0
+	var top := floor_y + INKCEL_WELL_BACK_LIP
 	var bottom := float(room_height) + 8.0
 	var deep := Color("02070C")
 	node.draw_polygon(
@@ -353,17 +483,18 @@ func _draw_inkcel_well(node: Node2D, well_x: float, floor_y: float) -> void:
 		PackedColorArray([Color("0B2A38"), Color("0B2A38"), deep, deep])
 	)
 	# 양쪽 안쪽 벽: 위는 좁고 아래로 갈수록 어두워지는 벽돌 면
-	var mid_tex := load(INKCEL_HARBOR_MID) as Texture2D
+	var mid_tex := load(str(INKCEL_ZONE_BG[pelagos_zone_key][1])) as Texture2D
 	var wall_w := 16.0
-	var wall_h := float(room_height) - floor_y
+	var wall_h := float(room_height) - top
 	for side in [lx, rx - wall_w]:
-		var src := Rect2(side, floor_y, wall_w, wall_h)
-		node.draw_texture_rect_region(mid_tex, Rect2(side, floor_y, wall_w, wall_h), src, Color(0.42, 0.50, 0.56))
+		var src := Rect2(fposmod(side, INKCEL_VIEW.x), top, wall_w, wall_h)
+		node.draw_texture_rect_region(mid_tex, Rect2(side, top, wall_w, wall_h), src, Color(0.42, 0.50, 0.56))
 	node.draw_line(Vector2(lx + wall_w, top + 8.0), Vector2(lx + wall_w, bottom), ink, 2.0, true)
 	node.draw_line(Vector2(rx - wall_w, top + 8.0), Vector2(rx - wall_w, bottom), ink, 2.0, true)
 	node.draw_line(Vector2(lx, top), Vector2(lx + wall_w, top + 8.0), ink, 2.0, true)
 	node.draw_line(Vector2(rx, top), Vector2(rx - wall_w, top + 8.0), ink, 2.0, true)
 	# 구멍 테두리 잉크 선
+	node.draw_line(Vector2(lx, top), Vector2(rx, top), ink, 3.0, true)
 	node.draw_line(Vector2(lx, top), Vector2(lx, bottom), ink, 3.0, true)
 	node.draw_line(Vector2(rx, top), Vector2(rx, bottom), ink, 3.0, true)
 	# 아래에서 올라오는 공기 방울 (내려가는 길 표시)
@@ -400,8 +531,8 @@ func _draw_well_shaft_visual(node: Node2D, well_x: float, floor_y: float) -> voi
 
 
 func _setup_water_reflection() -> void:
-	if _is_inkcel_harbor():
-		return  # 잉크 항구는 화면 아래까지 돌바닥이 그려져 있어 구 픽셀 물 반사면이 필요 없다
+	if _is_inkcel_zone():
+		return  # 잉크 구역은 화면 아래까지 돌바닥이 그려져 있어 구 픽셀 물 반사면이 필요 없다
 	super._setup_water_reflection()
 	var well_x := _get_bottom_well_x()
 	if well_x < 0.0:
@@ -447,7 +578,7 @@ func _setup_gothic_props() -> void:
 	var w := float(room_width)
 	var prop_specs: Array[Dictionary] = []
 
-	var prop_zone := "" if _is_inkcel_harbor() else pelagos_zone_key  # 잉크 항구에는 구 픽셀 소품을 놓지 않는다
+	var prop_zone := "" if _is_inkcel_zone() else pelagos_zone_key  # 잉크 구역에는 구 픽셀 소품을 놓지 않는다
 	match prop_zone:
 		"z00":
 			prop_specs = [
@@ -520,12 +651,12 @@ func _setup_gothic_props() -> void:
 			ped.z_index = 2
 			_gothic_props_root.add_child(ped)
 
-	if _is_inkcel_harbor() and glass_archive_x >= 0.0 and ResourceLoader.exists(INKCEL_ARCHIVE):
+	if glass_archive_x >= 0.0 and _uses_inkcel_prop(INKCEL_ARCHIVE):
 		_add_inkcel_sprite(_gothic_props_root, "HarborGlassArchive", INKCEL_ARCHIVE, Vector2(glass_archive_x, floor_y - INKCEL_ARCHIVE_FOOT), 2)
 
 	# Deep-Sea Bench sprite (bench_deep_sea.png, 96x64, grounded at floor_y)
 	var bench_area := get_node_or_null("BenchArea") as Area2D
-	if bench_area != null and _is_inkcel_harbor() and ResourceLoader.exists(INKCEL_BENCH):
+	if bench_area != null and _uses_inkcel_prop(INKCEL_BENCH):
 		_add_inkcel_sprite(_gothic_props_root, "DeepSeaBenchSprite", INKCEL_BENCH, Vector2(bench_area.position.x, floor_y - INKCEL_BENCH_FOOT), 2)
 	elif bench_area != null:
 		var bench_path := "res://assets/props_gothic/bench_deep_sea.png"
@@ -539,7 +670,7 @@ func _setup_gothic_props() -> void:
 			bspr.z_index = 2
 			_gothic_props_root.add_child(bspr)
 
-	# ★ Final Seal Door (z01_02 hub, 160x192, grounded at floor_y)
+	# ★ Final Seal Door (z01_02 hub, 잉크 224x240 / 구 픽셀 160x192, 바닥 윗면에 접지)
 	if has_final_seal_door:
 		_setup_final_seal_door(floor_y)
 
@@ -547,13 +678,16 @@ func _setup_gothic_props() -> void:
 func _setup_final_seal_door(floor_y: float) -> void:
 	var door_root := Node2D.new()
 	door_root.name = "FinalSealDoor"
-	door_root.position = Vector2(final_seal_door_x, floor_y - 96.0)
+	var ink_door := _uses_inkcel_prop(INKCEL_SEAL_DOOR)
+	door_root.position = Vector2(final_seal_door_x, floor_y - (INKCEL_SEAL_DOOR_FOOT if ink_door else 96.0))
 	door_root.z_index = 2
 	_gothic_props_root.add_child(door_root)
 	_final_seal_door = door_root
 
 	var door_path := "res://assets/props_gothic/final_seal_door.png"
-	if ResourceLoader.exists(door_path):
+	if ink_door:
+		_add_inkcel_sprite(door_root, "DoorSprite", INKCEL_SEAL_DOOR, Vector2.ZERO, 0)
+	elif ResourceLoader.exists(door_path):
 		var dspr := Sprite2D.new()
 		dspr.name = "DoorSprite"
 		dspr.texture = load(door_path) as Texture2D
@@ -564,11 +698,30 @@ func _setup_final_seal_door(floor_y: float) -> void:
 	var glyphs := Node2D.new()
 	glyphs.name = "SealGlyphs"
 	glyphs.z_index = 3
-	glyphs.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	glyphs.draw.connect(_draw_final_seal_glyphs.bind(glyphs))
+	glyphs.draw.connect((_draw_inkcel_seal_glyphs if ink_door else _draw_final_seal_glyphs).bind(glyphs))
 	door_root.add_child(glyphs)
 	_seal_glyph_node = glyphs
 	glyphs.queue_redraw()
+
+
+## 잉크 봉인문의 돌 아치 위(왼쪽·꼭대기·오른쪽)에 봉인 3개를 놓는다. 풀린 봉인은 금빛 고리와 옥색 빛으로 켜진다.
+func _draw_inkcel_seal_glyphs(node: Node2D) -> void:
+	var seal_specs := [
+		{"id": "seal_1_lullaby", "pos": Vector2(-64.0, -62.0)},
+		{"id": "seal_2_hymn", "pos": Vector2(0.0, -101.0)},
+		{"id": "seal_3_dirge", "pos": Vector2(64.0, -62.0)},
+	]
+	for sp in seal_specs:
+		var lit := GameState.is_seal_unlocked(str(sp["id"]))
+		var p: Vector2 = sp["pos"]
+		if lit:
+			node.draw_circle(p, 17.0, Color(0.33, 0.91, 0.82, 0.16), true, -1.0, true)
+			node.draw_circle(p, 13.0, Color(0.33, 0.91, 0.82, 0.24), true, -1.0, true)
+		node.draw_circle(p, 9.5, Color("040608"), true, -1.0, true)
+		node.draw_circle(p, 7.5, Color("FFD27D") if lit else Color("2A444F"), true, -1.0, true)
+		node.draw_circle(p, 5.0, Color("54E8D0") if lit else Color("0A141A"), true, -1.0, true)
+		if lit:
+			node.draw_circle(p, 2.2, Color("F4FCFD"), true, -1.0, true)
 
 
 func _draw_final_seal_glyphs(node: Node2D) -> void:
@@ -596,13 +749,16 @@ func _setup_glass_tablet() -> void:
 	var floor_y := _get_floor_y()
 	var root_node := Node2D.new()
 	root_node.name = "GlassTablet"
-	root_node.position = Vector2(tablet_x, floor_y - 24.0)
+	var ink_tablet := _uses_inkcel_prop(INKCEL_TABLET)
+	root_node.position = Vector2(tablet_x, floor_y - (INKCEL_TABLET_FOOT if ink_tablet else 24.0))
 	root_node.z_index = 2
 	add_child(root_node)
 	_glass_tablet = root_node
 
 	var tex := load("res://assets/props_gothic/glass_tablet.png") as Texture2D
-	if tex:
+	if ink_tablet:
+		_add_inkcel_sprite(root_node, "Sprite2D", INKCEL_TABLET, Vector2.ZERO, 0)
+	elif tex:
 		var spr := Sprite2D.new()
 		spr.name = "Sprite2D"
 		spr.texture = tex
@@ -668,8 +824,17 @@ func _setup_pelagos_interactables() -> void:
 		lever.name = "ShortcutLever"
 		lever.position = lpos
 		lever.z_index = 4
-		lever.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		lever.draw.connect(_draw_shortcut_lever.bind(lever))
+		if _uses_inkcel_prop(INKCEL_LEVER):
+			# 밸브 그림은 한 장뿐이라, 열림 여부는 위에 얹은 작은 등불 색(산호색→옥색)으로 보여 준다
+			_add_inkcel_sprite(lever, "LeverSprite", INKCEL_LEVER, Vector2(0.0, floor_y - INKCEL_LEVER_FOOT - lpos.y), 0)
+			var lamp := Node2D.new()
+			lamp.name = "LeverLamp"
+			lamp.position = Vector2(0.0, floor_y - 112.0 - lpos.y)
+			lamp.draw.connect(_draw_inkcel_lever_lamp.bind(lamp))
+			lever.add_child(lamp)
+		else:
+			lever.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			lever.draw.connect(_draw_shortcut_lever.bind(lever))
 		add_child(lever)
 		_lever_node = lever
 		lever.queue_redraw()
@@ -704,7 +869,8 @@ func _setup_pelagos_interactables() -> void:
 		srect.size = Vector2(WELL_HALF_WIDTH * 2.0, 14.0)
 		scs.shape = srect
 		sgate.add_child(scs)
-		sgate.draw.connect(_draw_bottom_shaft_gate.bind(sgate))
+		sgate.draw.connect((_draw_inkcel_shaft_gate if _is_inkcel_zone() else _draw_bottom_shaft_gate).bind(sgate))
+		sgate.z_index = 2 if _is_inkcel_zone() else 0
 		add_child(sgate)
 		_bottom_shaft_gate = sgate
 		sgate.queue_redraw()
@@ -743,11 +909,11 @@ func get_late_features() -> PelagosLateFeatures:
 
 
 func _setup_pelagos_npc(id: String, x: float, floor_y: float) -> void:
-	var ink_path := str(INKCEL_NPC_SHEETS.get(id, ""))
-	if _is_inkcel_harbor() and ink_path != "" and ResourceLoader.exists(ink_path):
+	var spec: Dictionary = NPC_ASSET_MAP.get(id, {"base": "npc_orphe", "action": "idle"})
+	var ink_path := str(spec.get("ink", ""))
+	if ink_path != "" and ResourceLoader.exists(ink_path):
 		_setup_inkcel_npc(id, x, floor_y, ink_path)
 		return
-	var spec: Dictionary = NPC_ASSET_MAP.get(id, {"base": "npc_orphe", "action": "idle"})
 	var base_name := str(spec.get("base", "npc_orphe"))
 	var action_name := str(spec.get("action", "idle"))
 	var sheet_path := "res://assets/sprites/npcs_gothic/%s_sheet.png" % base_name
@@ -790,7 +956,7 @@ func _setup_pelagos_npc(id: String, x: float, floor_y: float) -> void:
 	npc.z_index = 3
 	npc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(npc)
-	var entry := {"id": id, "node": npc, "sprite": null, "mirror": null, "frame": Vector2i(frame_w, frame_h), "cols": cols, "row": row, "talk": false}
+	var entry := {"id": id, "node": npc, "sprite": null, "mirror": null, "frame": Vector2i(frame_w, frame_h), "cols": cols, "row": row}
 	_npcs.append(entry)
 
 	var spr_offset := Vector2(float(frame_w) * 0.5 - gc.x, float(frame_h) * 0.5 - gc.y)
@@ -832,7 +998,7 @@ func _setup_inkcel_npc(id: String, x: float, floor_y: float, sheet_path: String)
 	var spr := _add_inkcel_sprite(npc, "NpcSprite", sheet_path, Vector2(0.0, -INKCEL_NPC_FOOT), 0)
 	spr.region_enabled = true
 	spr.region_rect = Rect2(0, 0, INKCEL_NPC_FRAME, INKCEL_NPC_FRAME)
-	_npcs.append({"id": id, "node": npc, "sprite": spr, "mirror": null, "frame": Vector2i(INKCEL_NPC_FRAME, INKCEL_NPC_FRAME), "cols": INKCEL_NPC_COLS, "row": 0, "talk": true})
+	_npcs.append({"id": id, "node": npc, "sprite": spr, "mirror": null, "frame": Vector2i(INKCEL_NPC_FRAME, INKCEL_NPC_FRAME), "cols": INKCEL_NPC_COLS, "row": 0})
 
 
 func _setup_npc_panel() -> void:
@@ -844,7 +1010,7 @@ func _setup_npc_panel() -> void:
 	npanel.name = "NpcDialoguePanel"
 	npanel.position = Vector2(210.0, 68.0)
 	npanel.size = Vector2(860.0, 128.0)
-	if _is_inkcel_harbor():
+	if pelagos_zone_key == "z00":
 		# 왼쪽 위 구역 이름 배너(x 28~238)와 겹치지 않게 좌우를 좁힌다
 		npanel.position.x = 250.0
 		npanel.size.x = 780.0
@@ -853,6 +1019,14 @@ func _setup_npc_panel() -> void:
 	npanel.draw.connect(_on_npc_panel_draw.bind(npanel))
 	layer.add_child(npanel)
 	_npc_panel = npanel
+
+
+func _draw_inkcel_lever_lamp(node: Node2D) -> void:
+	var glow := Color("54E8D0") if GameState.is_shortcut_opened(shortcut_lever_id) else Color("FF6B5A")
+	node.draw_circle(Vector2.ZERO, 13.0, Color(glow, 0.20), true, -1.0, true)
+	node.draw_circle(Vector2.ZERO, 7.5, Color("040608"), true, -1.0, true)
+	node.draw_circle(Vector2.ZERO, 5.5, glow, true, -1.0, true)
+	node.draw_circle(Vector2(-1.6, -1.8), 1.6, Color("F4FCFD"), true, -1.0, true)
 
 
 func _draw_shortcut_lever(node: Node2D) -> void:
@@ -869,6 +1043,23 @@ func _draw_dash_gate(node: Node2D) -> void:
 		return
 	node.draw_rect(Rect2(-14.0, -96.0, 28.0, 192.0), Color(0.10, 0.24, 0.30, 0.78))
 	node.draw_rect(Rect2(-14.0, -96.0, 28.0, 192.0), Color("54E8D0"), false, 2.0)
+
+
+## 잉크 구역의 잠긴 우물 덮개. 황동 창살 문을 구멍 입구 전체에 덮는다.
+func _draw_inkcel_shaft_gate(node: Node2D) -> void:
+	var ink := Color("040608")
+	var brass := Color("A87A3C")
+	var r := Rect2(-WELL_HALF_WIDTH, -7.0, WELL_HALF_WIDTH * 2.0, 26.0)
+	node.draw_rect(r, Color(0.02, 0.05, 0.07, 0.85))
+	for i in range(1, 8):
+		var gx := r.position.x + r.size.x * float(i) / 8.0
+		node.draw_line(Vector2(gx, r.position.y), Vector2(gx, r.end.y), ink, 6.0, true)
+		node.draw_line(Vector2(gx, r.position.y), Vector2(gx, r.end.y), brass, 3.0, true)
+	for gy in [r.position.y + 3.0, r.end.y - 3.0]:
+		node.draw_line(Vector2(r.position.x, gy), Vector2(r.end.x, gy), ink, 8.0, true)
+		node.draw_line(Vector2(r.position.x, gy), Vector2(r.end.x, gy), brass, 5.0, true)
+		node.draw_line(Vector2(r.position.x, gy - 1.2), Vector2(r.end.x, gy - 1.2), Color("E3B76A"), 1.2, true)
+	node.draw_rect(r, ink, false, 2.5, true)
 
 
 func _draw_bottom_shaft_gate(node: Node2D) -> void:
@@ -913,9 +1104,8 @@ func _update_npcs() -> void:
 	_active_npc = nearest
 	if _npc_panel == null:
 		return
-	# 잉크 NPC는 [E / ↑]로 열고, 아직 교체 전인 다른 구역 NPC는 기존처럼 다가가면 바로 보인다
-	var wants_panel := not nearest.is_empty() and (_npc_talk_open or not bool(nearest["talk"]))
-	_npc_panel.visible = wants_panel and not is_any_modal_open() and not _tablet_open
+	# 모든 구역의 NPC는 [E / ↑]를 눌러야 대화가 열린다
+	_npc_panel.visible = _npc_talk_open and not nearest.is_empty() and not is_any_modal_open() and not _tablet_open
 	if _npc_panel.visible:
 		var line_count := (GameState.get_pelagos_npc(str(nearest["id"])).get("lines", []) as Array).size()
 		_npc_panel.size.y = 68.0 + 30.0 * float(maxi(2, line_count))
@@ -933,6 +1123,9 @@ func activate_shortcut_lever() -> bool:
 	_refresh_pelagos_gates()
 	if _lever_node:
 		_lever_node.queue_redraw()
+		var lamp := _lever_node.get_node_or_null("LeverLamp") as Node2D
+		if lamp:
+			lamp.queue_redraw()
 	if newly_opened:
 		GameState.acquisition_banner_requested.emit(
 			"숏컷 개방",
@@ -1157,7 +1350,7 @@ func _refresh_interact_prompt() -> void:
 		_hud.call("set_interact_prompt", "[E / ↑] 심해 벤치", true)
 	elif _near_tablet:
 		_hud.call("set_interact_prompt", "[↑ / E] 유리 비석 조사", true)
-	elif bool(_active_npc.get("talk", false)):
+	elif not _active_npc.is_empty():
 		_hud.call("set_interact_prompt", "[E / ↑] 대화하기", not _npc_talk_open)
 	elif _near_lever and shortcut_lever_id != "" and not GameState.is_shortcut_opened(shortcut_lever_id):
 		_hud.call("set_interact_prompt", "[E / ↑] 숏컷 레버 작동", true)
@@ -1197,7 +1390,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			activate_shortcut_lever()
 			get_viewport().set_input_as_handled()
 			return
-	if bool(_active_npc.get("talk", false)) and not _near_bench and _can_open_world_modal():
+	if not _active_npc.is_empty() and not _near_bench and _can_open_world_modal():
 		var key_ev_n := event as InputEventKey
 		var pressed_e_n: bool = key_ev_n != null and key_ev_n.pressed and not key_ev_n.echo and key_ev_n.keycode == KEY_E
 		if event.is_action_pressed("move_up") or pressed_e_n:

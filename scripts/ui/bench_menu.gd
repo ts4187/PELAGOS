@@ -11,6 +11,9 @@ const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
 const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
 const FONT_SEMIBOLD := preload("res://assets/fonts/Pretendard-SemiBold.otf")
 
+const BRASS := Color("C99A4B")
+const JADE := Color("54E8D0")
+
 const TAB_WEAPONS := 0
 const TAB_CHARMS := 1
 
@@ -197,8 +200,12 @@ func _block_world_shortcut(event: InputEvent) -> void:
 func _on_canvas_draw() -> void:
 	# Right-aligned Silksong-style Deep-Sea Bench modal panel (matching mockup 02_ingame_z00_harbor_bench_ui.png)
 	var panel := Rect2(700.0, 74.0, 524.0, 566.0)
-	canvas.draw_rect(panel, Color(0.020, 0.055, 0.082, 0.94))
-	canvas.draw_rect(panel, Color("54E8D0"), false, 3.0)
+	# 짙은 심해 남색 바탕 + 얇은 황동(바깥)·옥색(안쪽) 이중 잉크 테두리
+	canvas.draw_rect(panel.grow(3.0), Color("040608"), false, 4.0, true)
+	canvas.draw_rect(panel, Color8(7, 19, 30, 235))
+	canvas.draw_rect(panel, BRASS, false, 1.6, true)
+	canvas.draw_rect(panel.grow(-6.0), Color(JADE, 0.55), false, 1.0, true)
+	_draw_corner_studs(panel)
 
 	# Header
 	canvas.draw_string(FONT_SEMIBOLD, Vector2(panel.position.x + 24.0, panel.position.y + 38.0), "심해 벤치  |  유물 무기 · 부적 교체", HORIZONTAL_ALIGNMENT_LEFT, 476.0, 20, Color("FFD27D"))
@@ -222,6 +229,14 @@ func _on_canvas_draw() -> void:
 	# Footer reminder
 	var foot_col := Color("FF6B5A") if _slot_error_timer > 0.0 else Color(0.75, 0.90, 0.92, 0.78)
 	canvas.draw_string(FONT_REGULAR, Vector2(panel.position.x + 24.0, panel.end.y - 22.0), "전투 중 1~5 즉시 교체 잠금  ·  ←→ 탭  ·  Enter 장착  ·  ESC 일어나기", HORIZONTAL_ALIGNMENT_LEFT, 480.0, 13, foot_col)
+
+
+## 테두리 네 모서리에 작은 황동 마름모 장식을 얹는다.
+func _draw_corner_studs(panel: Rect2) -> void:
+	for c in [panel.position, Vector2(panel.end.x, panel.position.y), panel.end, Vector2(panel.position.x, panel.end.y)]:
+		for spec in [[7.0, Color("040608")], [4.5, BRASS]]:
+			var r: float = spec[0]
+			canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), spec[1])
 
 
 func _draw_weapons_list(panel: Rect2) -> void:

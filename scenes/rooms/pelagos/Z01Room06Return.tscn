@@ -37,7 +37,7 @@ left_target_spawn = "FromRight"
 top_target_room = "z01_05"
 top_target_spawn = "FromBottom"
 shortcut_lever_id = "z01_06_to_hub"
-shortcut_lever_pos = Vector2(520, 565)
+shortcut_lever_pos = Vector2(700, 565)
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(640, 360)

@@ -11,6 +11,12 @@ const ECG_SHADER := preload("res://scripts/ui/ecg_pulse.gdshader")
 const TOP_HUD_MAX_Y := 52.0
 const BOSS_BAR_WIDTH := 460.0
 const BOSS_TRAIL_DELAY := 0.35
+# 2D 잉크·셀 유리병(72x96). 세 장이 모두 있을 때만 쓰고, 없으면 구 픽셀 유리병으로 돌아간다
+const INKCEL_VIALS := [
+	"res://assets/inkcel/ui/hud_vial_full.png",
+	"res://assets/inkcel/ui/hud_vial_empty.png",
+	"res://assets/inkcel/ui/hud_vial_cracked.png",
+]
 const HP_PIP_ORIGIN := Vector2(28.0, 10.0)
 const HP_PIP_SIZE := Vector2(18.0, 24.0)
 const HP_PIP_GAP := 8.0
@@ -32,6 +38,10 @@ var _ecg_material: ShaderMaterial = null
 var _vial_full_tex: Texture2D = null
 var _vial_empty_tex: Texture2D = null
 var _vial_cracked_tex: Texture2D = null
+var _ink_vials: bool = false
+var _pip_origin: Vector2 = HP_PIP_ORIGIN
+var _pip_size: Vector2 = HP_PIP_SIZE
+var _pip_gap: float = HP_PIP_GAP
 var _weapon_icons: Dictionary = {}
 
 var _vignette_alpha: float = 0.0
@@ -131,12 +141,34 @@ func _load_gothic_hud_textures() -> void:
 	_vial_full_tex = load("res://assets/ui/gothic_hud/vial_full.png") as Texture2D
 	_vial_empty_tex = load("res://assets/ui/gothic_hud/vial_empty.png") as Texture2D
 	_vial_cracked_tex = load("res://assets/ui/gothic_hud/vial_cracked.png") as Texture2D
+	_ink_vials = INKCEL_VIALS.all(func(p: String) -> bool: return ResourceLoader.exists(p))
+	if _ink_vials:
+		_vial_full_tex = _load_smooth_texture(INKCEL_VIALS[0])
+		_vial_empty_tex = _load_smooth_texture(INKCEL_VIALS[1])
+		_vial_cracked_tex = _load_smooth_texture(INKCEL_VIALS[2])
+		# 잉크 유리병은 무늬가 세밀해 조금 크게(24x32) 그린다. 맨 아래가 y=37이라 기력선(y=40)과 겹치지 않는다
+		_pip_origin = Vector2(28.0, 5.0)
+		_pip_size = Vector2(24.0, 32.0)
+		_pip_gap = 4.0
+		overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_weapon_icons.clear()
 	for wid in WeaponData.WEAPON_ORDER:
 		var def := WeaponData.get_weapon(wid)
 		var t := load(str(def["icon"])) as Texture2D
 		if t:
 			_weapon_icons[wid] = t
+
+
+## 큰 그림을 작게 줄여 그려도 외곽선이 깨지지 않도록 밉맵(미리 줄여 둔 그림)을 만들어 둔다.
+func _load_smooth_texture(path: String) -> Texture2D:
+	var tex := load(path) as Texture2D
+	var img := tex.get_image() if tex else null
+	if img == null:
+		return tex
+	if img.is_compressed() and img.decompress() != OK:
+		return tex
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 func _setup_ecg_shader() -> void:
@@ -158,7 +190,7 @@ func _sync_pip_array(count: int) -> void:
 
 func get_top_hud_bottom() -> float:
 	var ecg_bottom := ecg_bar.offset_bottom if ecg_bar else 51.0
-	return maxf(HP_PIP_ORIGIN.y + HP_PIP_SIZE.y, maxf(ecg_bottom, 48.0))
+	return maxf(_pip_origin.y + _pip_size.y, maxf(ecg_bottom, 48.0))
 
 
 func get_hp_pip_count() -> int:
@@ -403,8 +435,8 @@ func _spawn_pip_shatter(pip_idx: int) -> void:
 
 
 func _get_pip_center(pip_idx: int) -> Vector2:
-	var x := HP_PIP_ORIGIN.x + float(pip_idx) * (HP_PIP_SIZE.x + HP_PIP_GAP) + HP_PIP_SIZE.x * 0.5
-	var y := HP_PIP_ORIGIN.y + HP_PIP_SIZE.y * 0.5
+	var x := _pip_origin.x + float(pip_idx) * (_pip_size.x + _pip_gap) + _pip_size.x * 0.5
+	var y := _pip_origin.y + _pip_size.y * 0.5
 	return Vector2(x, y)
 
 
@@ -450,7 +482,7 @@ func _draw_hp_droplets() -> void:
 		var c := _get_pip_center(i)
 		var filled := i < hp
 		var breathe := 1.0 + (sin(_anim_time * (7.5 if critical else 3.2) + float(i) * 0.55) * (0.09 if critical else 0.04))
-		var sz := HP_PIP_SIZE * (breathe if filled else 1.0)
+		var sz := _pip_size * (breathe if filled else 1.0)
 		var rect := Rect2(c - sz * 0.5, sz)
 
 		if _vial_full_tex != null and _vial_cracked_tex != null:
@@ -459,7 +491,7 @@ func _draw_hp_droplets() -> void:
 				overlay.draw_texture_rect(tex, rect, false, Color(1.0, 0.65, 0.60, 1.0) if critical else Color.WHITE)
 			else:
 				var etex := _vial_cracked_tex if i == hp else (_vial_empty_tex if _vial_empty_tex else _vial_cracked_tex)
-				overlay.draw_texture_rect(etex, rect, false, Color(0.75, 0.78, 0.82, 0.65))
+				overlay.draw_texture_rect(etex, rect, false, Color.WHITE if _ink_vials else Color(0.75, 0.78, 0.82, 0.65))
 		else:
 			var hw := sz.x * 0.46
 			var hh := sz.y * 0.48
@@ -472,9 +504,11 @@ func _draw_hp_droplets() -> void:
 	# Equipped weapon compact icon next to HP vials (y = 10..34 <= 52px)
 	var wtex: Texture2D = _weapon_icons.get(GameState.equipped_weapon, null)
 	if wtex != null:
-		var wrect := Rect2(168.0, 10.0, 24.0, 24.0)
+		# 최대 체력이 늘어 유리병이 많아지면 무기 그림을 그만큼 오른쪽으로 민다
+		var wx := maxf(168.0, _get_pip_center(max_hp - 1).x + _pip_size.x * 0.5 + 8.0)
+		var wrect := Rect2(wx, 10.0, 24.0, 24.0)
 		overlay.draw_texture_rect(wtex, wrect, false, Color.WHITE)
-		overlay.draw_arc(Vector2(180.0, 22.0), 13.0, 0.0, TAU, 20, Color(0.86, 0.72, 0.44, 0.55), 1.1, true)
+		overlay.draw_arc(Vector2(wx + 12.0, 22.0), 13.0, 0.0, TAU, 20, Color(0.86, 0.72, 0.44, 0.55), 1.1, true)
 
 	# Shatter sparks on HP loss
 	for sp in _shatter_sparks:
