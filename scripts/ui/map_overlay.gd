@@ -83,6 +83,7 @@ const PELAGOS_ROOM_LAYOUT := {
 
 var is_open: bool = false
 var _just_opened: bool = false
+var _fade_tween: Tween = null
 var _pulse_time: float = 0.0
 
 @onready var root_ctrl: Control = $Root
@@ -113,9 +114,17 @@ func _get_active_layout() -> Dictionary:
 	return PELAGOS_ROOM_LAYOUT
 
 
+## 진행 중인 열림/닫힘 트윈을 멈춘다. 이전 닫힘 콜백이 새로 연 창을 끄는 일을 막는다.
+func _kill_fade_tween() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_tween = null
+
+
 func open_map() -> void:
 	if is_open:
 		return
+	_kill_fade_tween()
 	is_open = true
 	_just_opened = true
 	visible = true
@@ -128,21 +137,24 @@ func open_map() -> void:
 		var ch: int = ChapterTheme.current_chapter
 		title_label.text = "%d장 · %s" % [ch, str(pal.get("name", "첫 번째 레인"))]
 	canvas.queue_redraw()
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(root_ctrl, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC)
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(root_ctrl, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC)
 
 
 func close_map() -> void:
 	if not is_open:
 		return
+	_kill_fade_tween()
 	is_open = false
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(root_ctrl, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_CUBIC)
-	tw.finished.connect(func() -> void:
-		visible = false
-		overlay_closed.emit()
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(root_ctrl, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_CUBIC)
+	_fade_tween.finished.connect(func() -> void:
+		# 닫히는 사이 다시 열렸다면 새 창을 건드리지 않는다
+		if not is_open:
+			visible = false
+			overlay_closed.emit()
 	)
 
 

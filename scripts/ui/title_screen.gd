@@ -17,6 +17,9 @@ var _slot_mode: bool = false
 var _slot_idx: int = 0
 var _delete_confirm_slot: int = -1
 
+# 설정창이 열려 있었는지 기억해, 닫힌 바로 그 프레임의 메뉴 입력을 한 번 건너뛴다
+var _settings_just_closed: bool = false
+
 @onready var title_label: Label = $UiLayer/Root/TitleLabel
 @onready var subtitle_label: Label = $UiLayer/Root/SubtitleLabel
 @onready var divider: Control = $UiLayer/Root/Divider
@@ -211,7 +214,15 @@ func _process(delta: float) -> void:
 	if _hero_weapon:
 		_hero_weapon.region_rect = Rect2((idle_col % 2) * 64, 0, 64, 64)
 
-	if settings_overlay.is_open or RoomManager.is_transitioning():
+	if settings_overlay.is_open:
+		_settings_just_closed = true
+		return
+	if _settings_just_closed:
+		# 설정창을 닫은 Enter/Space가 같은 프레임에 뒤쪽 메뉴까지 누르지 않게 막는다.
+		# Input.is_action_just_pressed()는 set_input_as_handled()의 영향을 받지 않으므로 이 보호가 필요하다.
+		_settings_just_closed = false
+		return
+	if RoomManager.is_transitioning():
 		return
 
 	if _slot_mode:

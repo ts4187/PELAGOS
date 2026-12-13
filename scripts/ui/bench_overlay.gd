@@ -20,6 +20,7 @@ var _album_idx: int = 0
 var _equip_idx: int = 0
 var _slot_error_timer: float = 0.0
 var _just_opened: bool = false
+var _fade_tween: Tween = null
 var _equip_pop_scale: float = 1.0
 var _charm_textures: Dictionary = {}
 var _equip_textures: Dictionary = {}
@@ -94,9 +95,17 @@ func has_charm_badge(charm_id: String) -> bool:
 	return _charm_textures.has(charm_id) and _charm_textures[charm_id] != null
 
 
+## 진행 중인 열림/닫힘 트윈을 멈춘다. 이전 닫힘 콜백이 새로 연 창을 끄는 일을 막는다.
+func _kill_fade_tween() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_tween = null
+
+
 func open_bench(room_id: String = "") -> void:
 	if is_open:
 		return
+	_kill_fade_tween()
 	if room_id != "":
 		GameState.rest_at_bench(room_id)
 	is_open = true
@@ -110,22 +119,25 @@ func open_bench(room_id: String = "") -> void:
 	visible = true
 	_sync_tab_visibility()
 	canvas.queue_redraw()
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(root_ctrl, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(root_ctrl, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
 
 
 func close_bench() -> void:
 	if not is_open:
 		return
+	_kill_fade_tween()
 	is_open = false
 	GameState.save_game()
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(root_ctrl, "modulate:a", 0.0, 0.18).set_trans(Tween.TRANS_SINE)
-	tw.finished.connect(func() -> void:
-		visible = false
-		overlay_closed.emit()
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(root_ctrl, "modulate:a", 0.0, 0.18).set_trans(Tween.TRANS_SINE)
+	_fade_tween.finished.connect(func() -> void:
+		# 닫히는 사이 다시 열렸다면 새 창을 건드리지 않는다
+		if not is_open:
+			visible = false
+			overlay_closed.emit()
 	)
 
 

@@ -789,6 +789,11 @@ func _refresh_pelagos_gates() -> void:
 		_seal_glyph_node.queue_redraw()
 
 
+## PELAGOS 방은 BenchMenu만 쓰므로 구 BenchOverlay를 만들지 않는다.
+func _uses_legacy_bench_overlay() -> bool:
+	return false
+
+
 func _setup_overlays() -> void:
 	super._setup_overlays()
 	_bench_menu = BENCH_MENU_SCENE.instantiate()
@@ -874,9 +879,14 @@ func _connect_room_triggers() -> void:
 				player.apply_player_damage(1)
 				if not player.is_dead:
 					var safe_spawn := get_node_or_null("Spawns/SafeSpawn") as Node2D
+					if safe_spawn == null:
+						# SafeSpawn이 없는 방은 기본 시작 지점으로 되돌린다
+						safe_spawn = get_node_or_null("Spawns/DefaultSpawn") as Node2D
 					if safe_spawn:
 						player.global_position = safe_spawn.global_position
 						player.velocity = Vector2.ZERO
+						if camera is PelagosCamera:
+							(camera as PelagosCamera).snap_to_target(player.global_position, float(player.facing))
 		)
 
 
@@ -1017,7 +1027,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_sync_modal_pause()
 			get_viewport().set_input_as_handled()
 			return
-	if _near_lever and not is_any_modal_open():
+	# 이미 연 레버는 입력을 가로채지 않는다 (근처에서 공격·↑·E가 정상 동작하도록)
+	if _near_lever and not is_any_modal_open() and shortcut_lever_id != "" and not GameState.is_shortcut_opened(shortcut_lever_id):
 		var key_ev := event as InputEventKey
 		var pressed_e: bool = key_ev != null and key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_E
 		if event.is_action_pressed("move_up") or pressed_e or event.is_action_pressed("melee"):
