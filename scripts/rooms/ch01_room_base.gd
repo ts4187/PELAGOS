@@ -16,8 +16,9 @@ const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
 const PELAGOS_CAMERA_SCRIPT := preload("res://scripts/core/pelagos_camera.gd")
-const EXPLORE_CAMERA_ZOOM := Vector2(2.0, 2.0)
-const BOSS_CAMERA_ZOOM := Vector2(2.0, 2.0)
+# PelagosCamera.FIXED_ZOOM과 같은 1280x720 네이티브 배율 (Phase 7-1 2D 잉크·셀 전환)
+const EXPLORE_CAMERA_ZOOM := Vector2(1.0, 1.0)
+const BOSS_CAMERA_ZOOM := Vector2(1.0, 1.0)
 var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 
 @export var room_id: String = "ch01_01"
@@ -741,6 +742,11 @@ func _setup_post_fx() -> void:
 	_post_fx_layer.add_child(_post_fx_rect)
 
 
+## 구 벤치 창(BenchOverlay)을 쓰는 방인지 여부. PELAGOS 방은 BenchMenu를 쓰므로 false로 바꾼다.
+func _uses_legacy_bench_overlay() -> bool:
+	return true
+
+
 func _setup_overlays() -> void:
 	_memory_overlay = MEMORY_OVERLAY_SCENE.instantiate()
 	add_child(_memory_overlay)
@@ -750,9 +756,10 @@ func _setup_overlays() -> void:
 	add_child(_settings_overlay)
 	_settings_overlay.overlay_closed.connect(_sync_modal_pause)
 
-	_bench_overlay = BENCH_OVERLAY_SCENE.instantiate()
-	add_child(_bench_overlay)
-	_bench_overlay.overlay_closed.connect(_sync_modal_pause)
+	if _uses_legacy_bench_overlay():
+		_bench_overlay = BENCH_OVERLAY_SCENE.instantiate()
+		add_child(_bench_overlay)
+		_bench_overlay.overlay_closed.connect(_sync_modal_pause)
 
 	_map_overlay = MAP_OVERLAY_SCENE.instantiate()
 	add_child(_map_overlay)
@@ -797,7 +804,9 @@ func _setup_camera() -> void:
 	camera.zoom = BASE_CAMERA_ZOOM
 	RoomManager.setup_camera_limits(camera, room_width, room_height)
 	var floor_y := _get_floor_y()
-	var bottom_lim := mini(room_height, int(floor_y + 44.0))
+	# 하단 한계가 화면 높이(720 / 배율)보다 작으면 카메라가 위로 밀려 방 위쪽 빈 공간이 드러나므로 최소 한 화면 높이를 보장한다
+	var view_h := int(ceilf(720.0 / BASE_CAMERA_ZOOM.y))
+	var bottom_lim := mini(room_height, maxi(int(floor_y + 44.0), view_h))
 	camera.limit_bottom = bottom_lim
 	if camera is PelagosCamera:
 		var pcam := camera as PelagosCamera
@@ -1015,7 +1024,8 @@ func _spawn_ability_orb(pos: Vector2, frag_type: int) -> void:
 
 func is_any_modal_open() -> bool:
 	var demo_open := _hud != null and _hud.has_method("is_demo_open") and bool(_hud.is_demo_open())
-	return _memory_overlay.is_open or _settings_overlay.is_open or _bench_overlay.is_open or _map_overlay.is_open or demo_open
+	var bench_open: bool = _bench_overlay != null and _bench_overlay.is_open
+	return _memory_overlay.is_open or _settings_overlay.is_open or bench_open or _map_overlay.is_open or demo_open
 
 
 func _sync_modal_pause() -> void:
@@ -1053,7 +1063,7 @@ func _on_memory_overlay_requested(chapter_index: int, page_index: int) -> void:
 
 
 func _on_bench_interact_requested(bench_room_id: String) -> void:
-	if is_any_modal_open():
+	if is_any_modal_open() or _bench_overlay == null:
 		return
 	_bench_overlay.open_bench(bench_room_id)
 	_sync_modal_pause()
@@ -1076,7 +1086,7 @@ func _on_player_died() -> void:
 			if _post_fx_mat:
 				_post_fx_mat.set_shader_parameter("vignette_strength", v)
 		, 0.0, 0.45, 0.45)
-	# Phase 5-3: Keep integer BASE_CAMERA_ZOOM (2.0) with zero non-integer zoom tween
+	# 사망 연출에서도 BASE_CAMERA_ZOOM(1.0)을 그대로 유지한다 (배율 트윈 없음)
 
 
 func reset_death_visuals() -> void:
@@ -1172,6 +1182,19 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## 지도·설정을 지금 열어도 되는지 확인한다. 사망·방 전환·보스 연출·스토리 컷 중에는 열지 않는다.
+func _can_open_world_modal() -> bool:
+	if is_any_modal_open() or RoomManager.is_transitioning():
+		return false
+	if _is_death_sequence or (is_instance_valid(player) and player.is_dead):
+		return false
+	if _boss_cinematic != null and _boss_cinematic.is_playing():
+		return false
+	if _cinematic_story != null and bool(_cinematic_story.get("is_open")):
+		return false
+	return true
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _tablet_open and (event.is_action_pressed("pause") or event.is_action_pressed("jump") or event.is_action_pressed("ui_accept")):
 		close_glass_tablet()
@@ -1190,11 +1213,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_shake"):
 		HitFeel.cycle_shake_scale()
 	elif event.is_action_pressed("toggle_map"):
-		if not is_any_modal_open():
+		if _can_open_world_modal():
 			_map_overlay.open_map()
 			_sync_modal_pause()
 	elif event.is_action_pressed("pause"):
-		if not is_any_modal_open():
+		if _can_open_world_modal():
 			_settings_overlay.open_settings()
 			_sync_modal_pause()
 	elif event.is_action_pressed("restart_arena"):

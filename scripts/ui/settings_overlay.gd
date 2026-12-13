@@ -9,6 +9,7 @@ signal overlay_closed
 var is_open: bool = false
 var _selected_idx: int = 0
 var _just_opened: bool = false
+var _fade_tween: Tween = null
 var _rows: Array[Dictionary] = []
 
 @onready var root_control: Control = $Root
@@ -66,9 +67,17 @@ func _build_rows() -> void:
 	_refresh_rows()
 
 
+## 진행 중인 열기·닫기 페이드를 멈춘다. 이전 닫힘 콜백이 새로 연 창을 숨기지 못하게 한다.
+func _kill_fade_tween() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_tween = null
+
+
 func open_settings() -> void:
 	if is_open:
 		return
+	_kill_fade_tween()
 	is_open = true
 	_just_opened = true
 	_selected_idx = 0
@@ -76,22 +85,25 @@ func open_settings() -> void:
 	_refresh_rows()
 	top_divider.queue_redraw()
 	bottom_divider.queue_redraw()
-	var tween := create_tween()
-	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tween.tween_property(root_control, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC)
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(root_control, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC)
 
 
 func close_settings() -> void:
 	if not is_open:
 		return
+	_kill_fade_tween()
 	is_open = false
 	GameState.save_settings()
-	var tween := create_tween()
-	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tween.tween_property(root_control, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_CUBIC)
-	tween.finished.connect(func() -> void:
-		visible = false
-		overlay_closed.emit()
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(root_control, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_CUBIC)
+	_fade_tween.finished.connect(func() -> void:
+		# 닫히는 사이 다시 열렸다면 새 창을 건드리지 않는다
+		if not is_open:
+			visible = false
+			overlay_closed.emit()
 	)
 
 
@@ -151,6 +163,9 @@ func _adjust_current(dir: int) -> void:
 				idx = 1
 			idx = clampi(idx + dir, 0, 2)
 			HitFeel.shake_scale = scales[idx]
+			# 0%로 내리면 이미 남아 있던 흔들림도 즉시 멈춘다 (clear_shake가 없는 버전에서는 건너뜀)
+			if is_equal_approx(HitFeel.shake_scale, 0.0) and HitFeel.has_method("clear_shake"):
+				HitFeel.call("clear_shake")
 			HitFeel.shake_scale_changed.emit(HitFeel.shake_scale)
 		"vibration":
 			HitFeel.vibration_enabled = not HitFeel.vibration_enabled
@@ -180,6 +195,8 @@ func _activate_current() -> void:
 			close_settings()
 		"title":
 			is_open = false
+			# close_settings()를 거치지 않는 경로이므로 여기서 직접 설정을 저장한다
+			GameState.save_settings()
 			visible = false
 			overlay_closed.emit()
 			RoomManager.go_to_title()

@@ -19,6 +19,7 @@ var active_tab: int = TAB_WEAPONS
 var _weapon_idx: int = 0
 var _charm_idx: int = 0
 var _just_opened: bool = false
+var _fade_tween: Tween = null
 var _slot_error_timer: float = 0.0
 var _weapon_icons: Dictionary = {}
 var _charm_icons: Dictionary = {}
@@ -53,17 +54,24 @@ func _load_icons() -> void:
 				_charm_icons[cid] = tex
 
 
+## 진행 중인 열림/닫힘 트윈을 멈춘다. 이전 닫힘 콜백이 새로 연 창을 끄는 일을 막는다.
+func _kill_fade_tween() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_fade_tween = null
+
+
 func open_bench(room_id: String = "") -> void:
 	if is_open:
 		return
+	_kill_fade_tween()
+	# 에너지를 먼저 채워 두면 stats_changed 1회로 체력·에너지가 함께 갱신되고, 저장에도 가득 찬 값이 들어간다
+	GameState.energy = GameState.max_energy
 	if room_id != "":
-		GameState.rest_at_bench(room_id)
+		GameState.rest_at_bench(room_id)  # 체력 회복 + stats_changed 1회 + 저장
 	else:
 		GameState.hp = GameState.max_hp
-		GameState.energy = GameState.max_energy
 		GameState.stats_changed.emit()
-	GameState.energy = GameState.max_energy
-	GameState.stats_changed.emit()
 	GameState.is_at_bench = true
 	is_open = true
 	_just_opened = true
@@ -73,23 +81,26 @@ func open_bench(room_id: String = "") -> void:
 	_slot_error_timer = 0.0
 	visible = true
 	canvas.queue_redraw()
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(root_ctrl, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE)
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(root_ctrl, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE)
 
 
 func close_bench() -> void:
 	if not is_open:
 		return
+	_kill_fade_tween()
 	is_open = false
 	GameState.is_at_bench = false
 	GameState.save_game()
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(root_ctrl, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_SINE)
-	tw.finished.connect(func() -> void:
-		visible = false
-		overlay_closed.emit()
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.tween_property(root_ctrl, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_SINE)
+	_fade_tween.finished.connect(func() -> void:
+		# 닫히는 사이 다시 열렸다면 새 창을 건드리지 않는다
+		if not is_open:
+			visible = false
+			overlay_closed.emit()
 	)
 
 
@@ -129,9 +140,14 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_open or _just_opened:
+	if not is_open:
 		return
-	if event.is_action_pressed("pause"):
+	if _just_opened:
+		_block_world_shortcut(event)
+		return
+	var key_ev := event as InputEventKey
+	var pressed_e: bool = key_ev != null and key_ev.pressed and not key_ev.echo and key_ev.keycode == KEY_E
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or pressed_e:
 		get_viewport().set_input_as_handled()
 		close_bench()
 		return
@@ -168,6 +184,14 @@ func _input(event: InputEvent) -> void:
 			else:
 				_play_ui_sfx("ui_charm_equip")
 			canvas.queue_redraw()
+	else:
+		_block_world_shortcut(event)
+
+
+## 벤치가 열려 있는 동안 지도(Tab) 같은 월드 단축키가 뒤쪽 방으로 새어나가지 않게 막는다.
+func _block_world_shortcut(event: InputEvent) -> void:
+	if event is InputEventKey or event is InputEventJoypadButton:
+		get_viewport().set_input_as_handled()
 
 
 func _on_canvas_draw() -> void:
