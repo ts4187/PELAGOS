@@ -45,6 +45,8 @@ func _ensure_visual_nodes() -> void:
 		_comet_sprite.texture = _comet_tex
 		_comet_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_comet_sprite.offset = Vector2(-10.0, 0.0)
+		# 자식은 기본적으로 부모의 _draw()보다 위에 그려져 순백 코어를 덮으므로, 한 단계 아래로 내립니다.
+		_comet_sprite.z_index = -1
 		add_child(_comet_sprite)
 	if _echo_sprite == null:
 		_echo_sprite = Sprite2D.new()
@@ -52,6 +54,7 @@ func _ensure_visual_nodes() -> void:
 		_echo_sprite.texture = _comet_tex
 		_echo_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_echo_sprite.offset = Vector2(-14.0, 0.0)
+		_echo_sprite.z_index = -2  # 에코 꼬리는 혜성보다도 아래
 		_echo_sprite.visible = false
 		add_child(_echo_sprite)
 
@@ -205,6 +208,7 @@ func _on_area_entered(area: Area2D) -> void:
 func _draw() -> void:
 	if not is_active:
 		return
+	# 가독성 원칙: 외곽선 → 테두리 → 순백 코어 순서로 그립니다. 혜성 꼬리(z_index < 0)는 항상 이 아래에 있습니다.
 	# Hard-pixel high-contrast bullet (1px #040608 ink outline + opaque rim_color + pure white core, 0% translucent glow)
 	var visual_r := roundf(clampf(radius * (1.15 if is_echo_boosted else 1.0), 4.0, 12.0))
 	var ink := Color("040608")
