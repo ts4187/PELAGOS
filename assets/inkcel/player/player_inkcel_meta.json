@@ -1,0 +1,56 @@
+{
+  "style": "2d_ink_cel",
+  "character_id": "beluga_pilgrim_a2c",
+  "target_height_px": 112,
+  "feet_y": 176,
+  "animations": {
+    "idle": {
+      "path": "res://assets/inkcel/player/player_idle_4f.png",
+      "frames": 4,
+      "cell_w": 192,
+      "cell_h": 192,
+      "fps": 6,
+      "loop": true
+    },
+    "run": {
+      "path": "res://assets/inkcel/player/player_run_6f.png",
+      "frames": 6,
+      "cell_w": 192,
+      "cell_h": 192,
+      "fps": 11,
+      "loop": true
+    },
+    "jump_fall": {
+      "path": "res://assets/inkcel/player/player_jump_fall_6f.png",
+      "frames": 6,
+      "cell_w": 192,
+      "cell_h": 192,
+      "fps": 10,
+      "loop": false
+    },
+    "attack_side": {
+      "path": "res://assets/inkcel/player/player_attack_side_5f.png",
+      "frames": 5,
+      "cell_w": 192,
+      "cell_h": 192,
+      "fps": 18,
+      "loop": false
+    },
+    "attack_vfx": {
+      "path": "res://assets/inkcel/player/player_attack_vfx_5f.png",
+      "frames": 5,
+      "cell_w": 256,
+      "cell_h": 192,
+      "fps": 18,
+      "loop": false
+    },
+    "hurt": {
+      "path": "res://assets/inkcel/player/player_hurt_4f.png",
+      "frames": 4,
+      "cell_w": 192,
+      "cell_h": 192,
+      "fps": 10,
+      "loop": false
+    }
+  }
+}
