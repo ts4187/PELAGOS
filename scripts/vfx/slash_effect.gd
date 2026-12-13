@@ -8,6 +8,12 @@ const DURATION := 0.14
 const CHARGE_DURATION := 0.20
 const CHARGE_SMEAR_PATH := "res://assets/vfx/pixel_smear_charge.png"
 
+# Phase 7-1: 2D 잉크·셀 참격 시트 (256x192 5프레임). setup()의 custom_tex_path로 이 경로를 받으면 켜집니다.
+const INKCEL_SHEET_PATH := "res://assets/inkcel/player/player_attack_vfx_5f.png"
+const INKCEL_FRAMES := 5
+const INKCEL_FPS := 18.0
+const INKCEL_CELL := Vector2(256.0, 192.0)
+
 var _age: float = 0.0
 var _duration: float = DURATION
 var _base_scale: float = 1.0
@@ -15,6 +21,7 @@ var _tint: Color = Color("9EF5F8")
 var _is_charged: bool = false
 var _charge_frames: int = 1
 var _charge_frame_size: Vector2 = Vector2.ZERO
+var _is_inkcel: bool = false
 var _follow_target: Node2D = null
 var _follow_offset: Vector2 = Vector2.ZERO
 
@@ -44,6 +51,11 @@ func setup(
 	_follow_offset = follow_offset
 	_charge_frames = 1
 	_charge_frame_size = Vector2.ZERO
+
+	_is_inkcel = custom_tex_path == INKCEL_SHEET_PATH and ResourceLoader.exists(INKCEL_SHEET_PATH)
+	if _is_inkcel:
+		_setup_inkcel(dir, flip_v)
+		return
 
 	var tex: Texture2D = null
 	if is_charged and ResourceLoader.exists(CHARGE_SMEAR_PATH):
@@ -92,6 +104,26 @@ func setup(
 	scale = Vector2.ONE * (0.72 * _base_scale)
 
 
+## 시트 자체에 색·흰 심지·외곽선이 다 있으므로 색을 덧입히거나 빛을 더하지 않고 그대로 보여 줍니다.
+func _setup_inkcel(dir: Vector2, flip_v: bool) -> void:
+	_duration = float(INKCEL_FRAMES) / INKCEL_FPS
+	var is_side := absf(dir.x) >= absf(dir.y)
+	# 옆 공격은 돌리지 않고 좌우로만 뒤집습니다. 위는 -90도, 아래는 +90도 돌립니다.
+	rotation = 0.0 if is_side else dir.angle()
+	scale = Vector2.ONE * _base_scale
+	core_sprite.visible = false
+	arc_sprite.texture = load(INKCEL_SHEET_PATH) as Texture2D
+	arc_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	arc_sprite.region_enabled = true
+	arc_sprite.region_rect = Rect2(Vector2.ZERO, INKCEL_CELL)
+	arc_sprite.position = Vector2.ZERO
+	arc_sprite.scale = Vector2.ONE
+	arc_sprite.material = null
+	arc_sprite.modulate = Color.WHITE
+	arc_sprite.flip_h = is_side and dir.x < 0.0
+	arc_sprite.flip_v = flip_v
+
+
 func spawn_impact_burst(world_pos: Vector2, tint_color: Color = Color("9EF5F8")) -> void:
 	var spark := Sprite2D.new()
 	var tex := load("res://assets/vfx/impact_spark.png") as Texture2D
@@ -119,6 +151,12 @@ func _process(delta: float) -> void:
 	_age += delta
 	if is_instance_valid(_follow_target):
 		global_position = _follow_target.global_position + _follow_offset
+	if _is_inkcel:
+		var ink_frame := mini(int(_age * INKCEL_FPS), INKCEL_FRAMES - 1)
+		arc_sprite.region_rect = Rect2(Vector2(float(ink_frame) * INKCEL_CELL.x, 0.0), INKCEL_CELL)
+		if _age >= _duration:
+			queue_free()
+		return
 	var p := clampf(_age / maxf(0.01, _duration), 0.0, 1.0)
 	if _charge_frames > 1:
 		var fi := clampi(int(p * float(_charge_frames)), 0, _charge_frames - 1)
