@@ -78,6 +78,7 @@ const HURT_ANIM_DURATION := 0.25
 const SHOOT_ANIM_DURATION := 0.14
 const MELEE_COMBO_WINDOW := 0.75
 const FEET_PIVOT_DIST := 26.0
+const CORNER_CORRECTION_PX := 6      # 상승 중 머리 모서리가 걸렸을 때 옆으로 비켜 줄 최대 거리
 const CHARGE_HITSTOP_MS := 55
 
 signal rare_idle_triggered()
@@ -181,6 +182,12 @@ func _exit_tree() -> void:
 			GameState.charm_changed.disconnect(_on_charm_changed)
 		if GameState.equipment_changed.is_connected(_on_equipment_changed):
 			GameState.equipment_changed.disconnect(_on_equipment_changed)
+
+
+func _notification(what: int) -> void:
+	# 메뉴가 열린 사이 C/K를 뗐다면, 메뉴를 닫을 때 주문·회복이 멋대로 나가지 않게 입력을 지웁니다.
+	if what == NOTIFICATION_UNPAUSED and _resonance_holding and not Input.is_action_pressed("shoot"):
+		_cancel_focus(true)
 
 
 func _setup_visuals() -> void:
@@ -877,7 +884,7 @@ func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
 
 	if input_locked:
-		_focus_timer = 0.0
+		_cancel_focus(true)
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 		if not is_on_floor():
 			velocity.y = minf(MAX_FALL_SPEED, velocity.y + GRAVITY * delta)
@@ -907,18 +914,21 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("shoot"):
 		_resonance_holding = true
 		_resonance_hold_timer = 0.0
-	if _resonance_holding and Input.is_action_pressed("shoot"):
-		_resonance_hold_timer += delta
-	if _resonance_holding and Input.is_action_just_released("shoot"):
-		if _resonance_hold_timer < RESONANCE_HOLD_THRESHOLD:
-			cast_resonance_spell()
-		_resonance_holding = false
-		_resonance_hold_timer = 0.0
+	if _resonance_holding:
+		if Input.is_action_pressed("shoot"):
+			_resonance_hold_timer += delta
+		else:
+			# just_released 신호는 한 프레임 어긋나거나 놓칠 수 있어, "안 눌림" 자체를 해제로 처리합니다.
+			if _resonance_hold_timer < RESONANCE_HOLD_THRESHOLD:
+				cast_resonance_spell()
+			_resonance_holding = false
+			_resonance_hold_timer = 0.0
 
 	# Focus Heal (F key OR holding C/K >= 0.22s while grounded)
 	var focus_req := get_focus_duration()
 	var holding_focus := Input.is_action_pressed("focus_heal") or (_resonance_holding and _resonance_hold_timer >= RESONANCE_HOLD_THRESHOLD)
-	if holding_focus and is_on_floor() and _dash_timer <= 0.0 and GameState.hp < GameState.max_hp and GameState.energy >= FOCUS_ENERGY_COST:
+	var is_busy := _dash_timer > 0.0 or _melee_startup_timer > 0.0 or _melee_active_timer > 0.0 or _hurt_anim_timer > 0.0
+	if holding_focus and is_on_floor() and not is_busy and GameState.hp < GameState.max_hp and GameState.energy >= FOCUS_ENERGY_COST:
 		_focus_timer += delta
 		velocity.x = move_toward(velocity.x, 0.0, GROUND_DECEL * delta)
 		if _focus_timer >= focus_req:
@@ -950,6 +960,7 @@ func _physics_process(delta: float) -> void:
 		_dash_ghost_timer = 0.0
 		_dash_ghost_count = 0
 		_is_gliding = false
+		_cancel_focus()
 		velocity = Vector2(facing * DASH_SPEED, 0.0)
 		_juice.trigger_squash(1.26, 0.78, 14.0)
 		_juice.trigger_tilt(float(facing) * deg_to_rad(7.0), 16.0)
@@ -1028,6 +1039,7 @@ func _physics_process(delta: float) -> void:
 	if _melee_active_timer > 0.0:
 		_check_melee_hits()
 
+	_apply_corner_correction(delta)
 	move_and_slide()
 
 	# Footstep cadence on floor
@@ -1054,6 +1066,37 @@ func _physics_process(delta: float) -> void:
 
 	_update_visuals(delta)
 	queue_redraw()
+
+
+## 집중 회복을 취소합니다. 짧게 누르는 중인 주문 입력은 살려 두고,
+## clear_pending_tap이 true(피격·입력 잠금)일 때만 그 입력까지 지웁니다.
+func _cancel_focus(clear_pending_tap: bool = false) -> void:
+	_focus_timer = 0.0
+	if clear_pending_tap or _resonance_hold_timer >= RESONANCE_HOLD_THRESHOLD:
+		_resonance_holding = false
+		_resonance_hold_timer = 0.0
+
+
+## 코너 보정: 상승 중 머리 모서리만 천장에 살짝 걸리면 옆으로 몇 px 비켜 통과시킵니다.
+## 속도는 바꾸지 않으므로 점프 높이는 그대로입니다.
+func _apply_corner_correction(delta: float) -> void:
+	if velocity.y >= 0.0 or _dash_timer > 0.0:
+		return
+	var rise := Vector2(0.0, velocity.y * delta)
+	var hit := KinematicCollision2D.new()
+	# 아래를 향한 면(천장)에 부딪힐 때만 보정하고, 옆 벽에 스친 경우는 제외합니다.
+	if not test_move(global_transform, rise, hit) or hit.get_normal().y < 0.7:
+		return
+	# 물리 안전 여백 때문에 겹친 길이보다 1px 더 비켜야 통과하므로 끝값에 1px을 더합니다.
+	for px in range(1, CORNER_CORRECTION_PX + 2):
+		for dir: float in [-1.0, 1.0]:
+			# 플레이어가 움직이는 방향과 반대로는 밀지 않습니다.
+			if velocity.x * dir < 0.0:
+				continue
+			var shift := Vector2(dir * float(px), 0.0)
+			if not test_move(global_transform, shift) and not test_move(global_transform.translated(shift), rise):
+				global_position += shift
+				return
 
 
 func try_air_leap() -> bool:
@@ -1116,8 +1159,11 @@ func try_wall_jump(wall_normal_x: float) -> bool:
 
 
 func _tick_timers(delta: float) -> void:
-	_coyote_timer = maxf(0.0, _coyote_timer - delta)
-	_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
+	# 대시(0.15초) 중에는 점프할 수 없으므로 코요테·점프 버퍼(각 0.10초)를 멈춰 둡니다.
+	# 절벽 끝에서 대시하다 누른 점프가 사라지지 않고 대시 직후 나갑니다.
+	if _dash_timer <= 0.0:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 	_air_leap_vfx_timer = maxf(0.0, _air_leap_vfx_timer - delta)
 	_wall_jump_lock_timer = maxf(0.0, _wall_jump_lock_timer - delta)
 	_wall_jump_vfx_timer = maxf(0.0, _wall_jump_vfx_timer - delta)
@@ -1169,6 +1215,7 @@ func _start_melee(forced_dir: Vector2 = Vector2.ZERO, is_charged: bool = false) 
 		_melee_combo_step = 1 - _melee_combo_step
 	else:
 		_melee_combo_step = 0
+	_cancel_focus()
 	_melee_is_charged = is_charged
 	_melee_combo_window_timer = MELEE_COMBO_WINDOW
 	_melee_cd_timer = get_melee_cooldown()
@@ -1260,6 +1307,7 @@ func _check_melee_hits() -> void:
 			if is_pogo:
 				_apply_pogo_rebound()
 				HitFeel.trigger_shake(3.0, 0.09, Vector2(0.0, -3.5))
+				HitFeel.trigger_hitstop(POGO_HITSTOP_MS, 80)  # 가시·기둥 포고와 같은 손맛
 			else:
 				velocity.x -= _melee_dir.x * 110.0 * kb_mult
 				HitFeel.trigger_shake(2.5 * kb_mult, 0.06, -_melee_dir * (2.5 * kb_mult))
@@ -1334,7 +1382,7 @@ func apply_player_damage(amount: int) -> bool:
 	_invuln_timer = get_invuln_duration()
 	_hit_flash_timer = 0.12
 	_hurt_anim_timer = HURT_ANIM_DURATION
-	_focus_timer = 0.0
+	_cancel_focus(true)
 	var died := GameState.take_damage(amount)
 	if died:
 		is_dead = true

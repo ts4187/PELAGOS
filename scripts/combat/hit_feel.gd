@@ -21,10 +21,12 @@ var _hitstop_cooldown_msec: int = 0
 var _slowmo_start_msec: int = 0
 var _slowmo_end_msec: int = 0
 var _slowmo_min_scale: float = 1.0
+var _last_tick_msec: int = 0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_last_tick_msec = Time.get_ticks_msec()
 
 
 func register_camera(cam: Camera2D) -> void:
@@ -36,6 +38,7 @@ func cycle_shake_scale() -> void:
 		shake_scale = 0.5
 	elif is_equal_approx(shake_scale, 0.5):
 		shake_scale = 0.0
+		clear_shake()  # 흔들림을 끄는 순간 남아 있던 흔들림도 바로 멈춥니다.
 	else:
 		shake_scale = 1.0
 	shake_scale_changed.emit(shake_scale)
@@ -116,6 +119,21 @@ func reset_effects() -> void:
 
 func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	var elapsed_msec := now - _last_tick_msec
+	_last_tick_msec = now
+
+	if get_tree().paused:
+		# 일시정지한 시간만큼 종료 시각을 뒤로 밀어, 남은 히트스톱·슬로모션을 그대로 보존합니다.
+		_hitstop_end_msec += elapsed_msec
+		_hitstop_cooldown_msec += elapsed_msec
+		_slowmo_start_msec += elapsed_msec
+		_slowmo_end_msec += elapsed_msec
+		Engine.time_scale = 1.0
+		# 남은 흔들림 시간은 두고 화면만 제자리에 고정합니다.
+		if is_instance_valid(_camera):
+			_camera.offset = Vector2.ZERO
+		return
+
 	var target_scale := 1.0
 
 	if now < _hitstop_end_msec:
@@ -124,9 +142,11 @@ func _process(delta: float) -> void:
 		var p := clampf(float(now - _slowmo_start_msec) / float(_slowmo_end_msec - _slowmo_start_msec), 0.0, 1.0)
 		target_scale = _slowmo_min_scale + (1.0 - _slowmo_min_scale) * (p * p)
 
+	# delta는 "이번 프레임 시작 때"의 배속으로 계산된 값이므로, 배속을 바꾸기 전 값으로 나눕니다.
+	# (바꾼 뒤 값으로 나누면 히트스톱 첫 프레임에 흔들림이 50배 빨리 끝나 버립니다.)
+	var unscaled_dt := delta / maxf(0.02, Engine.time_scale)
 	Engine.time_scale = target_scale
 
-	var unscaled_dt := delta / maxf(0.02, Engine.time_scale)
 	if is_instance_valid(_camera):
 		if shake_scale <= 0.0:
 			_shake_intensity = 0.0
@@ -138,8 +158,8 @@ func _process(delta: float) -> void:
 			var ratio := _shake_time_left / _shake_duration
 			var mag := _shake_intensity * ratio
 			var jitter := Vector2(randf_range(-mag, mag), randf_range(-mag, mag))
-			_camera.offset = jitter + _kick_offset
+			_camera.offset = (jitter + _kick_offset).round()  # 정수 픽셀 스냅 (믹셀 0%)
 		else:
-			_camera.offset = _kick_offset
+			_camera.offset = _kick_offset.round()
 		if shake_scale > 0.0:
 			_kick_offset = _kick_offset.lerp(Vector2.ZERO, minf(1.0, unscaled_dt * 18.0))
