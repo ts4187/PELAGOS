@@ -74,20 +74,56 @@ func _ready() -> void:
 	_sync_pip_array(GameState.max_hp)
 	_load_gothic_hud_textures()
 	_setup_ecg_shader()
-	GameState.stats_changed.connect(_refresh)
-	GameState.equipment_changed.connect(func(_s: String, _id: String) -> void: _refresh())
-	GameState.boss_stats_changed.connect(_on_boss_stats_changed)
-	GameState.boss_phase_changed.connect(_on_boss_phase_changed)
-	GameState.state_banner_changed.connect(_on_banner_changed)
-	GameState.chapter_intro_requested.connect(_on_chapter_intro)
-	GameState.zone_banner_requested.connect(_on_zone_banner_requested)
-	GameState.acquisition_banner_requested.connect(_on_acquisition_banner)
-	GameState.demo_completed_requested.connect(_on_demo_completed)
-	HitFeel.damage_vignette_requested.connect(_on_vignette)
-	HitFeel.shake_scale_changed.connect(_on_shake_changed)
-	overlay.draw.connect(_on_overlay_draw)
+	_connect_once(GameState.stats_changed, _refresh)
+	_connect_once(GameState.equipment_changed, _on_equipment_changed)
+	_connect_once(GameState.boss_stats_changed, _on_boss_stats_changed)
+	_connect_once(GameState.boss_phase_changed, _on_boss_phase_changed)
+	_connect_once(GameState.state_banner_changed, _on_banner_changed)
+	_connect_once(GameState.chapter_intro_requested, _on_chapter_intro)
+	_connect_once(GameState.zone_banner_requested, _on_zone_banner_requested)
+	_connect_once(GameState.acquisition_banner_requested, _on_acquisition_banner)
+	_connect_once(GameState.demo_completed_requested, _on_demo_completed)
+	_connect_once(HitFeel.damage_vignette_requested, _on_vignette)
+	_connect_once(HitFeel.shake_scale_changed, _on_shake_changed)
+	_connect_once(overlay.draw, _on_overlay_draw)
 	_set_acq_visible(false)
 	demo_prompt.visible = false
+	_refresh()
+
+
+func _exit_tree() -> void:
+	# 전역 Autoload는 방이 바뀌어도 살아 있으므로, HUD가 사라질 때 연결을 직접 끊는다.
+	if is_instance_valid(GameState):
+		_disconnect_safe(GameState.stats_changed, _refresh)
+		_disconnect_safe(GameState.equipment_changed, _on_equipment_changed)
+		_disconnect_safe(GameState.boss_stats_changed, _on_boss_stats_changed)
+		_disconnect_safe(GameState.boss_phase_changed, _on_boss_phase_changed)
+		_disconnect_safe(GameState.state_banner_changed, _on_banner_changed)
+		_disconnect_safe(GameState.chapter_intro_requested, _on_chapter_intro)
+		_disconnect_safe(GameState.zone_banner_requested, _on_zone_banner_requested)
+		_disconnect_safe(GameState.acquisition_banner_requested, _on_acquisition_banner)
+		_disconnect_safe(GameState.demo_completed_requested, _on_demo_completed)
+	if is_instance_valid(HitFeel):
+		_disconnect_safe(HitFeel.damage_vignette_requested, _on_vignette)
+		_disconnect_safe(HitFeel.shake_scale_changed, _on_shake_changed)
+	if is_instance_valid(overlay):
+		_disconnect_safe(overlay.draw, _on_overlay_draw)
+
+
+# 이미 연결된 시그널은 건너뛰어 같은 함수가 두 번 호출되지 않게 한다.
+func _connect_once(source: Signal, handler: Callable) -> void:
+	if not source.is_connected(handler):
+		source.connect(handler)
+
+
+# 연결되어 있을 때만 끊어 "연결되지 않은 시그널" 오류를 막는다.
+func _disconnect_safe(source: Signal, handler: Callable) -> void:
+	if source.is_connected(handler):
+		source.disconnect(handler)
+
+
+# 장비가 바뀌면 HUD를 새로 그린다. (슬롯·아이템 값은 사용하지 않음)
+func _on_equipment_changed(_slot: String, _item_id: String) -> void:
 	_refresh()
 
 
