@@ -1,6 +1,8 @@
 # Godot 4+ specific ignores
 .godot/
 .import/
+*.import
+*.uid
 export_presets.cfg
 
 # Mono / C# (unused, kept for safety)
