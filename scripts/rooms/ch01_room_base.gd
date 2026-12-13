@@ -16,8 +16,9 @@ const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
 const PELAGOS_CAMERA_SCRIPT := preload("res://scripts/core/pelagos_camera.gd")
-const EXPLORE_CAMERA_ZOOM := Vector2(2.0, 2.0)
-const BOSS_CAMERA_ZOOM := Vector2(2.0, 2.0)
+# PelagosCamera.FIXED_ZOOM과 같은 1280x720 네이티브 배율 (Phase 7-1 2D 잉크·셀 전환)
+const EXPLORE_CAMERA_ZOOM := Vector2(1.0, 1.0)
+const BOSS_CAMERA_ZOOM := Vector2(1.0, 1.0)
 var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 
 @export var room_id: String = "ch01_01"
@@ -803,7 +804,9 @@ func _setup_camera() -> void:
 	camera.zoom = BASE_CAMERA_ZOOM
 	RoomManager.setup_camera_limits(camera, room_width, room_height)
 	var floor_y := _get_floor_y()
-	var bottom_lim := mini(room_height, int(floor_y + 44.0))
+	# 하단 한계가 화면 높이(720 / 배율)보다 작으면 카메라가 위로 밀려 방 위쪽 빈 공간이 드러나므로 최소 한 화면 높이를 보장한다
+	var view_h := int(ceilf(720.0 / BASE_CAMERA_ZOOM.y))
+	var bottom_lim := mini(room_height, maxi(int(floor_y + 44.0), view_h))
 	camera.limit_bottom = bottom_lim
 	if camera is PelagosCamera:
 		var pcam := camera as PelagosCamera
@@ -1083,7 +1086,7 @@ func _on_player_died() -> void:
 			if _post_fx_mat:
 				_post_fx_mat.set_shader_parameter("vignette_strength", v)
 		, 0.0, 0.45, 0.45)
-	# Phase 5-3: Keep integer BASE_CAMERA_ZOOM (2.0) with zero non-integer zoom tween
+	# 사망 연출에서도 BASE_CAMERA_ZOOM(1.0)을 그대로 유지한다 (배율 트윈 없음)
 
 
 func reset_death_visuals() -> void:
