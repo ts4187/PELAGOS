@@ -139,7 +139,7 @@ const CLOAKS := {
 	"wet_robe": {
 		"id": "wet_robe",
 		"name": "고래뼈 순례복",
-		"summary": "깨진 유리 돔의 물기를 견디는 깊은 청록 방수 로브",
+		"summary": "균열된 유리 회랑의 물기를 견디는 깊은 청록 방수 로브",
 		"sheet": "res://assets/sprites/player_gothic/cloak_wet_robe.png",
 		"icon": "res://assets/ui/gothic_hud/icon_cloak_wet.png",
 	},

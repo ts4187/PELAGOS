@@ -377,7 +377,7 @@ func get_slot_summary(slot: int) -> Dictionary:
 	var room_id := str(parsed.get("respawn_room_id", "z00_01"))
 	var zone_name := "0구역 · 등대 항구"
 	if room_id.begins_with("z01") or room_id.begins_with("ch01"):
-		zone_name = "1구역 · 깨진 유리 돔"
+		zone_name = "1구역 · 균열된 유리 회랑"
 	elif room_id.begins_with("z04"):
 		zone_name = "4구역 · 진주 해초 온실"
 	elif room_id.begins_with("z05"):

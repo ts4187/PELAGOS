@@ -7,7 +7,7 @@ signal theme_changed(chapter: int)
 
 const CHAPTER_PALETTES := {
 	1: {
-		"name": "깨진 유리 돔",
+		"name": "균열된 유리 회랑",
 		"sky_top": Color("395F68"),
 		"sky_bottom": Color("97C4C1"),
 		"fog": Color("567F85"),
