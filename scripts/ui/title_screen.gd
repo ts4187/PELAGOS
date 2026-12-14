@@ -392,7 +392,7 @@ func _on_slot_canvas_draw() -> void:
 		elif bool(summary.get("exists", false)):
 			var title_col := Color.WHITE if selected else Color(0.824, 0.910, 0.902, 0.82)
 			slot_canvas.draw_string(FONT_SERIF, Vector2(base_x + 24.0, y + 32.0), numerals[i], HORIZONTAL_ALIGNMENT_LEFT, 200.0, 22, title_col)
-			slot_canvas.draw_string(FONT_REGULAR, Vector2(base_x + 24.0, y + 56.0), str(summary.get("zone_name", "1구역 · 깨진 유리 돔")), HORIZONTAL_ALIGNMENT_LEFT, 260.0, 14, Color(0.620, 0.961, 0.973, 0.90))
+			slot_canvas.draw_string(FONT_REGULAR, Vector2(base_x + 24.0, y + 56.0), str(summary.get("zone_name", "1구역 · 균열된 유리 회랑")), HORIZONTAL_ALIGNMENT_LEFT, 260.0, 14, Color(0.620, 0.961, 0.973, 0.90))
 			var right_top := "방문 %d방 · 능력 %d" % [int(summary.get("visited_count", 0)), int(summary.get("ability_count", 0))]
 			var right_sub := "기억 %d/4 · 부적 %d" % [int(summary.get("memory_count", 0)), int(summary.get("charm_count", 0))]
 			slot_canvas.draw_string(FONT_SEMIBOLD, Vector2(base_x + 280.0, y + 32.0), right_top, HORIZONTAL_ALIGNMENT_RIGHT, 256.0, 15, Color(0.910, 1.0, 1.0, 0.92))

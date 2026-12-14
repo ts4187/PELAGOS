@@ -1130,7 +1130,7 @@ func activate_shortcut_lever() -> bool:
 		GameState.acquisition_banner_requested.emit(
 			"숏컷 개방",
 			"중앙 교차로 연결 레버 작동",
-			"깨진 유리 돔 중앙 허브(z01_02)와의 지름길이 열렸습니다"
+			"균열된 유리 회랑 중앙 허브(z01_02)와의 지름길이 열렸습니다"
 		)
 	return GameState.is_shortcut_opened(shortcut_lever_id)
 

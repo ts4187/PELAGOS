@@ -130,7 +130,7 @@ func _ready() -> void:
 		GameState.mark_cutscene_seen(intro_id)
 		if int(GameState.last_banner_chapter) != chapter_number:
 			var zinfo: Dictionary = GameState.get_pelagos_zone(chapter_number)
-			var z_name := str(zinfo.get("name", "깨진 유리 돔"))
+			var z_name := str(zinfo.get("name", "균열된 유리 회랑"))
 			var z_depth := str(zinfo.get("depth_subtitle", "수심 120m"))
 			GameState.zone_banner_requested.emit(z_name, z_depth)
 			GameState.last_banner_chapter = chapter_number
@@ -255,7 +255,7 @@ func _draw_parallax_mist(node: Node2D) -> void:
 	var y_top := floor_y - 122
 
 	if chapter_number == 1:
-		# Zone 1 (깨진 유리 돔): Single-layer diagonal dithered beam (168px spacing, crisp 1x1 dots)
+		# Zone 1 (균열된 유리 회랑): Single-layer diagonal dithered beam (168px spacing, crisp 1x1 dots)
 		var beam_col := Color(0.784, 0.925, 0.902, 0.42)
 		var bx := 32
 		while bx < w:

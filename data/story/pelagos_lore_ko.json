@@ -14,7 +14,7 @@
 		},
 		"z01": {
 			"zone_id": "z01",
-			"name": "깨진 유리 돔",
+			"name": "균열된 유리 회랑",
 			"depth_subtitle": "수심 150m · 균열된 유리 회랑",
 			"tablet_title": "— 고대 유리 비석 #1-A —",
 			"tablet_lines": [
@@ -92,7 +92,7 @@
 		},
 		"ch01": {
 			"zone_id": "ch01",
-			"name": "깨진 유리 돔",
+			"name": "균열된 유리 회랑",
 			"depth_subtitle": "수심 120m · 꺼져가는 제1등대 교차로",
 			"tablet_title": "— 균열 난 유리 비석 —",
 			"tablet_lines": [
@@ -247,7 +247,7 @@
 	"bosses": {
 		"nautilarch": {
 			"name": "수문의 나선거수, 노틸라크",
-			"subtitle": "깨진 유리 돔 수압 수문 수호자",
+			"subtitle": "균열된 유리 회랑 수압 수문 수호자",
 			"defeat_line": "\"수문의 족쇄가 부서지며 조류 대시가 깨어났다.\""
 		},
 		"coralia_1": {
