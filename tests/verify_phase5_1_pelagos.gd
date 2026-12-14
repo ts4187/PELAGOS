@@ -40,7 +40,7 @@ func _run() -> void:
 	var z1: Dictionary = gs.call("get_pelagos_zone", 1)
 	var z2: Dictionary = gs.call("get_pelagos_zone", 2)
 	var z3: Dictionary = gs.call("get_pelagos_zone", 3)
-	_check(str(z1.get("name", "")) == "깨진 유리 돔" and not (z1.get("tablet_lines", []) as Array).is_empty(), "pelagos_lore Zone 1 loaded cleanly (깨진 유리 돔)")
+	_check(str(z1.get("name", "")) == "균열된 유리 회랑" and not (z1.get("tablet_lines", []) as Array).is_empty(), "pelagos_lore Zone 1 loaded cleanly (균열된 유리 회랑)")
 	_check(str(z2.get("name", "")) == "발광 산호 정원" and not (z2.get("tablet_lines", []) as Array).is_empty(), "pelagos_lore Zone 2 loaded cleanly (발광 산호 정원)")
 	_check(str(z3.get("name", "")) == "거대 고래 뼈 묘지" and str(z3.get("seal_quote", "")) != "", "pelagos_lore Zone 3 & seal quote loaded cleanly")
 	_check(not (gs.call("get_chapter", 1) as Dictionary).is_empty(), "Archive data/story/season1_ko.json remains intact & readable")

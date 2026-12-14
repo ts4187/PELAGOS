@@ -612,10 +612,10 @@ func _test_npc_sprites_boss_name_and_hud_polish() -> void:
 	z00_room.queue_free()
 	await process_frame
 
-	# 미전환 구역(z01_03, z05_03) NPC는 기존 블렌더 시트 + NpcMirrorSprite 검증 유지
+	# Phase 7-1 Day 3b: z01_03 및 z05_03 카일 NPC는 2D 잉크·셀 4f 시트(Sprite2D region 애니메이션, Linear, 발바닥 -80, NpcMirrorSprite 미노출)로 렌더링
 	var npc_checks := [
-		["res://scenes/rooms/pelagos/Z01Room03Shelter.tscn", "PelagosNpc_kyle_hub", "npc_kyle_sheet.png"],
-		["res://scenes/rooms/pelagos/Z05Room03Antechamber.tscn", "PelagosNpc_kyle_canyon", "npc_kyle_sheet.png"],
+		["res://scenes/rooms/pelagos/Z01Room03Shelter.tscn", "PelagosNpc_kyle_hub", "assets/inkcel/npcs/npc_kyle_idle_4f.png"],
+		["res://scenes/rooms/pelagos/Z05Room03Antechamber.tscn", "PelagosNpc_kyle_canyon", "assets/inkcel/npcs/npc_kyle_idle_4f.png"],
 	]
 	for spec in npc_checks:
 		var r := (load(str(spec[0])) as PackedScene).instantiate()
@@ -628,8 +628,11 @@ func _test_npc_sprites_boss_name_and_hud_polish() -> void:
 			npc_node != null and npc_spr != null and npc_spr.texture != null
 			and npc_spr.texture.resource_path.ends_with(str(spec[2]))
 			and npc_spr.scale == Vector2.ONE
-			and npc_mir != null,
-			"%s binds Blender %s with NpcMirrorSprite (zero draw_rect)" % [str(spec[1]), str(spec[2])]
+			and npc_spr.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR
+			and npc_spr.position == Vector2(0.0, -80.0)
+			and npc_spr.region_enabled and npc_spr.region_rect.size == Vector2(192.0, 192.0)
+			and npc_mir == null,
+			"%s binds 2D ink-cel %s (Linear, 192x192 4f, foot=-80, no legacy NpcMirrorSprite)" % [str(spec[1]), str(spec[2]).get_file()]
 		)
 		r.queue_free()
 		await process_frame
