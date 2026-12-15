@@ -95,9 +95,13 @@ func _run_suite() -> void:
 	var weapon_sp := player.get_node_or_null("WeaponSprite") as Sprite2D
 	_check(cloak_sp != null and cloak_sp.texture != null and lantern_sp != null and lantern_sp.texture != null and weapon_sp != null and weapon_sp.texture != null, "Player has 3-layer Gothic Paperdoll sprites (Cloak, Lantern, Weapon)")
 
+	# 7-3 확정 무기 5종 수치(단검 10.0), 공통 차지 시간(0.65초), 공격 범위 표시 기본 꺼짐 검증
+	_check(is_equal_approx(WeaponData.CHARGE_TIME, 0.65), "WeaponData.CHARGE_TIME == 0.65 (7-3 확정 차지 시간)")
+	_check(not bool(gs.get("show_attack_range")), "GameState.show_attack_range 기본값은 false (공격 범위 보기 기본 꺼짐)")
+
 	var expected_weapons := {
 		"rapier": [24.0, 0.03, 0.26, 1.00],
-		"dagger": [14.0, 0.02, 0.20, 0.78],
+		"dagger": [10.0, 0.02, 0.20, 0.78],
 		"greatsword": [42.0, 0.08, 0.48, 1.40],
 		"axe": [36.0, 0.07, 0.42, 1.15],
 		"hammer": [48.0, 0.10, 0.56, 1.10],
