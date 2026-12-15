@@ -1,12 +1,10 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/enemies/coralia_boss.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/combat/boss_body_contact.gd" id="2"]
 
 [sub_resource type="RectangleShape2D" id="1"]
 size = Vector2(36, 62)
-
-[sub_resource type="RectangleShape2D" id="2"]
-size = Vector2(44, 66)
 
 [node name="CoraliaBoss" type="CharacterBody2D"]
 collision_layer = 4
@@ -17,10 +15,12 @@ script = ExtResource("1")
 position = Vector2(0, -31)
 shape = SubResource("1")
 
-[node name="ContactArea" type="Area2D" parent="."]
+[node name="BodyContact" type="Area2D" parent="."]
 collision_layer = 0
 collision_mask = 2
+monitorable = false
+script = ExtResource("2")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactArea"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BodyContact"]
 position = Vector2(0, -31)
-shape = SubResource("2")
+shape = SubResource("1")

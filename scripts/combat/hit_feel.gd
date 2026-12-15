@@ -65,12 +65,18 @@ func trigger_shake(intensity: float, duration_sec: float, kick: Vector2 = Vector
 		_kick_offset = kick * shake_scale
 
 
-func trigger_hitstop(duration_ms: int, cooldown_ms: int = 90) -> void:
+## force가 true면 직전 멈춤의 재사용 대기 중이어도 멈춥니다. (패링 성공 0.06초처럼 반드시 나와야 하는 멈춤)
+func trigger_hitstop(duration_ms: int, cooldown_ms: int = 90, force: bool = false) -> void:
 	var now := Time.get_ticks_msec()
-	if now < _hitstop_cooldown_msec:
+	if now < _hitstop_cooldown_msec and not force:
 		return
 	_hitstop_end_msec = maxi(_hitstop_end_msec, now + duration_ms)
 	_hitstop_cooldown_msec = now + duration_ms + cooldown_ms
+
+
+## 남은 멈춤 시간(밀리초). 자동 검사에서 멈춤 길이를 확인할 때 씁니다.
+func get_hitstop_remaining_msec() -> int:
+	return maxi(0, _hitstop_end_msec - Time.get_ticks_msec())
 
 
 func trigger_slowmo(min_scale: float, duration_ms: int) -> void:

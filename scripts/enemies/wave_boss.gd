@@ -8,6 +8,10 @@ signal boss_defeated(defeat_position: Vector2)
 signal boss_attack_fired(kind: String)
 
 const PHASE2_HP_THRESHOLD := 260.0
+## 2페이즈로 바뀌는 순간 서로 다치지 않는 시간 (7-3 A-5: 노틸라크 1.2초)
+const PHASE_SHIFT_SHIELD_TIME := 1.2
+## 옛 시즌 1 방(ch01_05)에서 쓰던 2페이즈 전환 멈춤 시간
+const LEGACY_PHASE_STAGGER_TIME := 0.50
 
 @export var max_hp: float = 520.0
 @export var player_path: NodePath
@@ -72,6 +76,7 @@ var _shards: Array[Dictionary] = []
 var _boss_sprite: Sprite2D = null
 var _juice: AnimationJuice = AnimationJuice.new()
 var _layer_before_intro: int = 0
+var _phase_shield_timer: float = 0.0
 
 
 func _is_pelagos_context() -> bool:
@@ -163,6 +168,7 @@ func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
+	_phase_shield_timer = maxf(0.0, _phase_shield_timer - delta)
 	_juice.step(delta)
 	_update_vfx(delta)
 
@@ -399,8 +405,19 @@ func _set_intro_hit_guard(active: bool) -> void:
 		collision_layer = _layer_before_intro
 
 
+## 보스 몸이 공격 판정을 가진 동안인지 (7-3 A-4 몸 충돌 규칙에서 씀).
+## 지금 노틸라크는 탄을 쏘는 동작(공격 그림 0.42초)만 공격으로 봅니다. C단계 새 공격 5종에서 판정 시간을 다시 맞춥니다.
+func is_attacking() -> bool:
+	return not is_defeated and not cinematic_paused and _phase_shield_timer <= 0.0 and _attack_anim_timer > 0.0
+
+
+## 2페이즈 전환 무적 중인지 (서로 다치지 않음)
+func is_phase_shielded() -> bool:
+	return _phase_shield_timer > 0.0
+
+
 func apply_damage(amount: float, is_heavy: bool) -> void:
-	if is_defeated:
+	if is_defeated or _phase_shield_timer > 0.0:
 		return
 	hp = maxf(0.0, hp - amount)
 	_hit_flash_timer = HIT_FLASH_DURATION
@@ -424,7 +441,17 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 
 func _enter_phase_2() -> void:
 	phase = 2
-	_phase_stagger_timer = 0.50
+	if _is_pelagos_context():
+		# 7-3 A-5 (PELAGOS 노틸라크): 떠 있던 탄을 모두 물거품으로 지우고 1.2초 동안 서로 다치지 않습니다.
+		# 그동안 보스도 공격하지 않습니다.
+		BulletPool.clear_active_as_bubbles()
+		_phase_shield_timer = PHASE_SHIFT_SHIELD_TIME
+		_phase_stagger_timer = PHASE_SHIFT_SHIELD_TIME
+		_attack_anim_timer = 0.0
+		_followup_fan_timer = 0.0
+	else:
+		# 옛 시즌 1 방(ch01_05 "끝없이 밀려오는 물결")은 아카이브 동작 그대로 둡니다. (짧은 멈춤 0.5초, 무적 없음)
+		_phase_stagger_timer = LEGACY_PHASE_STAGGER_TIME
 	_telegraph_timer = 0.0
 	_telegraph_kind = ""
 	_telegraph_ys.clear()

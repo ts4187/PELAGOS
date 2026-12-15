@@ -42,6 +42,22 @@ func spawn(pos: Vector2, vel: Vector2, dmg: float, rad: float, color: Color, fro
 	return bullet
 
 
+## 음표탄(공명 조율로 받아칠 수 있는 탄)을 꺼냅니다. (7-3 B-1)
+## ring_time은 둘레 고리가 알맹이까지 오므라드는 시간입니다. source는 음표를 쏜 보스(받아치면 그쪽으로 돌아감).
+## 음표탄은 보통 탄 반지름의 1.5배이며, 풀로 돌아갈 때 보통 탄으로 초기화됩니다.
+func spawn_note(pos: Vector2, vel: Vector2, dmg: float, ring_time: float, source: Node = null, max_lifetime: float = 6.0) -> Area2D:
+	# 반지름·충돌 크기는 make_note()가 음표탄 크기(보통 탄의 1.5배)로 다시 맞춥니다.
+	var bullet := spawn(pos, vel, dmg, 12.0, Color("7FD6E8"), false, max_lifetime, false)
+	bullet.make_note(ring_time, source)
+	BossTelegraph.play_cue("note_spawn")
+	return bullet
+
+
+## 지금 떠 있는 탄 목록 (공명 조율 판정이 음표탄을 찾을 때 씁니다). 복사본을 돌려줍니다.
+func get_active_bullets() -> Array[Area2D]:
+	return _active.duplicate()
+
+
 func release(bullet: Area2D) -> void:
 	if not is_instance_valid(bullet):
 		return
@@ -60,6 +76,20 @@ func clear_active() -> void:
 			bullet.deactivate()
 			_pool.append(bullet)
 	_active.clear()
+
+
+## 떠 있던 탄을 모두 작은 물거품으로 바꾸며 지웁니다. (7-3 A-5, 2페이즈 전환 공통)
+## 지운 탄 개수를 돌려줍니다.
+func clear_active_as_bubbles() -> int:
+	var points := PackedVector2Array()
+	for bullet in _active:
+		if is_instance_valid(bullet):
+			points.append(bullet.global_position)
+	var count := points.size()
+	clear_active()
+	if count > 0:
+		OpeningBubbles.spawn_pop_burst(self, points)
+	return count
 
 
 func get_active_count() -> int:
