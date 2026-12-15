@@ -13,6 +13,8 @@ const DASH_GHOST_SCENE := preload("res://scenes/vfx/DashGhost.tscn")
 const FRAME_SIZE := 80
 const HIT_FLASH_DURATION := 0.09
 const PHASE2_HP_THRESHOLD := 210.0
+## 2페이즈로 바뀌는 순간 서로 다치지 않는 시간 (7-3 A-5: 코랄리아 1.2초)
+const PHASE_SHIFT_SHIELD_TIME := 1.2
 const GRAVITY := 1480.0
 
 @export var max_hp: float = 420.0
@@ -35,13 +37,12 @@ var _attack_vel: Vector2 = Vector2.ZERO
 var _ghost_timer: float = 0.0
 var _ghost_count: int = 0
 var _aim_dir: Vector2 = Vector2.LEFT
+var _phase_shield_timer: float = 0.0
 
 var _hit_flash_timer: float = 0.0
 var _anim_time: float = 0.0
 var _boss_sprite: Sprite2D = null
 var _juice: AnimationJuice = AnimationJuice.new()
-
-@onready var contact_area: Area2D = $ContactArea
 
 
 func _ready() -> void:
@@ -49,8 +50,6 @@ func _ready() -> void:
 	boss_name = str(lore.get("name", "산호 뿔의 파수꾼, 코랄리아"))
 	hp = max_hp
 	phase = 1
-	if contact_area:
-		contact_area.body_entered.connect(_on_contact_body_entered)
 
 	_boss_sprite = Sprite2D.new()
 	_boss_sprite.name = "GothicBossSprite"
@@ -125,7 +124,14 @@ func _physics_process(delta: float) -> void:
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_juice.step(delta)
 
-	if not is_defeated and not cinematic_paused:
+	_phase_shield_timer = maxf(0.0, _phase_shield_timer - delta)
+	if not is_defeated and not cinematic_paused and _phase_shield_timer > 0.0:
+		# 2페이즈 전환 무적 동안은 제자리에 멈춰 있습니다. (A-5)
+		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
+		if not is_on_floor():
+			velocity.y = minf(680.0, velocity.y + GRAVITY * delta)
+		move_and_slide()
+	elif not is_defeated and not cinematic_paused:
 		var player := _get_player()
 		if _attack_timer > 0.0:
 			_attack_timer -= delta
@@ -258,15 +264,19 @@ func _get_player() -> Node2D:
 	return n
 
 
-func _on_contact_body_entered(body: Node) -> void:
-	if is_defeated:
-		return
-	if body.has_method("apply_player_damage"):
-		body.apply_player_damage(1)
+## 보스 몸이 공격 판정을 가진 동안인지 (7-3 A-4). 예전의 "항상 접촉 피해"를 대신합니다.
+## 지금은 돌진·강하·부채 반동이 실제로 움직이는 동안(_attack_timer)만 공격으로 봅니다.
+func is_attacking() -> bool:
+	return not is_defeated and not cinematic_paused and _phase_shield_timer <= 0.0 and _attack_timer > 0.0
+
+
+## 2페이즈 전환 무적 중인지 (서로 다치지 않음)
+func is_phase_shielded() -> bool:
+	return _phase_shield_timer > 0.0
 
 
 func apply_damage(amount: float, is_heavy: bool) -> void:
-	if is_defeated:
+	if is_defeated or _phase_shield_timer > 0.0:
 		return
 	# Boss rule: 0% hitstun + 0.09s 1-pass white_flash + visual recoil only
 	hp = maxf(0.0, hp - amount)
@@ -277,11 +287,23 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 		HitFeel.trigger_shake(4.5, 0.10)
 		HitFeel.trigger_hitstop(55, 140)
 	if phase == 1 and hp > 0.0 and hp <= PHASE2_HP_THRESHOLD:
-		phase = 2
-		GameState.boss_phase_changed.emit(2)
-		phase_changed.emit(2)
+		_enter_phase_2()
 	if hp <= 0.0:
 		_on_defeated()
+
+
+## 7-3 A-5: 떠 있던 탄을 모두 물거품으로 지우고 1.2초 동안 서로 다치지 않습니다. 하던 예고·공격도 멈춥니다.
+func _enter_phase_2() -> void:
+	phase = 2
+	BulletPool.clear_active_as_bubbles()
+	_phase_shield_timer = PHASE_SHIFT_SHIELD_TIME
+	_telegraph_timer = 0.0
+	_telegraph_kind = ""
+	_attack_timer = 0.0
+	velocity = Vector2.ZERO
+	_pattern_timer = 0.4
+	GameState.boss_phase_changed.emit(2)
+	phase_changed.emit(2)
 
 
 func _on_defeated() -> void:
@@ -291,8 +313,6 @@ func _on_defeated() -> void:
 	_telegraph_timer = 0.0
 	_attack_timer = 0.0
 	velocity = Vector2.ZERO
-	if contact_area:
-		contact_area.set_deferred("monitoring", false)
 	BulletPool.clear_active()
 	HitFeel.trigger_boss_defeat()
 	GameState.mark_boss_defeated("z04_coralia_1")

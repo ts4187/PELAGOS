@@ -16,6 +16,9 @@ const FRAME_H := 224
 const COLS := 4
 const HIT_FLASH_DURATION := 0.09
 const PHASE2_HP_THRESHOLD := 290.0
+## 2페이즈로 바뀌는 순간 서로 다치지 않는 시간 (7-3 A-5: 펠라기아는 카일 장면 동안, 약 3초).
+## 카일 장면 자체는 C단계에서 만들고, 그때 장면 길이와 이 값을 맞춥니다.
+const PHASE_SHIFT_SHIELD_TIME := 3.0
 
 @export var max_hp: float = 580.0
 @export var player_path: NodePath
@@ -34,6 +37,7 @@ var _telegraph_timer: float = 0.0
 var _telegraph_duration: float = 0.75
 var _attack_anim_timer: float = 0.0
 var _rain_xs: Array[float] = []
+var _phase_shield_timer: float = 0.0
 
 var _hit_flash_timer: float = 0.0
 var _anim_time: float = 0.0
@@ -118,6 +122,7 @@ func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
+	_phase_shield_timer = maxf(0.0, _phase_shield_timer - delta)
 	_juice.step(delta)
 
 	var bob_y := _juice.sample_float_bob(_anim_time, 5.0, 2.6)
@@ -142,7 +147,7 @@ func _physics_process(delta: float) -> void:
 			mirror.region_rect = reg
 			mirror.scale = Vector2(_boss_sprite.scale.x, -0.55 * _boss_sprite.scale.y)
 
-	if is_defeated or cinematic_paused:
+	if is_defeated or cinematic_paused or _phase_shield_timer > 0.0:
 		queue_redraw()
 		return
 
@@ -220,8 +225,18 @@ func _get_player() -> Node2D:
 	return n
 
 
+## 보스 몸이 공격 판정을 가진 동안인지 (7-3 A-4). 지금은 공격 그림(0.45초) 동안만 공격으로 봅니다.
+func is_attacking() -> bool:
+	return not is_defeated and not cinematic_paused and _phase_shield_timer <= 0.0 and _attack_anim_timer > 0.0
+
+
+## 2페이즈 전환 무적 중인지 (서로 다치지 않음)
+func is_phase_shielded() -> bool:
+	return _phase_shield_timer > 0.0
+
+
 func apply_damage(amount: float, is_heavy: bool) -> void:
-	if is_defeated:
+	if is_defeated or _phase_shield_timer > 0.0:
 		return
 	# Boss rule: 0% hitstun + 0.09s 1-pass white_flash + visual recoil only
 	hp = maxf(0.0, hp - amount)
@@ -232,11 +247,23 @@ func apply_damage(amount: float, is_heavy: bool) -> void:
 		HitFeel.trigger_shake(5.0, 0.12)
 		HitFeel.trigger_hitstop(60, 160)
 	if phase == 1 and hp > 0.0 and hp <= PHASE2_HP_THRESHOLD:
-		phase = 2
-		GameState.boss_phase_changed.emit(2)
-		phase_changed.emit(2)
+		_enter_phase_2()
 	if hp <= 0.0:
 		_on_defeated()
+
+
+## 7-3 A-5: 떠 있던 탄을 모두 물거품으로 지우고 카일 장면 동안(약 3초) 서로 다치지 않습니다. 하던 예고도 멈춥니다.
+func _enter_phase_2() -> void:
+	phase = 2
+	BulletPool.clear_active_as_bubbles()
+	_phase_shield_timer = PHASE_SHIFT_SHIELD_TIME
+	_telegraph_timer = 0.0
+	_telegraph_kind = ""
+	_rain_xs.clear()
+	_attack_anim_timer = 0.0
+	_pattern_timer = 0.4
+	GameState.boss_phase_changed.emit(2)
+	phase_changed.emit(2)
 
 
 func _on_defeated() -> void:

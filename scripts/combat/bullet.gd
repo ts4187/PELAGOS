@@ -18,10 +18,29 @@ var _pooled: bool = false
 var _comet_sprite: Sprite2D = null
 var _echo_sprite: Sprite2D = null
 
+# ── 음표탄 (7-3 B-1, 공명 조율로 받아칠 수 있는 유일한 탄) ──
+var is_note: bool = false
+var note_ring_time: float = 0.6
+var _note_ring_t: float = 0.0
+var _note_reflected: bool = false
+var _note_source_id: int = 0   # 음표를 쏜 보스 (받아쳤을 때 돌아갈 곳)
+
 static var _comet_tex: Texture2D = null
 static var _impact_layer: ImpactPixelLayer = null
 
 const IMPACT_ECHO_COLOR := Color("FFD27D")  # 마스터 팔레트 Warm Core Amber
+
+const NOTE_BASE_RADIUS := 8.0                 # 보스 보통 탄 반지름
+const NOTE_RADIUS := NOTE_BASE_RADIUS * 1.5   # 음표탄은 보통 탄의 1.5배
+const NOTE_RING_START_MULT := 2.6             # 고리가 처음엔 알맹이의 2.6배에서 시작해 알맹이까지 오므라듦
+const NOTE_INK := Color("040A10")
+const NOTE_RING_COLOR := Color("7FD6E8")      # 옥색 고리 ("받아쳐!")
+const NOTE_GOLD := Color("FFD27D")            # 받아친 뒤 금빛
+const NOTE_BROKEN_COLOR := Color("9AA4AA")    # 깨진 음표 조각
+const PARRY_DAMAGE := 40.0                    # 받아친 음표가 보스에게 주는 피해 (인계서 §3-1)
+const PARRY_REFLECT_SPEED := 620.0
+const PARRY_REFLECT_LIFETIME := 2.5
+const PARRY_HOMING_TURN := 7.0                # 초당 회전 (라디안). 쏜 보스 쪽으로 휘어 돌아감
 
 @onready var _collision_shape: CollisionShape2D = $CollisionShape2D
 
@@ -69,6 +88,7 @@ func setup(pos: Vector2, vel: Vector2, dmg: float, rad: float, color: Color, fro
 
 func activate(pos: Vector2, vel: Vector2, dmg: float, rad: float, color: Color, from_player: bool, max_lifetime: float = 4.0, echo_boosted: bool = false) -> void:
 	_ensure_visual_nodes()
+	_reset_note_state()
 	global_position = pos
 	velocity = vel
 	damage = dmg
@@ -115,7 +135,16 @@ func _sync_comet_visual() -> void:
 func deactivate() -> void:
 	is_active = false
 	is_echo_boosted = false
+	_reset_note_state()
 	_apply_inactive_state()
+
+
+func _reset_note_state() -> void:
+	is_note = false
+	note_ring_time = 0.6
+	_note_ring_t = 0.0
+	_note_reflected = false
+	_note_source_id = 0
 
 
 func _apply_inactive_state() -> void:
@@ -167,6 +196,8 @@ func _physics_process(delta: float) -> void:
 	_trail.push_front(global_position)
 	if _trail.size() > 6:
 		_trail.pop_back()
+	if is_note:
+		_step_note(delta)
 	global_position += velocity * delta
 	if _comet_sprite and velocity.length_squared() > 0.01:
 		var ang := velocity.angle()
@@ -174,6 +205,115 @@ func _physics_process(delta: float) -> void:
 		if _echo_sprite and _echo_sprite.visible:
 			_echo_sprite.rotation = ang
 	# 모양·색은 activate()에서 한 번만 정해지므로 매 프레임 다시 그리지 않습니다. (이동은 엔진이 처리)
+
+
+# ──────────────────────────────────────────────
+# 음표탄 (7-3 B-1)
+# ──────────────────────────────────────────────
+
+## 보통 탄으로 꺼낸 뒤 음표탄으로 바꿉니다. (BulletPool.spawn_note가 부름)
+func make_note(ring_time: float, source: Node = null) -> void:
+	is_note = true
+	note_ring_time = maxf(0.05, ring_time)
+	_note_ring_t = 0.0
+	_note_reflected = false
+	_note_source_id = source.get_instance_id() if source != null else 0
+	radius = NOTE_RADIUS
+	if _collision_shape and _collision_shape.shape is CircleShape2D:
+		(_collision_shape.shape as CircleShape2D).radius = NOTE_RADIUS
+	# 음표탄은 "둥근" 물방울이어야 하므로 뾰족한 혜성 꼬리를 숨깁니다.
+	if _comet_sprite:
+		_comet_sprite.visible = false
+	if _echo_sprite:
+		_echo_sprite.visible = false
+	queue_redraw()
+
+
+## 고리가 알맹이까지 다 오므라들었는지. 다 오므라든 뒤에만 받아칠 수 있습니다.
+func is_ring_closed() -> bool:
+	return is_note and _note_ring_t >= note_ring_time
+
+
+## 받아친 음표인지 (금빛으로 돌아가는 중)
+func is_reflected_note() -> bool:
+	return is_note and _note_reflected
+
+
+## 지금 고리 반지름 (알맹이 반지름까지 줄어듦)
+func get_note_ring_radius() -> float:
+	var p := clampf(_note_ring_t / maxf(0.001, note_ring_time), 0.0, 1.0)
+	return lerpf(NOTE_RADIUS * NOTE_RING_START_MULT, NOTE_RADIUS, p)
+
+
+## 음표를 쏜 보스 (없거나 이미 사라졌으면 null)
+func get_note_source() -> Node2D:
+	if _note_source_id == 0:
+		return null
+	var o := instance_from_id(_note_source_id)
+	if o == null or not is_instance_valid(o) or not (o is Node2D):
+		return null
+	return o as Node2D
+
+
+func _step_note(delta: float) -> void:
+	if not _note_reflected:
+		_note_ring_t = minf(note_ring_time, _note_ring_t + delta)
+	else:
+		# 받아친 음표는 쏜 보스의 몸 가운데로 휘어 돌아갑니다.
+		var src := get_note_source()
+		if src != null and not bool(src.get("is_defeated")):
+			var target := _get_source_center(src)
+			var want := (target - global_position).angle()
+			var cur := velocity.angle()
+			var turn := clampf(wrapf(want - cur, -PI, PI), -PARRY_HOMING_TURN * delta, PARRY_HOMING_TURN * delta)
+			velocity = Vector2.from_angle(cur + turn) * velocity.length()
+	queue_redraw()
+
+
+static func _get_source_center(src: Node2D) -> Vector2:
+	if src.has_method("get_parry_target_position"):
+		return src.call("get_parry_target_position")
+	var shape := src.get_node_or_null("CollisionShape2D") as Node2D
+	return shape.global_position if shape != null else src.global_position
+
+
+## 공명 조율 성공: 금빛 탄으로 바꿔 반대로 날려 보냅니다. 보스에게 닿으면 피해 40.
+## dir은 플레이어가 벤 방향입니다. 쏜 보스가 살아 있으면 그 보스 쪽으로 날아가고, 없으면 dir로 날아갑니다.
+func reflect_from_parry(dir: Vector2) -> void:
+	if not is_active:
+		return
+	var out_dir := dir.normalized() if dir.length_squared() > 0.001 else -velocity.normalized()
+	var src := get_note_source()
+	if src != null and not bool(src.get("is_defeated")):
+		var to_src := _get_source_center(src) - global_position
+		if to_src.length_squared() > 1.0:
+			out_dir = to_src.normalized()
+	is_note = true
+	_note_reflected = true
+	_note_ring_t = note_ring_time
+	is_player_bullet = true
+	damage = PARRY_DAMAGE
+	rim_color = NOTE_GOLD
+	velocity = out_dir * PARRY_REFLECT_SPEED
+	lifetime = PARRY_REFLECT_LIFETIME
+	_age = 0.0
+	collision_layer = 8
+	collision_mask = 1 | 4
+	queue_redraw()
+
+
+## 헛침: 받아칠 때를 놓친 음표가 회색 조각으로 깨져 사라집니다. 보상 없음.
+func shatter_note() -> void:
+	if not is_active:
+		return
+	if is_instance_valid(BulletPool) and BulletPool.is_inside_tree():
+		if not is_instance_valid(_impact_layer):
+			_impact_layer = ImpactPixelLayer.new()
+			_impact_layer.name = "ImpactPixelLayer"
+			BulletPool.add_child(_impact_layer)
+		var back_dir := -velocity.normalized() if velocity.length_squared() > 0.01 else Vector2.UP
+		_impact_layer.add_burst(global_position, back_dir, NOTE_BROKEN_COLOR, true)
+	_release_self()
 
 
 func _on_body_entered(body: Node) -> void:
@@ -208,6 +348,9 @@ func _on_area_entered(area: Area2D) -> void:
 func _draw() -> void:
 	if not is_active:
 		return
+	if is_note:
+		_draw_note()
+		return
 	# 가독성 원칙: 외곽선 → 테두리 → 순백 코어 순서로 그립니다. 혜성 꼬리(z_index < 0)는 항상 이 아래에 있습니다.
 	# Hard-pixel high-contrast bullet (1px #040608 ink outline + opaque rim_color + pure white core, 0% translucent glow)
 	var visual_r := roundf(clampf(radius * (1.15 if is_echo_boosted else 1.0), 4.0, 12.0))
@@ -225,6 +368,27 @@ func _draw() -> void:
 
 	draw_rect(Rect2(-core_r, -core_r + 1.0, core_r * 2.0, (core_r - 1.0) * 2.0), Color.WHITE)
 	draw_rect(Rect2(-core_r + 1.0, -core_r, (core_r - 1.0) * 2.0, core_r * 2.0), Color.WHITE)
+
+
+## 음표탄 그림: 잉크 테두리 + 순백 알맹이 + 둘레의 옥색 고리(오므라듦). 받아친 뒤에는 금빛.
+func _draw_note() -> void:
+	var core_r := NOTE_RADIUS
+	if _note_reflected:
+		draw_circle(Vector2.ZERO, core_r + 2.0, NOTE_INK)
+		draw_circle(Vector2.ZERO, core_r, NOTE_GOLD)
+		draw_circle(Vector2.ZERO, core_r * 0.55, Color.WHITE)
+		draw_arc(Vector2.ZERO, core_r + 5.0, 0.0, TAU, 28, NOTE_GOLD, 2.0, true)
+		return
+	var ring_r := get_note_ring_radius()
+	# 고리 (잉크 바탕 위 옥색) — 알맹이에 닿으면 알맹이 테와 겹쳐 하나가 됨
+	draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 32, NOTE_INK, 4.5, true)
+	draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 32, NOTE_RING_COLOR, 2.5, true)
+	# 알맹이
+	draw_circle(Vector2.ZERO, core_r + 2.0, NOTE_INK)
+	draw_circle(Vector2.ZERO, core_r, Color.WHITE)
+	if is_ring_closed():
+		# 다 오므라든 순간부터 알맹이 테가 옥색으로 빛남 = "지금 쳐!"
+		draw_arc(Vector2.ZERO, core_r - 1.0, 0.0, TAU, 28, NOTE_RING_COLOR, 2.0, true)
 
 
 ## 모든 탄환이 함께 쓰는 충돌 파편 레이어.

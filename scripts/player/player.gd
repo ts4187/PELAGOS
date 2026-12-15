@@ -83,6 +83,20 @@ const CHARGE_HITSTOP_MS := 55
 
 signal rare_idle_triggered()
 signal resonance_spell_cast(spell_id: String)
+## 공명 조율(패링) 성공. 보스가 듣고 "고개 갸웃"·"졸기" 같은 연기를 합니다. (7-3 B-2)
+signal parry_succeeded(bullet_pos: Vector2)
+## 헛침: 받아칠 때를 놓쳐 음표가 깨짐 (0.35초 받아치기 불가)
+signal parry_broken()
+
+# ── 공명 조율 (패링, 7-3 B-2) — 무기 5종 공통, 근접 X로만 받아침 (공명 C/K 버튼과 연결하지 않음) ──
+const PARRY_WINDOW := 0.15            # X를 누른 순간부터 받아칠 수 있는 시간
+const PARRY_REACH := 72.0             # 벤 방향으로 이 거리 안의 음표탄만
+const PARRY_LOCKOUT := 0.35           # 헛쳤을 때 받아치기 불가 시간
+const PARRY_ENERGY := 20.0            # 성공 시 여력
+const PARRY_INVULN := 0.25            # 성공 시 무적
+const PARRY_HITSTOP_MS := 60          # 성공 시 멈춤 0.06초
+const PARRY_STRINGS_RANGE := 320.0    # 음표탄이 이 거리 안에 있을 때만 "물의 줄"이 보임
+const PARRY_ORIGIN := Vector2(0.0, -3.0)   # 몸 판정 가운데 (Player.tscn CollisionShape2D 위치)
 
 const SLASH_EFFECT_SCENE := preload("res://scenes/vfx/SlashEffect.tscn")
 const DASH_GHOST_SCENE := preload("res://scenes/vfx/DashGhost.tscn")
@@ -171,6 +185,15 @@ var _geyser_vfx_timer: float = 0.0
 var _sonar_cd_timer: float = 0.0
 var _sonar_vfx_timer: float = 0.0
 var last_cast_spell: String = ""
+var parry_success_count: int = 0
+var _parry_window: float = 0.0
+var _parry_lockout: float = 0.0
+var _parry_dir: Vector2 = Vector2.RIGHT
+var _parry_touched: Array = []          # 창 안에서 고리가 닫히기 전에 벤 음표들 (창이 끝나면 깨짐)
+var _parry_strings: ParryStrings = null
+var _invuln_no_blink: bool = false      # 패링 성공 무적은 "맞은 것"이 아니므로 깜빡이지 않음
+var _boss_push_timer: float = 0.0       # 보스 몸에 밀려나는 남은 시간 (7-3 A-4)
+var _boss_push_vx: float = 0.0
 
 @onready var melee_area: Area2D = $MeleeArea
 @onready var melee_shape: CollisionShape2D = $MeleeArea/CollisionShape2D
@@ -193,6 +216,9 @@ func _ready() -> void:
 		GameState.equipment_changed.connect(_on_equipment_changed)
 	_apply_melee_reach()
 	_setup_visuals()
+	_parry_strings = ParryStrings.new()
+	_parry_strings.name = "ParryStrings"
+	add_child(_parry_strings)
 
 
 func _exit_tree() -> void:
@@ -640,7 +666,7 @@ func _get_gothic_cloak_frame_count(row: int) -> int:
 
 func _update_visuals(delta: float) -> void:
 	var target_anim := _resolve_anim_state()
-	var blink_hidden := _invuln_timer > 0.0 and int(_invuln_timer * 20.0) % 2 == 0 and not is_dead
+	var blink_hidden := _invuln_timer > 0.0 and not _invuln_no_blink and int(_invuln_timer * 20.0) % 2 == 0 and not is_dead
 	var sprite_mod := Color(0.55, 0.72, 0.80, 0.45) if is_dead else (Color(2.4, 2.4, 2.4, 1.0) if _hit_flash_timer > 0.0 else Color.WHITE)
 
 	if animated_sprite:
@@ -1160,6 +1186,14 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_released("jump") and velocity.y < 0.0 and not _is_pogo_bounce:
 			velocity.y *= JUMP_CUT_MULTIPLIER
 
+	# 공명 조율: X를 누르면 무기 후딜과 상관없이 0.15초 받아치기 창이 열립니다. (활공 중에도 허용)
+	if Input.is_action_just_pressed("melee"):
+		begin_parry_window()
+
+	# 보스 몸에 밀려나는 중이면 가로 속도를 고정합니다. (대시 중에는 밀리지 않음)
+	if _boss_push_timer > 0.0 and _dash_timer <= 0.0:
+		velocity.x = _boss_push_vx
+
 	# Button 2 (X / J): 4-way Melee + 0.65s Hold Charge Strike
 	if Input.is_action_just_pressed("melee") and _melee_cd_timer <= 0.0:
 		_start_melee()
@@ -1177,6 +1211,8 @@ func _physics_process(delta: float) -> void:
 
 	if _melee_active_timer > 0.0:
 		_check_melee_hits()
+
+	_step_parry(delta)
 
 	_apply_corner_correction(delta)
 	move_and_slide()
@@ -1336,6 +1372,10 @@ func _tick_timers(delta: float) -> void:
 	_shoot_anim_timer = maxf(0.0, _shoot_anim_timer - delta)
 	_echo_shot_timer = maxf(0.0, _echo_shot_timer - delta)
 	_invuln_timer = maxf(0.0, _invuln_timer - delta)
+	if _invuln_timer <= 0.0:
+		_invuln_no_blink = false
+	_parry_lockout = maxf(0.0, _parry_lockout - delta)
+	_boss_push_timer = maxf(0.0, _boss_push_timer - delta)
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_hurt_anim_timer = maxf(0.0, _hurt_anim_timer - delta)
 	_land_timer = maxf(0.0, _land_timer - delta)
@@ -1519,6 +1559,7 @@ func apply_player_damage(amount: int) -> bool:
 	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0:
 		return false
 	_invuln_timer = get_invuln_duration()
+	_invuln_no_blink = false
 	_hit_flash_timer = 0.12
 	_hurt_anim_timer = HURT_ANIM_DURATION
 	_cancel_focus(true)
@@ -1536,7 +1577,156 @@ func apply_player_damage(amount: int) -> bool:
 		HitFeel.trigger_player_hit()
 		_play_sfx("player_hit", 0.05, 0.0)
 		velocity = Vector2(-facing * 220.0, -220.0)
+		# 음표탄 근처에서 맞으면 "물의 줄" 피격 그림 (뾰족한 산호빛 가시만). 깜빡임은 무적 깜빡임 1.05초 그대로.
+		if _parry_strings and find_nearest_note(PARRY_STRINGS_RANGE) != null:
+			_parry_strings.play("hit", Vector2(float(facing), 0.0), facing, false)
 	return true
+
+
+func is_dashing() -> bool:
+	return _dash_timer > 0.0
+
+
+## 보스 몸에 밀려남 (7-3 A-4). vx 속도(px/초)로 time초 동안 가로 속도를 고정합니다. 대시 중에는 무시.
+func apply_boss_push(vx: float, time: float = 0.12) -> void:
+	if is_dead or _dash_timer > 0.0:
+		return
+	_boss_push_vx = vx
+	_boss_push_timer = maxf(_boss_push_timer, time)
+
+
+# ──────────────────────────────────────────────
+# 공명 조율 (패링, 7-3 B-2)
+# ──────────────────────────────────────────────
+
+func is_parry_window_open() -> bool:
+	return _parry_window > 0.0
+
+
+func get_parry_lockout() -> float:
+	return _parry_lockout
+
+
+func get_parry_strings() -> ParryStrings:
+	return _parry_strings
+
+
+## 받아칠 방향: 바라보는 쪽. 공중에서 ↓면 아래, ↑면 위 (근접 베기 방향과 같은 규칙)
+func _resolve_parry_dir() -> Vector2:
+	if not is_on_floor() and Input.is_action_pressed("move_down"):
+		return Vector2.DOWN
+	if Input.is_action_pressed("move_up"):
+		return Vector2.UP
+	return Vector2(float(facing), 0.0)
+
+
+## X를 누른 순간 부릅니다. 헛침 잠금 중이면 창이 열리지 않습니다.
+## forced_dir를 주면 그 방향으로 받아칩니다 (자동 검사용).
+func begin_parry_window(forced_dir: Vector2 = Vector2.ZERO) -> bool:
+	if is_dead or _parry_lockout > 0.0:
+		return false
+	_parry_window = PARRY_WINDOW
+	_parry_touched.clear()
+	_parry_dir = forced_dir.normalized() if forced_dir != Vector2.ZERO else _resolve_parry_dir()
+	if _parry_strings and find_nearest_note(PARRY_STRINGS_RANGE) != null:
+		_parry_strings.play("pose", _parry_dir, facing)
+	return true
+
+
+## 받아칠 수 있는 적 음표탄인지
+static func _is_enemy_note(b: Node) -> bool:
+	return (
+		is_instance_valid(b)
+		and bool(b.get("is_active"))
+		and not bool(b.get("is_player_bullet"))
+		and bool(b.get("is_note"))
+	)
+
+
+## 플레이어 몸 가운데에서 가장 가까운 적 음표탄 (max_dist 안, 없으면 null)
+func find_nearest_note(max_dist: float) -> Node2D:
+	if not is_instance_valid(BulletPool) or not BulletPool.has_method("get_active_bullets"):
+		return null
+	var origin := global_position + PARRY_ORIGIN
+	var best: Node2D = null
+	var best_d := max_dist
+	for b in BulletPool.get_active_bullets():
+		if not _is_enemy_note(b):
+			continue
+		var d := origin.distance_to((b as Node2D).global_position)
+		if d <= best_d:
+			best_d = d
+			best = b as Node2D
+	return best
+
+
+## 벤 방향으로 72px 안인지 (탄 반지름만큼 너그럽게, 몸 뒤쪽은 제외)
+func is_in_parry_zone(b: Node2D, dir: Vector2 = Vector2.ZERO) -> bool:
+	var d := dir if dir != Vector2.ZERO else _parry_dir
+	var rel := b.global_position - (global_position + PARRY_ORIGIN)
+	var r := float(b.get("radius")) if b.get("radius") != null else 0.0
+	return rel.length() <= PARRY_REACH + r and rel.dot(d.normalized()) >= -r
+
+
+## 창이 열린 동안 매 물리 프레임 부릅니다.
+## - 고리가 다 오므라든 음표가 72px 안에 있으면 바로 성공
+## - 고리가 닫히기 전에 72px 안에 들어온 음표는 "건드림"으로 기억 → 창이 끝날 때까지 성공이 없으면 깨지고 0.35초 잠금
+func _step_parry(delta: float) -> void:
+	if _parry_window <= 0.0:
+		return
+	if is_instance_valid(BulletPool) and BulletPool.has_method("get_active_bullets"):
+		var best: Node2D = null
+		var best_d := INF
+		var origin := global_position + PARRY_ORIGIN
+		for b in BulletPool.get_active_bullets():
+			if not _is_enemy_note(b) or not is_in_parry_zone(b as Node2D):
+				continue
+			if bool(b.call("is_ring_closed")):
+				var d := origin.distance_to((b as Node2D).global_position)
+				if d < best_d:
+					best_d = d
+					best = b as Node2D
+			elif not _parry_touched.has(b):
+				_parry_touched.append(b)
+		if best != null:
+			_on_parry_success(best)
+			return
+	_parry_window = maxf(0.0, _parry_window - delta)
+	if _parry_window <= 0.0:
+		_end_parry_window()
+
+
+func _on_parry_success(note: Node2D) -> void:
+	var note_pos := note.global_position
+	note.call("reflect_from_parry", _parry_dir)
+	_parry_window = 0.0
+	_parry_touched.clear()
+	parry_success_count += 1
+	GameState.add_energy(PARRY_ENERGY)
+	if _invuln_timer < PARRY_INVULN:
+		_invuln_timer = PARRY_INVULN
+		_invuln_no_blink = true
+	_melee_cd_timer = 0.0
+	HitFeel.trigger_hitstop(PARRY_HITSTOP_MS, 90, true)
+	if _parry_dir == Vector2.DOWN and not is_on_floor():
+		_apply_pogo_rebound()   # 공중 ↓+X: 음표를 밟고 튀어 오름
+	if _parry_strings:
+		_parry_strings.play("success", _parry_dir, facing)
+	parry_succeeded.emit(note_pos)
+
+
+## 창이 성공 없이 끝났을 때: 건드린 음표가 있으면 깨지고 0.35초 잠금. 보상 없음.
+func _end_parry_window() -> void:
+	if _parry_touched.is_empty():
+		return
+	for b in _parry_touched:
+		if _is_enemy_note(b):
+			b.call("shatter_note")
+	_parry_touched.clear()
+	_parry_lockout = PARRY_LOCKOUT
+	if _parry_strings:
+		_parry_strings.play("break", _parry_dir, facing)
+	parry_broken.emit()
 
 
 func set_near_bench(flag: bool, room_id: String = "") -> void:
