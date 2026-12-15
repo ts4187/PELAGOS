@@ -20,6 +20,7 @@ signal ability_unlocked(ability_id: String)
 signal room_visited(room_id: String)
 signal seal_unlocked(seal_id: String)
 signal shortcut_opened(shortcut_id: String)
+signal show_attack_range_changed(enabled: bool)
 
 const LEGACY_SAVE_PATH := "user://memory_lanes_save.json"
 const SAVE_SLOT_PREFIX := "user://save_slot_"
@@ -176,6 +177,13 @@ var current_room_id: String = "z00_01"
 var master_volume: float = 1.0
 var bgm_volume: float = 0.85
 var sfx_volume: float = 1.0
+# 보스·적 공격 범위 점선 표시 토글(기본 꺼짐 — 7-3 인계서 §2-3 확정)
+var show_attack_range: bool = false:
+	set(value):
+		if show_attack_range == value:
+			return
+		show_attack_range = value
+		show_attack_range_changed.emit(show_attack_range)
 var chapter_intro_shown: bool = false
 var last_banner_chapter: int = 0
 
@@ -291,6 +299,7 @@ func save_settings() -> void:
 		"master_volume": master_volume,
 		"bgm_volume": bgm_volume,
 		"sfx_volume": sfx_volume,
+		"show_attack_range": show_attack_range,
 	}
 	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if file:
@@ -311,6 +320,7 @@ func load_settings() -> bool:
 	master_volume = clampf(float(parsed.get("master_volume", 1.0)), 0.0, 1.0)
 	bgm_volume = clampf(float(parsed.get("bgm_volume", 0.85)), 0.0, 1.0)
 	sfx_volume = clampf(float(parsed.get("sfx_volume", 1.0)), 0.0, 1.0)
+	show_attack_range = bool(parsed.get("show_attack_range", false))
 	if is_instance_valid(HitFeel):
 		HitFeel.shake_scale = float(parsed.get("shake_scale", 1.0))
 		HitFeel.vibration_enabled = bool(parsed.get("vibration_enabled", true))

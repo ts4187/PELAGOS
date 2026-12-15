@@ -10,12 +10,17 @@ const WEAPON_ORDER: Array[String] = ["rapier", "dagger", "greatsword", "axe", "h
 const LANTERN_ORDER: Array[String] = ["glass_lantern", "brass_clock_lantern", "moon_ward_lantern"]
 const CLOAK_ORDER: Array[String] = ["wet_robe", "corridor_coat", "mist_mantle"]
 
+# 무기 모으기(차지) 공통 완료 시간(초) — 7-3 인계서 §4-1 확정
+const CHARGE_TIME := 0.65
+
 const WEAPONS := {
 	"rapier": {
 		"id": "rapier",
 		"name": "작살 세검 · 조류의 바늘",
 		"summary": "균형 잡힌 찌르기 · 빠른 반응 · 심해 순례자의 표준 작살검",
 		"damage": 24.0,
+		"energy_gain": 12,
+		"charge_damage": [30, 20],
 		"startup": 0.03,
 		"cooldown": 0.26,
 		"reach_mult": 1.00,
@@ -33,8 +38,10 @@ const WEAPONS := {
 	"dagger": {
 		"id": "dagger",
 		"name": "산호 쌍단검 · 잔파의 이빨",
-		"summary": "초고속 2연타 (14×2) · 0.08초 후속타 · 발광 산호를 깎아 만든 쌍날",
-		"damage": 14.0,
+		"summary": "초고속 2연타 (10×2) · 0.08초 후속타 · 발광 산호를 깎아 만든 쌍날",
+		"damage": 10.0,
+		"energy_gain": 5,
+		"charge_damage": [16, 28],
 		"startup": 0.02,
 		"cooldown": 0.20,
 		"reach_mult": 0.78,
@@ -54,6 +61,8 @@ const WEAPONS := {
 		"name": "선박 닻 대검 · 침몰선의 무게",
 		"summary": "피해 42 · 사거리 ×1.40 광역 베기 · 강한 넉백",
 		"damage": 42.0,
+		"energy_gain": 18,
+		"charge_damage": [38, 38],
 		"startup": 0.08,
 		"cooldown": 0.48,
 		"reach_mult": 1.40,
@@ -73,6 +82,8 @@ const WEAPONS := {
 		"name": "수압 도끼 · 갑각 가르기",
 		"summary": "피해 36 · 방패 100% 관통 및 1.5초 파쇄",
 		"damage": 36.0,
+		"energy_gain": 16,
+		"charge_damage": [40, 24],
 		"startup": 0.07,
 		"cooldown": 0.42,
 		"reach_mult": 1.15,
@@ -92,6 +103,8 @@ const WEAPONS := {
 		"name": "심해종 망치 · 레비아탄의 종",
 		"summary": "피해 48 · 반경 96px 충격파(18) + 0.9초 기절",
 		"damage": 48.0,
+		"energy_gain": 20,
+		"charge_damage": [56, 30],
 		"startup": 0.10,
 		"cooldown": 0.56,
 		"reach_mult": 1.10,
