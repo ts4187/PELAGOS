@@ -130,6 +130,29 @@ func _ready() -> void:
 			GameState.zone_banner_requested.emit(str(zinfo.get("name", "PELAGOS")), str(zinfo.get("depth_subtitle", "")))
 	_setup_pelagos_interactables()
 	_refresh_pelagos_gates()
+	# super._ready()에서 _setup_gothic_props()·_setup_boss_room_if_needed()가 끝난 뒤 제단 상태를 맞춘다.
+	_apply_boss_reward_altar_gate()
+
+
+## 7-2: z04_04 쌍단검 제단은 코랄리아 1차전을 이긴 뒤에만 나타난다.
+## 격파 전에는 제단·받침대를 숨기고 PROCESS_MODE_DISABLED로 물리에서 빼서 닿아도 줍지 못하게 한다.
+## 격파 후에는 다시 켜되, 이미 주운 무기라면 memory_fragment.gd가 정한 '획득 완료(숨김)' 상태를 지킨다.
+func _apply_boss_reward_altar_gate() -> void:
+	if room_id != "z04_04":
+		return
+	var altar := get_node_or_null("WeaponAltarDagger") as Node2D
+	if altar == null:
+		return
+	var defeated := GameState.is_boss_defeated(boss_id)
+	if defeated:
+		altar.process_mode = Node.PROCESS_MODE_INHERIT
+		altar.visible = not bool(altar.get("_collected"))
+	else:
+		altar.visible = false
+		altar.process_mode = Node.PROCESS_MODE_DISABLED
+	var ped := altar.get_meta("pedestal", null) as Node2D
+	if is_instance_valid(ped):
+		ped.visible = defeated
 
 
 func _exit_tree() -> void:
@@ -650,6 +673,8 @@ func _setup_gothic_props() -> void:
 			ped.position = Vector2(frag.position.x, floor_y - 20.0)
 			ped.z_index = 2
 			_gothic_props_root.add_child(ped)
+			# 7-2: 보스 보상 제단이 받침대도 함께 숨길 수 있도록 연결해 둔다.
+			frag.set_meta("pedestal", ped)
 
 	if glass_archive_x >= 0.0 and _uses_inkcel_prop(INKCEL_ARCHIVE):
 		_add_inkcel_sprite(_gothic_props_root, "HarborGlassArchive", INKCEL_ARCHIVE, Vector2(glass_archive_x, floor_y - INKCEL_ARCHIVE_FOOT), 2)
@@ -1322,6 +1347,7 @@ func _setup_boss_room_if_needed() -> void:
 				_right_exit_locked = false
 				_refresh_pelagos_gates()
 				GameState.mark_boss_defeated(boss_id)
+				_apply_boss_reward_altar_gate()
 				if boss_id == "z01_nautilarch":
 					GameState.unlock_tide_dash()
 					GameState.acquisition_banner_requested.emit(

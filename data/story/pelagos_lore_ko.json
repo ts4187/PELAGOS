@@ -26,8 +26,8 @@
 		},
 		"z04": {
 			"zone_id": "z04",
-			"name": "진주 해초 온실",
-			"depth_subtitle": "수심 210m · 진주빛 해초가 잠든 유리 정원",
+			"name": "발광 안개 온실",
+			"depth_subtitle": "수심 350m · 진주빛 해초가 잠든 유리 정원",
 			"tablet_title": "— 고대 유리 비석 #4 —",
 			"tablet_lines": [
 				"고래의 자장가가 닿던 곳마다 진주가 열렸다.",
@@ -37,7 +37,7 @@
 		"z05": {
 			"zone_id": "z05",
 			"name": "안개 해파리 협곡",
-			"depth_subtitle": "수심 310m · 기억이 잠든 청록빛 부유 계곡",
+			"depth_subtitle": "수심 420m · 기억이 잠든 청록빛 안개 협곡",
 			"tablet_title": "— 고대 유리 비석 #5 —",
 			"tablet_lines": [
 				"그 노래는 원래 지친 바다를 재우는 자장가였다.",
