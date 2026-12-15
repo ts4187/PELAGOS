@@ -1,4 +1,4 @@
-# [7-2 PELAGOS 맵 1단계 · -350m 발광 안개 온실] 검수-QA 지시서
+# [7-2 PELAGOS 맵 1단계 · -350m 발광 안개 온실 4방 + -420m 안개 해파리 협곡 4방] 검수-QA 지시서
 
 ## 0. 총괄용 발송 카드
 | 항목 | 내용 |
@@ -29,11 +29,11 @@
 ## 3. 검수 범위
 - 기준: 3번 B단계 병합 직후 `main` 커밋
 - 씬: `scenes/rooms/pelagos/Z04Room01Gate.tscn` ~ `Z05Room04Boss.tscn` 8개
-- 기능: 잉크 배경·프롭·봉인문, 쌍단검 제단 이전, 수심 350m, 지도 라벨, BFS
+- 기능: 잉크 배경·구역 고유 프롭·봉인문, 쌍단검 제단 이전, 수심 z04 350m·z05 420m, 지도 라벨, BFS
 
 ## 4. 게이트 체크리스트
 - [ ] **G-1** `1280×720` · `Camera2D.zoom == Vector2(1, 1)` · `Linear` 필터 · 픽셀 스냅 OFF
-- [ ] **G-2** 배경 4장·프롭 6종 누끼 할로/구멍 0%, 바닥 프롭 `y=585` 접지 오차 0px, 등불·글자·육상 소품 0%
+- [ ] **G-2** 배경 4장·프롭 9종 누끼 할로/구멍 0%, 바닥 프롭 `y=585` 접지 오차 0px, 등불·글자·육상 소품 0%
 - [ ] **G-4** 8방 실기 캡처를 확인합니다.
   - 배경 좌우 이음새, 상단 빈 여백, 배경 이탈 0건
   - 부유 프롭 0건 (천장 해파리 덩굴은 위쪽 끝에 붙어 있어야 함)
@@ -52,11 +52,12 @@
 | T3 | 코랄리아 **격파 전**: 제단 `visible == false` | `start_new_journey(3)` 후 방을 트리에 넣고 1프레임 대기 |
 | T4 | 코랄리아 **격파 후**: 제단 `visible == true` | `GameState.mark_boss_defeated("z04_coralia_1")` 후 방을 다시 넣고 확인 |
 | T5 | `z05_02`에 `WeaponAltarGreatsword` 그대로 있음 | 씬 인스턴스 |
-| T6 | `pelagos_lore_ko.json`의 z04·z05 `depth_subtitle`에 `350m` 포함, `210m`·`310m` 없음 | JSON 파싱 |
+| T6 | `pelagos_lore_ko.json`의 z04 `depth_subtitle`에 `350m`, z05에 `420m` 포함 · `210m`·`310m` 없음 · z05 `name == "안개 해파리 협곡"` | JSON 파싱 |
 | T7 | 배경 4장이 있고 모두 `1280×720` | `load()` → `get_size()` |
-| T8 | 프롭 6장(`gh_*.png`)이 있음 | `ResourceLoader.exists()` |
+| T8 | 프롭 9장이 있음: `gh_pearl_kelp_pillar` · `gh_red_coral_cluster` · `gh_glass_dome_rib` · `gh_arena_seal_gate` · `mc_glow_jelly_vine` · `mc_research_glass_tank` · `mc_canyon_rock_pillar` · `mc_jelly_nest_rock` · `mc_canyon_seal_gate` | `ResourceLoader.exists()` |
 | T9 | z04·z05 방에서 `_is_inkcel_zone() == true` | 방 인스턴스에서 `call("_is_inkcel_zone")` |
 | T10 | 지도 라벨: `z04_02` 라벨에 "쌍단검" 없음 | `map_overlay.gd` 상수 읽기 |
+| T11 | **구역 고유 프롭:** z04 4방의 프롭 스프라이트 텍스처 경로에 `/mc_` 0개, z05 4방에 `/gh_` 0개 | 방 인스턴스 → `GothicProps` 아래 `Sprite2D.texture.resource_path` 전수 검사 |
 
 - `run_headless_verify.sh` 맨 끝 테스트 줄 다음에 같은 형식으로 1줄 추가합니다.
   - `"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase7_2_greenhouse.gd`
