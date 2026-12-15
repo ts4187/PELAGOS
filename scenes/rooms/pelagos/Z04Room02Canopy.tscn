@@ -1,9 +1,8 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/rooms/pelagos_room_base.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/Player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/MinimalHud.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://scenes/objects/MemoryFragment.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/UrgentThought.tscn" id="5"]
 
 [sub_resource type="RectangleShape2D" id="1"]
@@ -145,13 +144,6 @@ collision_mask = 2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BottomExit"]
 shape = SubResource("10")
-
-[node name="WeaponAltarDagger" parent="." instance=ExtResource("4")]
-position = Vector2(1080, 545)
-fragment_type = 7
-chapter_index = 2
-page_index = 0
-item_id = "dagger"
 
 [node name="UrgentThought" parent="." instance=ExtResource("5")]
 position = Vector2(760, 350)

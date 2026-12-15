@@ -44,11 +44,11 @@ const PELAGOS_ROOM_LAYOUT := {
 	"z01_05": {"rect": Rect2(564, 178, 134, 44), "label": "1-5 노틸라크", "chapter": 1, "boss": "z01_nautilarch", "exits": ["z01_04", "z01_06"]},
 	"z01_06": {"rect": Rect2(432, 234, 128, 42), "label": "1-6 숏컷로", "chapter": 1, "shortcut": "z01_06_to_hub", "exits": ["z01_05", "z01_02"]},
 
-	# === Zone 4: 진주 해초 온실 (4 rooms) ===
+	# === Zone 4: 발광 안개 온실 (4 rooms) ===
 	"z04_01": {"rect": Rect2(114, 296, 124, 42), "label": "4-1 대시문", "chapter": 4, "exits": ["z01_03", "z04_02", "z04_03"]},
-	"z04_02": {"rect": Rect2(262, 296, 124, 42), "label": "4-2 쌍단검", "chapter": 4, "secret": true, "exits": ["z04_01", "z04_04"]},
+	"z04_02": {"rect": Rect2(262, 296, 124, 42), "label": "4-2 해초 수관", "chapter": 4, "secret": true, "exits": ["z04_01", "z04_04"]},
 	"z04_03": {"rect": Rect2(114, 354, 124, 42), "label": "4-3 온실쉼터", "chapter": 4, "bench": true, "exits": ["z04_01"]},
-	"z04_04": {"rect": Rect2(262, 354, 128, 44), "label": "4-4 코랄리아", "chapter": 4, "boss": "z04_coralia_1", "exits": ["z04_02", "z05_01"]},
+	"z04_04": {"rect": Rect2(262, 354, 128, 44), "label": "4-4 코랄리아·쌍단검", "chapter": 4, "boss": "z04_coralia_1", "exits": ["z04_02", "z05_01"]},
 
 	# === Zone 5: 안개 해파리 협곡 (4 rooms, Seal #1) ===
 	"z05_01": {"rect": Rect2(424, 296, 126, 42), "label": "5-1 협곡", "chapter": 5, "shortcut": "z05_01_to_hub", "exits": ["z04_04", "z01_02", "z05_02", "z05_03"]},
