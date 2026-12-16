@@ -1177,6 +1177,8 @@ func _refresh_pelagos_gates() -> void:
 		_bottom_shaft_gate.queue_redraw()
 	if _seal_glyph_node != null:
 		_seal_glyph_node.queue_redraw()
+	# 7-5 A2: 지름길 출구 안에 선 채로 문이 열렸으면 바로 넘어간다 (전환 중이면 아무것도 안 함).
+	_retry_shortcut_exits_in_place()
 
 
 ## PELAGOS 방은 BenchMenu만 쓰므로 구 BenchOverlay를 만들지 않는다.
@@ -1207,42 +1209,69 @@ func _on_bench_interact_requested(bench_room_id: String) -> void:
 		super._on_bench_interact_requested(bench_room_id)
 
 
+## 7-5 A2: 출구 4개의 "넘어가도 되나?" 판단을 한곳에 모은 함수.
+## side는 "left"·"right"·"top"·"bottom" 중 하나. 판단 내용(바리어·보스 잠금·지름길 확인)은 예전 람다와 같다.
+func _try_exit(side: String) -> void:
+	match side:
+		"left":
+			if _barrier_active or left_target_room == "":
+				return
+			if left_shortcut_id != "" and not GameState.is_shortcut_opened(left_shortcut_id):
+				return
+			RoomManager.change_room(left_target_room, left_target_spawn)
+		"right":
+			if _right_exit_locked or right_target_room == "":
+				return
+			if right_shortcut_id != "" and not GameState.is_shortcut_opened(right_shortcut_id):
+				return
+			RoomManager.change_room(right_target_room, right_target_spawn)
+		"top":
+			if _barrier_active or top_target_room == "":
+				return
+			if top_shortcut_id != "" and not GameState.is_shortcut_opened(top_shortcut_id):
+				return
+			RoomManager.change_room(top_target_room, top_target_spawn)
+		"bottom":
+			if _right_exit_locked or bottom_target_room == "":
+				return
+			if bottom_shortcut_id != "" and not GameState.is_shortcut_opened(bottom_shortcut_id):
+				return
+			RoomManager.change_room(bottom_target_room, bottom_target_spawn)
+
+
+## 7-5 A2: 출구는 body_entered(들어오는 순간 1번)만 보므로, 지름길 출구 안에 이미 서 있는 채로
+## 레버가 열리면 신호가 다시 오지 않는다. 문이 열린 뒤 지금 겹쳐 있는 지름길 출구가 있으면 바로 넘어가게 한다.
+## 지름길 ID가 있는 출구만 본다 — 보스 격파로 풀리는 오른쪽·아래 출구까지 다시 보면
+## 격파 연출 도중 방을 떠나 보상 제단을 건너뛸 수 있기 때문이다.
+func _retry_shortcut_exits_in_place() -> void:
+	if player == null or not is_instance_valid(player) or RoomManager.is_transitioning():
+		return
+	var sides := {
+		"left": ["LeftExit", left_shortcut_id],
+		"right": ["RightExit", right_shortcut_id],
+		"top": ["TopExit", top_shortcut_id],
+		"bottom": ["BottomExit", bottom_shortcut_id],
+	}
+	for side: String in sides:
+		var info: Array = sides[side]
+		if str(info[1]) == "":
+			continue
+		var exit_area := get_node_or_null(str(info[0])) as Area2D
+		if exit_area != null and exit_area.overlaps_body(player):
+			_try_exit(side)
+			return
+
+
 func _connect_room_triggers() -> void:
-	# 4-way exits with shortcut guard support
-	var left_exit := get_node_or_null("LeftExit") as Area2D
-	if left_exit != null and left_target_room != "":
-		left_exit.body_entered.connect(func(body: Node) -> void:
-			if body == player and not _barrier_active:
-				if left_shortcut_id != "" and not GameState.is_shortcut_opened(left_shortcut_id):
-					return
-				RoomManager.change_room(left_target_room, left_target_spawn)
-		)
-
-	var right_exit := get_node_or_null("RightExit") as Area2D
-	if right_exit != null and right_target_room != "":
-		right_exit.body_entered.connect(func(body: Node) -> void:
-			if body == player and not _right_exit_locked:
-				if right_shortcut_id != "" and not GameState.is_shortcut_opened(right_shortcut_id):
-					return
-				RoomManager.change_room(right_target_room, right_target_spawn)
-		)
-
-	var top_exit := get_node_or_null("TopExit") as Area2D
-	if top_exit != null and top_target_room != "":
-		top_exit.body_entered.connect(func(body: Node) -> void:
-			if body == player and not _barrier_active:
-				if top_shortcut_id != "" and not GameState.is_shortcut_opened(top_shortcut_id):
-					return
-				RoomManager.change_room(top_target_room, top_target_spawn)
-		)
-
-	var bottom_exit := get_node_or_null("BottomExit") as Area2D
-	if bottom_exit != null and bottom_target_room != "":
-		bottom_exit.body_entered.connect(func(body: Node) -> void:
-			if body == player and not _right_exit_locked:
-				if bottom_shortcut_id != "" and not GameState.is_shortcut_opened(bottom_shortcut_id):
-					return
-				RoomManager.change_room(bottom_target_room, bottom_target_spawn)
+	# 4방향 출구 — 판단은 모두 _try_exit()에서 한다 (지름길 잠금 포함)
+	var exit_nodes := {"left": "LeftExit", "right": "RightExit", "top": "TopExit", "bottom": "BottomExit"}
+	for side: String in exit_nodes:
+		var exit_area := get_node_or_null(str(exit_nodes[side])) as Area2D
+		if exit_area == null:
+			continue
+		exit_area.body_entered.connect(func(body: Node) -> void:
+			if body == player:
+				_try_exit(side)
 		)
 
 	var bench_area := get_node_or_null("BenchArea") as Area2D

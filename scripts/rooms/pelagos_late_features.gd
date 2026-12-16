@@ -116,11 +116,11 @@ func _on_whale_sonar_cast(origin: Vector2, radius: float) -> void:
 		if not was_awake:
 			PixelFxPlayer.spawn(_room, "ending_dawn_rays", mural_pos, 1.2, 0.48)
 			if gs:
-				gs.call("acquisition_banner_requested_emit") if false else gs.emit_signal(
+				gs.emit_signal(
 					"acquisition_banner_requested",
 					"✦ 숨겨진 진실 각성",
 					"고래 뼈 묘지 진실 벽화 해독",
-					"코랄리아가 최종 결전(오르카노스)에 동행하며 진 엔딩 C가 개방됩니다!"
+					"고래 심장 제단에서 엔딩 C '새벽의 첫 숨결'을 고를 수 있습니다"
 				)
 
 
@@ -181,7 +181,7 @@ func get_active_prompt() -> String:
 		return "[E / ↑] 고래 심장 제단 (결말 선택)"
 	if near_truth_mural:
 		if gs and bool(gs.get("truth_awakened")):
-			return "✦ 각성한 진실의 벽화 (진 엔딩 조건 달성)"
+			return "✦ 각성한 진실의 벽화 (엔딩 C 개방)"
 		return "[Q] 고래 음파 소나로 벽화 해독"
 	return ""
 
@@ -335,9 +335,9 @@ func _draw_ending_panel() -> void:
 		return
 
 	_ending_panel.draw_string(FONT_SERIF, Vector2(200.0, 195.0), "고래 심장 제단 — 마지막 공명 선택", HORIZONTAL_ALIGNMENT_CENTER, 880.0, 26, Color("F4FCFD"))
-	_ending_panel.draw_string(FONT_REGULAR, Vector2(250.0, 275.0), "[1] 엔딩 A · 꺼지지 않는 등대 — 스스로 등불이 되어 유리 도시를 지킨다", HORIZONTAL_ALIGNMENT_LEFT, 780.0, 17, Color("54E8D0"))
-	_ending_panel.draw_string(FONT_REGULAR, Vector2(250.0, 335.0), "[2] 엔딩 B · 심연의 해방 — 천 년의 속박을 끊고 고래를 외해로 돌려보낸다", HORIZONTAL_ALIGNMENT_LEFT, 780.0, 17, Color("90C5D2"))
-	var c_label: String = "[3] 엔딩 C (진 엔딩) · 여명의 노래 — 코랄리아와 함께 도시와 고래를 함께 구원한다" if awake else "[3] 잠김 — 9구역(z09_03) 진실 벽화를 고래 음파(Q)로 해독해야 개방"
+	_ending_panel.draw_string(FONT_REGULAR, Vector2(250.0, 275.0), "[1] 엔딩 A · 영원한 온실 — 4만 명은 살지만 고래의 고통은 영원하다", HORIZONTAL_ALIGNMENT_LEFT, 780.0, 17, Color("54E8D0"))
+	_ending_panel.draw_string(FONT_REGULAR, Vector2(250.0, 335.0), "[2] 엔딩 B · 정직한 겨울 — 고래의 숨을 끊고, 사체가 바다를 되살린다", HORIZONTAL_ALIGNMENT_LEFT, 780.0, 17, Color("90C5D2"))
+	var c_label: String = "[3] 엔딩 C · 새벽의 첫 숨결 — 원념을 달래고, 노래를 물려준다" if awake else "[3] 잠김 — 9구역(z09_03) 진실 벽화를 고래 음파(Q)로 해독해야 개방"
 	var c_col: Color = Color("FFD27D") if awake else Color("4A5D68")
 	_ending_panel.draw_string(FONT_REGULAR, Vector2(250.0, 395.0), c_label, HORIZONTAL_ALIGNMENT_LEFT, 780.0, 17, c_col)
 	_ending_panel.draw_string(FONT_REGULAR, Vector2(200.0, 540.0), "[1 / 2 / 3] 선택 · [ESC] 닫기", HORIZONTAL_ALIGNMENT_CENTER, 880.0, 14, Color("BFE8EC"))

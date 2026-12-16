@@ -1,7 +1,6 @@
 extends CanvasLayer
 
-## Borderless Line-Art World Map Overlay (16 rooms across Zones 1-3) — PROCESS_MODE_ALWAYS.
-## Matches 2~3구역 비주얼 가이드.md section 6 coordinates and chapter line colors.
+## 무테두리 선화 월드맵 오버레이 (PROCESS_MODE_ALWAYS). PELAGOS 32방(z00~z13) + 옛 Ch01~03 16방(레거시, 지도에 안 나옴).
 
 signal overlay_closed
 
