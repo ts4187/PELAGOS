@@ -205,7 +205,6 @@ func _setup_parallax_layers() -> void:
 	var far_spr := Sprite2D.new()
 	far_spr.name = "FarBackdrop"
 	far_spr.texture = far_tex
-	far_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	far_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	far_spr.centered = false
 	far_spr.region_enabled = true
@@ -224,7 +223,6 @@ func _setup_parallax_layers() -> void:
 	var mid_spr := Sprite2D.new()
 	mid_spr.name = "MidCorridor"
 	mid_spr.texture = mid_tex
-	mid_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mid_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	mid_spr.centered = false
 	mid_spr.region_enabled = true
@@ -241,7 +239,6 @@ func _setup_parallax_layers() -> void:
 	mist_layer.motion_scale = Vector2(0.65, 1.0)
 	var mist_draw := Node2D.new()
 	mist_draw.name = "Visual"
-	mist_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mist_draw.draw.connect(_draw_parallax_mist.bind(mist_draw))
 	mist_layer.add_child(mist_draw)
 	_parallax_bg.add_child(mist_layer)
@@ -326,7 +323,6 @@ func _setup_gothic_tiles() -> void:
 		var floor_spr := Sprite2D.new()
 		floor_spr.name = "GothicStoneFloor"
 		floor_spr.texture = floor_tex
-		floor_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		floor_spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		floor_spr.centered = false
 		floor_spr.region_enabled = true
@@ -349,7 +345,6 @@ func _setup_gothic_tiles() -> void:
 				var spr := Sprite2D.new()
 				spr.name = "Tile_%s" % plat.name
 				spr.texture = plat_tex
-				spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 				spr.centered = false
 				spr.region_enabled = true
@@ -378,7 +373,6 @@ func _setup_gothic_tiles() -> void:
 				var sp := Sprite2D.new()
 				sp.name = "PogoSpikeSprite"
 				sp.texture = spike_tex
-				sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				sp.scale = Vector2.ONE
 				sp.position = Vector2(0.0, 8.0)
 				sp.z_index = 4
@@ -387,7 +381,6 @@ func _setup_gothic_tiles() -> void:
 	if not _platform_chain_specs.is_empty():
 		var chains := Node2D.new()
 		chains.name = "PlatformHangingChains"
-		chains.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		chains.z_index = 2
 		chains.draw.connect(_draw_platform_chains.bind(chains))
 		_gothic_tiles_root.add_child(chains)
@@ -398,7 +391,6 @@ func _setup_gothic_tiles() -> void:
 		var left_arch := Sprite2D.new()
 		left_arch.name = "ForegroundArchLeft"
 		left_arch.texture = arch_tex
-		left_arch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		left_arch.centered = false
 		left_arch.scale = Vector2.ONE
 		left_arch.position = Vector2(0.0, floor_y - 240.0)
@@ -408,7 +400,6 @@ func _setup_gothic_tiles() -> void:
 		var right_arch := Sprite2D.new()
 		right_arch.name = "ForegroundArchRight"
 		right_arch.texture = arch_tex
-		right_arch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		right_arch.centered = false
 		right_arch.flip_h = true
 		right_arch.offset = Vector2(-160.0, 0.0)
@@ -487,7 +478,6 @@ func _setup_gothic_props() -> void:
 		var spr := Sprite2D.new()
 		spr.name = str(spec["tex"])
 		spr.texture = tex
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.scale = Vector2.ONE
 		spr.position = Vector2(float(spec["x"]), float(spec["y"]))
 		spr.z_index = int(spec["z"])
@@ -512,7 +502,6 @@ func _setup_glass_tablet() -> void:
 		var spr := Sprite2D.new()
 		spr.name = "Sprite2D"
 		spr.texture = tex
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.scale = Vector2.ONE
 		root_node.add_child(spr)
 
@@ -595,7 +584,6 @@ func _setup_rival_coralia() -> void:
 		var mirror := Sprite2D.new()
 		mirror.name = "MirrorSprite"
 		mirror.texture = tex
-		mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		mirror.region_enabled = true
 		mirror.region_rect = Rect2(0, 0, 80, 80)
 		mirror.flip_h = true
@@ -609,7 +597,6 @@ func _setup_rival_coralia() -> void:
 		var spr := Sprite2D.new()
 		spr.name = "Sprite2D"
 		spr.texture = tex
-		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.region_enabled = true
 		spr.region_rect = Rect2(0, 0, 80, 80)
 		spr.flip_h = true
@@ -620,7 +607,6 @@ func _setup_rival_coralia() -> void:
 	var aura := Node2D.new()
 	aura.name = "RivalLanternAura"
 	aura.z_index = 3
-	aura.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	aura.draw.connect(_draw_rival_lantern_aura.bind(aura))
 	root_node.add_child(aura)
 

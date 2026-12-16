@@ -39,7 +39,7 @@ left_target_room = "z08_01"
 left_target_spawn = "FromRight"
 bottom_target_room = "z08_03"
 bottom_target_spawn = "FromTop"
-npc_id = "marina"
+npc_id = "cornel"
 npc_x = 420.0
 
 [node name="Camera2D" type="Camera2D" parent="."]

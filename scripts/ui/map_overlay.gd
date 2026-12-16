@@ -57,7 +57,7 @@ const PELAGOS_ROOM_LAYOUT := {
 
 	# === Zone 8: 침몰한 종탑 대성당 (4 rooms, Seal #2) ===
 	"z08_01": {"rect": Rect2(730, 364, 124, 42), "label": "8-1 성당회랑", "chapter": 8, "exits": ["z05_04", "z08_02"]},
-	"z08_02": {"rect": Rect2(872, 364, 124, 42), "label": "8-2 마리나", "chapter": 8, "exits": ["z08_01", "z08_03"]},
+	"z08_02": {"rect": Rect2(872, 364, 124, 42), "label": "8-2 배수관", "chapter": 8, "exits": ["z08_01", "z08_03"]},
 	"z08_03": {"rect": Rect2(872, 420, 124, 42), "label": "8-3 종탑쉼터", "chapter": 8, "bench": true, "exits": ["z08_02", "z08_04"]},
 	"z08_04": {"rect": Rect2(1014, 416, 142, 46), "label": "8-4 [2]오렐", "chapter": 8, "boss": "z08_aurel", "exits": ["z08_03", "z11_01"]},
 
