@@ -9,7 +9,7 @@ const PELAGOS_LATE_SCRIPT := preload("res://scripts/rooms/pelagos_late_features.
 ## 3) level-design BFS goal_reachable() across all 32 rooms (softlock = 0) + bench pacing check
 ## 4) pelagos_camera frame-rate independence (30fps vs 144fps < 2px), reset_smoothing, shake_scale=0 guard
 ## 5) Bosses 4-6 (Aurel -> Seal2/Leap, Nerea -> Seal3/Sonar, Orkanos 3-phase + Coralia assist + Truth Mural + 3 Endings)
-## 6) Weapons 4 & 5 (axe, hammer), thermal vents, NPCs (marina, bron), Final Seal Door, MapOverlay 32 rooms, Save/Load
+## 6) Weapons 4 & 5 (axe, hammer), thermal vents, NPCs (cornel, serena, bron), Final Seal Door, MapOverlay 32 rooms, Save/Load
 
 const ALL_32_ROOMS := [
 	"z00_01", "z00_02",
@@ -72,7 +72,7 @@ func _test_lore_and_archive() -> void:
 	for tid in ["8", "11", "9", "13"]:
 		var tinfo: Dictionary = gs.call("get_pelagos_tablet", tid)
 		_check(not tinfo.is_empty(), "pelagos_lore_ko.json has tablet #%s" % tid)
-	for nid in ["marina", "bron"]:
+	for nid in ["cornel", "serena", "bron"]:
 		var ninfo: Dictionary = gs.call("get_pelagos_npc", nid)
 		_check(not ninfo.is_empty(), "pelagos_lore_ko.json has NPC %s" % nid)
 	for bk in ["aurel", "nerea", "orkanos"]:

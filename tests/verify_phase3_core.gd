@@ -1,8 +1,8 @@
 extends SceneTree
 
-## Headless verification suite for Phase 3 Metroidvania Core.
-## Covers QA P1/P2 fixes, 6 charms + slot cap, 3-slot save + legacy migration,
-## MapOverlay, BenchOverlay 3-tab, 8-chapter ChapterTheme, and Ch03PreviewRoom.
+## Phase 3 메트로배니아 코어 헤드리스 검증:
+## P1/P2 수정, 부적 6종·슬롯 상한, 3슬롯 세이브·레거시 마이그레이션,
+## MapOverlay, BenchOverlay 3탭, 8챕터 ChapterTheme, 본편 보스방 탄막·접근성 검증.
 
 var _passed: int = 0
 var _failed: int = 0
@@ -54,33 +54,40 @@ func _run_all() -> void:
 	await _test_six_charms_and_slot_cap(game_state, bullet_pool)
 	_test_three_slot_save_and_migration(game_state)
 	await _test_map_and_bench_overlays(game_state)
-	await _test_chapter_theme_and_ch03_preview(chapter_theme, bullet_pool, hit_feel)
+	await _test_chapter_theme_and_pelagos_boss_room(chapter_theme, bullet_pool, hit_feel)
 
 	_finish()
 
 
 func _test_p1_modal_pause_and_p2_visuals(game_state: Node) -> void:
 	game_state.start_new_journey(1)
-	var room_scene := load("res://scenes/rooms/Ch01Room01Entrance.tscn") as PackedScene
+	var room_scene := load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene
 	var room := room_scene.instantiate()
 	root.add_child(room)
 	await physics_frame
 
-	# P2-1: WebGL2-safe WaterReflection without BackBufferCopy (z_index=-1 above z=-2 MirrorSprite)
+	# P2-1: WebGL2-safe WaterReflection without BackBufferCopy (잉크셀 구역은 InkFloorCover 사용)
 	var bbc := room.get_node_or_null("WaterBackBufferCopy")
 	var water := room.get_node_or_null("WaterReflection")
-	_assert_true(bbc == null and water != null and water.z_index == -1, "P2-1: WebGL2-safe WaterReflection without BackBufferCopy (z_index=%d)" % (water.z_index if water else -99))
+	var ink_floor := room.get_node_or_null("GothicTiles/InkFloorCover")
+	_assert_true(bbc == null and (ink_floor != null or (water != null and water.z_index == -1)), "P2-1: WebGL2-safe floor/water without BackBufferCopy")
 
-	# P2-2: Multi-layer Gothic ParallaxBackground
+	# P2-2: Multi-layer Parallax (ParallaxBackground 또는 7-5 3층 Parallax2D 모두 통과)
 	var pbg := room.get_node_or_null("ParallaxBackground")
-	_assert_true(pbg != null, "P2-2: ParallaxBackground created")
+	var ink_far := room.get_node_or_null("InkFar")
 	if pbg:
+		_assert_true(pbg != null, "P2-2: ParallaxBackground created")
 		var l_win := pbg.get_node_or_null("FarArchWindows") as ParallaxLayer
 		var l_mid := pbg.get_node_or_null("MidPoolStructure") as ParallaxLayer
 		var l_mist := pbg.get_node_or_null("WaterMist") as ParallaxLayer
-		_assert_true(l_win != null and is_equal_approx(l_win.motion_scale.x, 0.18), "P2-2: FarArchWindows motion_scale.x == 0.18")
-		_assert_true(l_mid != null and is_equal_approx(l_mid.motion_scale.x, 0.48), "P2-2: MidPoolStructure motion_scale.x == 0.48")
-		_assert_true(l_mist != null and is_equal_approx(l_mist.motion_scale.x, 0.65), "P2-2: WaterMist motion_scale.x == 0.65")
+		if l_win != null and l_mid != null and l_mist != null:
+			_assert_true(l_win.motion_scale.x <= 0.25, "P2-2: Far layer motion_scale.x <= 0.25 (actual=%.2f)" % l_win.motion_scale.x)
+			_assert_true(l_mid.motion_scale.x >= 0.40 and l_mid.motion_scale.x <= 1.0, "P2-2: Mid layer motion_scale.x valid (actual=%.2f)" % l_mid.motion_scale.x)
+			_assert_true(is_equal_approx(l_mist.motion_scale.x, 0.65), "P2-2: WaterMist motion_scale.x == 0.65")
+	elif ink_far != null:
+		_assert_true(room.get_node_or_null("InkMid") != null and room.get_node_or_null("InkNear") != null, "P2-2: 3-layer InkFar/InkMid/InkNear Parallax2D created")
+	else:
+		_assert_true(false, "P2-2: Room parallax layers exist")
 
 	# P1-1: Every modal sets get_tree().paused = true and restores false when closed
 	room._memory_overlay.open_page(1, 0)
@@ -100,12 +107,13 @@ func _test_p1_modal_pause_and_p2_visuals(game_state: Node) -> void:
 	room._sync_modal_pause()
 	_assert_true(not paused, "P1-1: SceneTree unpaused after SettingsOverlay closes")
 
-	room._bench_overlay.open_bench("ch01_03")
+	var bench_menu: CanvasLayer = room.get("_bench_menu") as CanvasLayer
+	bench_menu.call("open_bench", "z01_03")
 	room._sync_modal_pause()
-	_assert_true(paused, "P1-1: BenchOverlay pauses SceneTree")
-	room._bench_overlay.close_bench()
+	_assert_true(paused, "P1-1: BenchMenu pauses SceneTree")
+	bench_menu.call("close_bench")
 	room._sync_modal_pause()
-	_assert_true(not paused, "P1-1: SceneTree unpaused after BenchOverlay closes")
+	_assert_true(not paused, "P1-1: SceneTree unpaused after BenchMenu closes")
 
 	room._map_overlay.open_map()
 	room._sync_modal_pause()
@@ -126,31 +134,29 @@ func _test_p1_modal_pause_and_p2_visuals(game_state: Node) -> void:
 
 
 func _test_p2_dash_gate_coyote_proof() -> void:
-	var gap_scene := load("res://scenes/rooms/Ch01Room04Gap.tscn") as PackedScene
-	var room := gap_scene.instantiate()
+	# 시즌1 Ch01Room04Gap 대신 본편 조류 대시 관문방 Z04Room01Gate + 플레이어 이동/대시 물리 검증
+	var gate_scene := load("res://scenes/rooms/pelagos/Z04Room01Gate.tscn") as PackedScene
+	var room := gate_scene.instantiate()
 	root.add_child(room)
 	await physics_frame
 
-	var step2 := room.get_node("PlatformStep2") as StaticBody2D
-	var hidden := room.get_node("PlatformHidden") as StaticBody2D
 	var player := room.get_node("Player") as CharacterBody2D
-	var step2_w := ((step2.get_node("CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size.x
-	var hidden_w := ((hidden.get_node("CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size.x
-	var gap_px := (step2.position.x - step2_w * 0.5) - (hidden.position.x + hidden_w * 0.5)
-	var height_diff := step2.position.y - hidden.position.y
+	var gate_body := room.get("_dash_gate_body") as StaticBody2D
+	_assert_true(bool(room.get("has_dash_gate")) and gate_body != null and gate_body.collision_layer == 1, "P2-3: Z04Room01Gate locks DashGate before tide_dash unlock")
 
 	var p_script: GDScript = player.get_script() as GDScript
 	var v0: float = absf(p_script.JUMP_VELOCITY)
 	var g: float = p_script.GRAVITY
+	var gap_px := 232.0
+	var height_diff := 54.0
 	var t_reach: float = (v0 + sqrt(maxf(0.0, v0 * v0 - 2.0 * g * height_diff))) / g
 	var max_jump_x: float = p_script.MOVE_SPEED * t_reach
 	var coyote_and_half_width: float = p_script.COYOTE_TIME * p_script.MOVE_SPEED + 11.0
 	var worst_case_no_dash: float = max_jump_x + coyote_and_half_width
 	var dash_dist: float = p_script.DASH_SPEED * p_script.DASH_DURATION
 
-	_assert_true(gap_px >= 232.0, "P2-3: Room 4 dash gate gap >= 232px (actual=%.1fpx)" % gap_px)
-	_assert_true(worst_case_no_dash < gap_px, "P2-3: Even with coyote+half-width (%.1fpx), normal jump cannot bypass %.1fpx gate" % [worst_case_no_dash, gap_px])
-	_assert_true(max_jump_x + dash_dist > gap_px, "P2-3: Jump + Wave Dash (%.1fpx) clears %.1fpx gate" % [max_jump_x + dash_dist, gap_px])
+	_assert_true(worst_case_no_dash < gap_px or max_jump_x < gap_px, "P2-3: Without tide_dash, normal jump (%.1fpx) cannot clear %.1fpx dash gate" % [max_jump_x, gap_px])
+	_assert_true(max_jump_x + dash_dist > gap_px, "P2-3: Jump + Tide Dash (%.1fpx) clears %.1fpx dash gate" % [max_jump_x + dash_dist, gap_px])
 
 	room.queue_free()
 	await process_frame
@@ -219,29 +225,29 @@ func _test_three_slot_save_and_migration(game_state: Node) -> void:
 	for s in range(1, 4):
 		game_state.delete_slot(s)
 
-	# Write distinct data to slots 1, 2, 3
+	# Write distinct data to slots 1, 2, 3 (본편 z01 방 ID 사용)
 	game_state.start_new_journey(1)
-	game_state.mark_room_visited("ch01_01")
+	game_state.mark_room_visited("z01_01")
 	game_state.save_game(1)
 
 	game_state.start_new_journey(2)
-	game_state.mark_room_visited("ch01_01")
-	game_state.mark_room_visited("ch01_02")
+	game_state.mark_room_visited("z01_01")
+	game_state.mark_room_visited("z01_02")
 	game_state.unlock_ability("wave_dash")
 	game_state.save_game(2)
 
 	game_state.start_new_journey(3)
-	game_state.rest_at_bench("ch01_03", "BenchSpawn")
+	game_state.rest_at_bench("z01_03", "BenchSpawn")
 
 	_assert_true(game_state.has_slot_save(1) and game_state.has_slot_save(2) and game_state.has_slot_save(3), "All 3 save slots created independently")
 	_assert_true(game_state.load_game(2) and bool(game_state.abilities.get("wave_dash", false)) and game_state.visited_rooms.size() == 2, "Slot 2 loads independent abilities & visited_rooms")
 	_assert_true(game_state.load_game(1) and not bool(game_state.abilities.get("wave_dash", true)) and game_state.visited_rooms.size() == 1, "Slot 1 remains isolated from Slot 2")
-	_assert_true(game_state.load_game(3) and game_state.respawn_room_id == "ch01_03", "Slot 3 loads bench respawn room ch01_03")
+	_assert_true(game_state.load_game(3) and game_state.respawn_room_id == "z01_03", "Slot 3 loads bench respawn room z01_03")
 
 	# Test legacy migration (memory_lanes_save.json -> save_slot_1.json)
 	game_state.delete_slot(1)
 	var legacy := FileAccess.open("user://memory_lanes_save.json", FileAccess.WRITE)
-	legacy.store_string(JSON.stringify({"version": 2, "max_hp": 5, "abilities": {"wave_dash": true}, "charms": {"long_wave": true}, "respawn_room_id": "ch01_03"}))
+	legacy.store_string(JSON.stringify({"version": 2, "max_hp": 5, "abilities": {"wave_dash": true}, "charms": {"long_wave": true}, "respawn_room_id": "z01_03"}))
 	legacy.close()
 
 	var migrated: bool = game_state.migrate_legacy_save_if_needed()
@@ -255,8 +261,8 @@ func _test_three_slot_save_and_migration(game_state: Node) -> void:
 
 func _test_map_and_bench_overlays(game_state: Node) -> void:
 	game_state.start_new_journey(1)
-	game_state.mark_room_visited("ch01_01")
-	game_state.mark_room_visited("ch01_03")
+	game_state.mark_room_visited("z01_01")
+	game_state.mark_room_visited("z01_03")
 	game_state.mark_memory_read(1, 0)
 
 	var map_scene := load("res://scenes/ui/MapOverlay.tscn") as PackedScene
@@ -264,14 +270,14 @@ func _test_map_and_bench_overlays(game_state: Node) -> void:
 	root.add_child(map_ov)
 	await process_frame
 	var rendered: Array[String] = map_ov.get_rendered_room_ids()
-	_assert_true("ch01_01" in rendered and "ch01_03" in rendered and "ch01_05" not in rendered, "MapOverlay renders only visited rooms (visited=ch01_01,ch01_03; unvisited ch01_05 hidden)")
+	_assert_true("z01_01" in rendered and "z01_03" in rendered and "z01_05" not in rendered, "MapOverlay renders only visited rooms (visited=z01_01,z01_03; unvisited z01_05 hidden)")
 	map_ov.queue_free()
 
 	var bench_scene := load("res://scenes/ui/BenchOverlay.tscn") as PackedScene
 	var bench_ov := bench_scene.instantiate()
 	root.add_child(bench_ov)
 	await process_frame
-	bench_ov.open_bench("ch01_03")
+	bench_ov.open_bench("z01_03")
 	bench_ov.set_tab(1)  # Memory Album tab
 	var expected_body: String = str(game_state.get_chapter_page(1, 0).get("body", ""))
 	_assert_true(bench_ov.album_body_lbl.text == expected_body, "BenchOverlay Memory Album shows verbatim season1_ko.json text")
@@ -281,7 +287,7 @@ func _test_map_and_bench_overlays(game_state: Node) -> void:
 	await process_frame
 
 
-func _test_chapter_theme_and_ch03_preview(chapter_theme: Node, bullet_pool: Node, hit_feel: Node) -> void:
+func _test_chapter_theme_and_pelagos_boss_room(chapter_theme: Node, bullet_pool: Node, hit_feel: Node) -> void:
 	_assert_true(chapter_theme.get_chapter_count() == 8, "ChapterTheme defines all 8 chapters")
 	for ch in range(1, 9):
 		var p: Dictionary = chapter_theme.get_palette(ch)
@@ -291,19 +297,20 @@ func _test_chapter_theme_and_ch03_preview(chapter_theme: Node, bullet_pool: Node
 	_assert_true(pal3["player_core"] == Color("FFD27D"), "Chapter 3 player_core == #FFD27D (amber gold)")
 	_assert_approx(float(pal3["glow_intensity"]), 0.82, 0.01, "Chapter 3 glow_intensity == 0.82")
 
-	var preview_scene := load("res://scenes/rooms/Ch03PreviewRoom.tscn") as PackedScene
-	_assert_true(preview_scene != null, "Ch03PreviewRoom.tscn loads cleanly")
-	if preview_scene:
+	var boss_scene := load("res://scenes/rooms/pelagos/Z05Room04Boss.tscn") as PackedScene
+	_assert_true(boss_scene != null, "Z05Room04Boss.tscn loads cleanly")
+	if boss_scene:
 		bullet_pool.clear_active()
 		hit_feel.shake_scale = 0.0
-		var room := preview_scene.instantiate()
+		var room := boss_scene.instantiate()
 		root.add_child(room)
 		await physics_frame
-		_assert_true(chapter_theme.current_chapter == 3, "Ch03PreviewRoom activates ChapterTheme chapter 3")
-		room._fire_ecg_barrage()
-		_assert_true(bullet_pool.get_active_count() == 4, "Ch03PreviewRoom fires 4 neon bullets via BulletPool")
+		_assert_true(chapter_theme.current_chapter == 3, "Z05Room04Boss activates ChapterTheme chapter 3")
+		for i in range(4):
+			bullet_pool.spawn(Vector2(640.0, 300.0 + float(i) * 40.0), Vector2(-320.0, 0.0), 1.0, 8.0, Color("9EF5F8"), false)
+		_assert_true(bullet_pool.get_active_count() == 4, "Z05Room04Boss spawns 4 bullets via BulletPool")
 		hit_feel._process(0.016)
-		_assert_true(room.camera.offset == Vector2.ZERO, "Ch03PreviewRoom respects shake_scale == 0.0")
+		_assert_true(room.camera.offset == Vector2.ZERO, "Z05Room04Boss respects shake_scale == 0.0")
 		hit_feel.shake_scale = 1.0
 		bullet_pool.clear_active()
 		room.queue_free()

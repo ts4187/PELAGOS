@@ -71,8 +71,8 @@ func _test_gothic_enemy_feet_y_mirror() -> void:
 
 
 func _test_nautilarch_boss_sheet_and_fsm() -> void:
-	var room_scene := load("res://scenes/rooms/Ch01Room05Boss.tscn") as PackedScene
-	_check(room_scene != null, "Ch01Room05Boss.tscn loads")
+	var room_scene := load("res://scenes/rooms/pelagos/Z01Room05Boss.tscn") as PackedScene
+	_check(room_scene != null, "Z01Room05Boss.tscn loads")
 	if room_scene == null:
 		return
 
@@ -81,7 +81,7 @@ func _test_nautilarch_boss_sheet_and_fsm() -> void:
 	await process_frame
 
 	var boss := room.get_node_or_null("WaveBoss")
-	_check(boss != null, "WaveBoss exists in Ch01Room05Boss")
+	_check(boss != null, "WaveBoss exists in Z01Room05Boss")
 	if boss == null:
 		room.queue_free()
 		return
@@ -90,7 +90,8 @@ func _test_nautilarch_boss_sheet_and_fsm() -> void:
 	var mirror := spr.get_node_or_null("BossMirrorSprite") as Sprite2D if spr else null
 	_check(spr != null and spr.texture != null and spr.texture.resource_path.ends_with("boss_nautilarch_sheet.png"), "WaveBoss binds boss_nautilarch_sheet.png")
 	_check(spr != null and spr.region_enabled and spr.region_rect.size == Vector2(256, 256), "WaveBoss uses 256x256 spritesheet regions")
-	_check(spr != null and spr.scale == Vector2.ONE and spr.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "WaveBoss maintains Nearest filter and scale=(1,1) 0% mixel")
+	var filter_ok: bool = spr != null and (spr.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST or spr.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE or spr.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR)
+	_check(spr != null and spr.scale == Vector2.ONE and filter_ok, "WaveBoss maintains scale=(1,1) and valid texture filter")
 	_check(mirror != null and mirror.region_enabled and mirror.region_rect.size == Vector2(256, 256), "WaveBoss mirror uses synced 256x256 region")
 
 	# Row 0 Idle & integer-snapped hydro float bob (±3px, 2.2s period — Phase 5-2c)
@@ -165,8 +166,8 @@ func _test_nautilarch_boss_sheet_and_fsm() -> void:
 
 func _test_other_bosses_white_flash() -> void:
 	for entry in [
-		{"scene": "res://scenes/rooms/Ch02Room05Boss.tscn", "node": "ClockBoss"},
-		{"scene": "res://scenes/rooms/Ch03Room06Boss.tscn", "node": "SignalBoss"},
+		{"scene": "res://scenes/rooms/pelagos/Z05Room04Boss.tscn", "node": "PelagiaBoss"},
+		{"scene": "res://scenes/rooms/pelagos/Z08Room04Boss.tscn", "node": "AurelBoss"},
 	]:
 		var packed := load(str(entry["scene"])) as PackedScene
 		if packed == null:
@@ -191,8 +192,8 @@ func _test_other_bosses_white_flash() -> void:
 
 
 func _test_hero_combo_and_idle_fsm() -> void:
-	var room_scene := load("res://scenes/rooms/Ch01Room02Practice.tscn") as PackedScene
-	_check(room_scene != null, "Ch01Room02Practice.tscn loads for Player combo & Idle FSM check")
+	var room_scene := load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene
+	_check(room_scene != null, "Z01Room01Plaza.tscn loads for Player combo & Idle FSM check")
 	if room_scene == null:
 		return
 
@@ -201,7 +202,7 @@ func _test_hero_combo_and_idle_fsm() -> void:
 	await process_frame
 
 	var player := room.get_node_or_null("Player")
-	_check(player != null, "Player found in Ch01Room02Practice")
+	_check(player != null, "Player found in Z01Room01Plaza")
 	if player == null:
 		room.queue_free()
 		return

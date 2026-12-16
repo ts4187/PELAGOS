@@ -20,22 +20,30 @@ func _initialize() -> void:
 func _run_suite() -> void:
 	await process_frame
 
-	# 1. Verify all 12 Phase 4-1.5A PNG assets load cleanly
-	var sheet := load("res://assets/sprites/player/player_sheet.png") as Texture2D
-	_check(sheet != null, "Asset loads: player_sheet.png")
-	if sheet != null:
-		_check(sheet.get_width() == 576 and sheet.get_height() == 1152, "player_sheet.png dimensions are 576x1152")
-
-	var vfx_paths: Array[String] = [
-		"res://assets/vfx/slash_arc.png",
-		"res://assets/vfx/impact_spark.png",
-		"res://assets/vfx/ripple_ring.png",
-		"res://assets/vfx/soft_particle.png",
-		"res://assets/vfx/bullet_comet.png",
+	# 1. 주인공 2D 잉크셀 시트 6장 및 현행 VFX/부적 에셋 로드 검증 (구 도트 player_sheet·slash_arc 제거)
+	var inkcel_sheets: Array[String] = [
+		"res://assets/inkcel/player/player_idle_4f.png",
+		"res://assets/inkcel/player/player_run_6f.png",
+		"res://assets/inkcel/player/player_jump_fall_6f.png",
+		"res://assets/inkcel/player/player_attack_side_5f.png",
+		"res://assets/inkcel/player/player_attack_vfx_5f.png",
+		"res://assets/inkcel/player/player_hurt_4f.png",
 	]
-	for p in vfx_paths:
-		var t := load(p) as Texture2D
-		_check(t != null, "VFX texture loads: %s" % p.get_file())
+	for sp in inkcel_sheets:
+		var st := load(sp) as Texture2D
+		_check(st != null and st.get_width() > 0 and st.get_height() > 0, "2D ink-cel player sheet loads: %s" % sp.get_file())
+
+	# 묶음 V 대상 VFX 4종은 Q4 교체 전까지(또는 잉크셀 경로 전환 후에도) 유효한 텍스처 존재 확인
+	var vfx_paths: Array[Array] = [
+		["res://assets/inkcel/vfx/impact_spark.png", "res://assets/vfx/impact_spark.png"],
+		["res://assets/inkcel/vfx/ripple_ring.png", "res://assets/vfx/ripple_ring.png"],
+		["res://assets/inkcel/vfx/glow_cell.png", "res://assets/vfx/soft_particle.png"],
+		["res://assets/inkcel/vfx/bullet_comet.png", "res://assets/vfx/bullet_comet.png"],
+	]
+	for pair in vfx_paths:
+		var chosen := str(pair[0]) if ResourceLoader.exists(str(pair[0])) else str(pair[1])
+		var t := load(chosen) as Texture2D
+		_check(t != null, "VFX texture loads: %s" % chosen.get_file())
 
 	var charm_ids: Array[String] = ["long_wave", "pogo_rhythm", "clear_shot", "echo_shot", "deep_breath", "ripple_shield"]
 	for cid in charm_ids:
@@ -70,11 +78,16 @@ func _run_suite() -> void:
 	var chest_core := player.get_node_or_null("ChestCore") as Sprite2D
 	var wall_p := player.get_node_or_null("WallSlideParticles") as CPUParticles2D
 	var focus_p := player.get_node_or_null("FocusParticles") as CPUParticles2D
-	# Phase 7-1: 2D 잉크·셀 주인공 모드(feet_y=176 접지 오차 0px -> position=(0,-62), Linear 필터, 구 MirrorSprite 숨김)
-	var use_inkcel := bool(player.get("_use_inkcel"))
+	# Phase 7-6: _use_inkcel 예비 분기 제거 대응 — 잉크셀 시트 6장 + AnimatedSprite2D (0,-62) + Linear/Inherit 필터, 구 MirrorSprite 숨김 확인
+	var all_inkcel_ready := true
+	for sp in inkcel_sheets:
+		if not ResourceLoader.exists(sp):
+			all_inkcel_ready = false
+			break
+	var filter_ok: bool = anim_sprite != null and (anim_sprite.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR or anim_sprite.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE)
 	_check(
-		use_inkcel and anim_sprite != null and anim_sprite.position == Vector2(0, -62) and anim_sprite.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
-		"Player has 2D ink-cel AnimatedSprite2D at (0,-62) with Linear filter"
+		all_inkcel_ready and anim_sprite != null and anim_sprite.visible and anim_sprite.position == Vector2(0, -62) and filter_ok,
+		"Player has 2D ink-cel AnimatedSprite2D at (0,-62) with Linear/Inherit filter"
 	)
 	_check(mirror_sprite != null and not mirror_sprite.visible, "Player hides legacy pixel MirrorSprite in 2D ink-cel mode")
 	_check(chest_core != null and chest_core.texture != null, "Player has ChestCore Sprite2D with soft_particle texture")

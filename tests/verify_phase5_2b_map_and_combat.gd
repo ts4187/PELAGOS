@@ -657,5 +657,7 @@ func _test_npc_sprites_boss_name_and_hud_polish() -> void:
 	if bp:
 		var eb := bp.call("spawn", Vector2(300, 300), Vector2(-300, 0), 1.0, 8.0, Color("FF6B5A"), false) as Area2D
 		var comet := eb.get_node_or_null("CometSprite") as Sprite2D if eb else null
-		_check(comet != null and comet.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and comet.material == null, "Boss/enemy bullet uses hard-pixel NEAREST CometSprite with 0% additive translucent glow")
+		# K4(도트 필터 제거) 전·후 모두 통과하도록 ParentNode(Inherit)/Linear/Nearest 허용 + 가산 반투명 글로우 0% 검증
+		var filter_ok: bool = comet != null and (comet.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE or comet.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR or comet.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+		_check(filter_ok and comet.material == null, "Boss/enemy bullet uses clean CometSprite with 0% additive translucent glow")
 		bp.call("clear_active")

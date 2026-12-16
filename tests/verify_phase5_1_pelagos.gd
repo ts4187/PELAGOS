@@ -1,13 +1,12 @@
 extends SceneTree
 
-## Phase 5-1 PELAGOS Headless Verification Suite:
-## - data/story/pelagos_lore_ko.json loads & contains Zones 1-3 names, depth, tablet inscriptions, seal quotes
-## - WeaponData 5 weapons, 3 lanterns, 3 cloaks aligned to PELAGOS deep-sea relics while preserving balance
-## - TitleScreen displays PELAGOS (펠라고스) with 2D ink-cel illustration (title_pelagos_bg.png, Linear, scale=1.0)
-## - ch01_01 loads with GlassTablet, BASE_CAMERA_ZOOM == Vector2(4.0, 4.0), non-blocking AreaBanner, zero filter_linear_mipmap
-## - ch02_01 loads with RivalCoralia NPC/encounter and proximity dialogue trigger
-## - BossCinematic.play_seal_vision() displays 4x NEAREST seal_vision_whale.png and restores player control on skip
-## - Accessibility regression: shake_scale == 0.0 enforces camera shake amplitude == 0.0
+## Phase 5-1 PELAGOS 헤드리스 검증 (7-6 본편 기준):
+## - data/story/pelagos_lore_ko.json 로드 및 1~3구역/석판/봉인 대사 확인
+## - WeaponData 심해 유물 무기 5종·등불 3종·망토 3종 확인
+## - TitleScreen 2D 잉크셀 title_pelagos_bg.png, Linear, scale=1.0, snap OFF 확인
+## - z01_01 (Z01Room01Plaza) GlassTablet, BASE_CAMERA_ZOOM == (1,1), AreaBanner, PogoSpikeSprite 확인
+## - Z04Room04Boss CoraliaBoss & Z08Room02Belfry NPC(마리나/코넬 호환) 대화 확인
+## - BossCinematic.play_seal_vision() & shake_scale == 0.0 접근성 가드 확인
 
 var _failed: int = 0
 
@@ -62,8 +61,11 @@ func _run() -> void:
 	_check(str(WeaponData.get_lantern("glass_lantern").get("name", "")) == "심해 황동 등불", "WeaponData lantern renamed to 심해 황동 등불")
 	_check(str(WeaponData.get_cloak("wet_robe").get("name", "")) == "고래뼈 순례복", "WeaponData cloak renamed to 고래뼈 순례복")
 
-	# 3. TitleScreen PELAGOS + Phase 7-1 Day 3 2D 잉크·셀 타이틀 일러스트 검증 + 구 픽셀 타이틀 주인공/물그림자/등불 미노출
+	# 3. TitleScreen PELAGOS + Phase 7-1/7-6 2D 잉크·셀 설정(Linear, snap OFF) + 타이틀 일러스트 검증
 	_check(str(ProjectSettings.get_setting("display/window/stretch/aspect", "")) == "keep", "project.godot window/stretch/aspect == 'keep' (no cropping)")
+	var snap_xform := bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel", true))
+	var snap_vert := bool(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_vertices_to_pixel", true))
+	_check(not snap_xform and not snap_vert, "project.godot 2D pixel snapping disabled (snap_2d_transforms & vertices == false)")
 	var title_scene := load("res://scenes/ui/TitleScreen.tscn") as PackedScene
 	var title := title_scene.instantiate()
 	root.add_child(title)
@@ -89,30 +91,29 @@ func _run() -> void:
 	title.queue_free()
 	await process_frame
 
-	# 4. ch01_01: GlassTablet, BASE_CAMERA_ZOOM == (4,4), quiet AreaBanner outline, hanging chains, lantern hidden
+	# 4. 본편 z01_01 (Z01Room01Plaza): GlassTablet, BASE_CAMERA_ZOOM == (1,1), AreaBanner, 플랫폼·포고가시, 등불 숨김
 	var death_shader := FileAccess.get_file_as_string("res://scripts/vfx/death_monochrome.gdshader")
 	_check(death_shader != "" and not death_shader.contains("filter_linear_mipmap"), "death_monochrome.gdshader omits filter_linear_mipmap (WebGL warnings == 0)")
 
 	gs.call("start_new_journey", 3)
-	var ch1_scene := load("res://scenes/rooms/Ch01Room01Entrance.tscn") as PackedScene
-	var ch1 := ch1_scene.instantiate()
-	root.add_child(ch1)
+	var z01_scene := load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene
+	var z01 := z01_scene.instantiate()
+	root.add_child(z01)
 	await physics_frame
 
-	var zoom_v: Vector2 = ch1.get("BASE_CAMERA_ZOOM")
-	# Phase 7-1: 1280x720 네이티브 2D 잉크·셀 기본 줌 1.0x 검증
-	_check(zoom_v == Vector2(1.0, 1.0), "ch01_01 BASE_CAMERA_ZOOM == Vector2(1.0, 1.0)")
+	var zoom_v: Vector2 = z01.get("BASE_CAMERA_ZOOM")
+	_check(zoom_v == Vector2(1.0, 1.0), "z01_01 BASE_CAMERA_ZOOM == Vector2(1.0, 1.0)")
 
-	var tablet := ch1.get_node_or_null("GlassTablet") as Node2D
+	var tablet := z01.get_node_or_null("GlassTablet") as Node2D
 	var tablet_spr := tablet.get_node_or_null("Sprite2D") as Sprite2D if tablet else null
-	_check(tablet != null and tablet_spr != null and tablet_spr.texture != null and tablet_spr.scale == Vector2.ONE, "ch01_01 has GlassTablet node with Sprite2D at scale=1.0")
-	ch1.call("open_glass_tablet")
-	_check(bool(ch1.call("is_tablet_open")), "GlassTablet inspection UI opens cleanly")
-	ch1.call("close_glass_tablet")
-	_check(not bool(ch1.call("is_tablet_open")), "GlassTablet inspection UI closes cleanly")
+	_check(tablet != null and tablet_spr != null and tablet_spr.texture != null and tablet_spr.scale == Vector2.ONE, "z01_01 has GlassTablet node with Sprite2D at scale=1.0")
+	z01.call("open_glass_tablet")
+	_check(bool(z01.call("is_tablet_open")), "GlassTablet inspection UI opens cleanly")
+	z01.call("close_glass_tablet")
+	_check(not bool(z01.call("is_tablet_open")), "GlassTablet inspection UI closes cleanly")
 
-	var hud := ch1.get_node_or_null("MinimalHud")
-	var player := ch1.get_node("Player") as CharacterBody2D
+	var hud := z01.get_node_or_null("MinimalHud")
+	var player := z01.get_node("Player") as CharacterBody2D
 	var pl_spr := player.get_node_or_null("LanternSprite") as Sprite2D
 	var pl_aura := player.get_node_or_null("LanternDitherAura") as Node2D
 	var pl_core := player.get_node_or_null("ChestCore") as Sprite2D
@@ -121,30 +122,38 @@ func _run() -> void:
 	var zone_title_lbl := hud.get_node_or_null("Overlay/AreaBanner/ZoneTitle") as Label if hud else null
 	_check(hint_lbl != null and hint_lbl.text.contains("공명탄"), "MinimalHud controls hint updated to 공명탄: C/K")
 	_check(zone_title_lbl != null and zone_title_lbl.get_theme_constant("outline_size") >= 3, "AreaBanner ZoneTitle has crisp outline_size >= 3")
-	_check(hud != null and bool(hud.call("is_zone_banner_visible")) and not bool(player.get("input_locked")), "ch01_01 triggers quiet AreaBanner while keeping player movement unlocked")
-	var chains_node := ch1.get_node_or_null("GothicTiles/PlatformHangingChains")
-	var plat_spr := ch1.get_node_or_null("GothicTiles/Tile_PlatformLow1") as Sprite2D
-	_check(chains_node != null and plat_spr != null and plat_spr.scale == Vector2.ONE, "ch01_01 floating platforms supported by PlatformHangingChains at scale=1.0")
-	ch1.queue_free()
+	_check(hud != null and bool(hud.call("is_zone_banner_visible")) and not bool(player.get("input_locked")), "z01_01 triggers quiet AreaBanner while keeping player movement unlocked")
+	var chains_node := z01.get_node_or_null("GothicTiles/PlatformHangingChains")
+	var plat_spr := z01.get_node_or_null("GothicTiles/Tile_Platform1") as Sprite2D
+	_check(chains_node != null and plat_spr != null and plat_spr.scale == Vector2.ONE, "z01_01 platforms supported by PlatformHangingChains at scale=1.0")
+	var pogo_node := z01.get_node_or_null("PogoSpike1")
+	var pogo_spr := pogo_node.get_node_or_null("PogoSpikeSprite") as Sprite2D if pogo_node else null
+	_check(pogo_spr != null and pogo_spr.texture != null and pogo_spr.scale == Vector2.ONE, "z01_01 PogoSpike1 has PogoSpikeSprite at scale=1.0")
+	z01.queue_free()
 	await process_frame
 
-	# 5. ch02_01: RivalCoralia encounter + grounded props (zero floating clock/gear)
-	var ch2_scene := load("res://scenes/rooms/Ch02Room01Corridor.tscn") as PackedScene
-	var ch2 := ch2_scene.instantiate()
-	root.add_child(ch2)
+	# 5. 본편 코랄리아(Z04Room04Boss) & 종탑 성당 NPC(Z08Room02Belfry: U3 전 마리나 -> U3 후 코넬 호환)
+	var z04_boss_scene := load("res://scenes/rooms/pelagos/Z04Room04Boss.tscn") as PackedScene
+	var z04_boss := z04_boss_scene.instantiate()
+	root.add_child(z04_boss)
 	await physics_frame
+	var coralia := z04_boss.get_node_or_null("CoraliaBoss") as Node2D
+	var coralia_spr := coralia.get_node_or_null("GothicBossSprite") as Sprite2D if coralia else null
+	_check(coralia != null and coralia_spr != null and coralia_spr.texture != null and coralia_spr.scale == Vector2.ONE, "z04_04 has CoraliaBoss with valid sprite texture at scale=1.0")
+	z04_boss.queue_free()
+	await process_frame
 
-	var ch2_props := ch2.get_node_or_null("GothicProps")
-	_check(ch2_props != null and ch2_props.get_node_or_null("wall_clock") == null and ch2_props.get_node_or_null("giant_gear") == null, "ch02_01 removes floating wall_clock and giant_gear props")
-	var rival := ch2.get_node_or_null("RivalCoralia") as Node2D
-	var rival_spr := rival.get_node_or_null("Sprite2D") as Sprite2D if rival else null
-	_check(rival != null and rival_spr != null and rival_spr.texture != null and rival_spr.scale == Vector2.ONE, "ch02_01 has RivalCoralia NPC with rival_coralia_sheet texture at scale=1.0")
-	var p2 := ch2.get_node("Player") as CharacterBody2D
-	p2.global_position.x = rival.position.x if rival else 490.0
-	await process_frame
-	await process_frame
-	_check(bool(ch2.call("is_rival_dialogue_visible")), "Approaching RivalCoralia triggers PELAGOS first encounter dialogue")
-	ch2.queue_free()
+	var z08_belfry_scene := load("res://scenes/rooms/pelagos/Z08Room02Belfry.tscn") as PackedScene
+	var z08_belfry := z08_belfry_scene.instantiate()
+	root.add_child(z08_belfry)
+	await physics_frame
+	var z08_props := z08_belfry.get_node_or_null("GothicProps")
+	_check(z08_props != null and z08_props.get_node_or_null("wall_clock") == null and z08_props.get_node_or_null("giant_gear") == null, "z08_02 removes legacy wall_clock and giant_gear props")
+	var npc_belfry := z08_belfry.get_node_or_null("PelagosNpc_cornel")
+	if npc_belfry == null:
+		npc_belfry = z08_belfry.get_node_or_null("PelagosNpc_marina")
+	_check(npc_belfry != null, "z08_02 places expected NPC (cornel post-U3 or marina pre-U3)")
+	z08_belfry.queue_free()
 	await process_frame
 
 	# 6. BossCinematic play_seal_vision (3s whale vision)

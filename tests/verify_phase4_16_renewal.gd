@@ -38,32 +38,32 @@ func _run_suite() -> void:
 	am.call("set_bgm_layer", "combat", 0.75)
 	_check(is_equal_approx(float(am.call("get_bgm_layer", "combat")), 0.75), "AudioManager.set_bgm_layer() hook works")
 
-	# 2. 4-1.5C P1-1 Fix: Ch2 and Ch3 intro cutscenes play independently after Ch1 intro
+	# 2. 본편 방(z01_01, z05_01) 2D 잉크·셀 1.0x 기본 줌, 조명 톤 및 프롭/타일 배치 검증 (시즌1 방 제거)
 	gs.call("start_new_journey", 3)
-	gs.set("chapter_intro_shown", true)
-	gs.call("mark_cutscene_seen", "ch01_intro")
-	var ch2_r1_scene := load("res://scenes/rooms/Ch02Room01Corridor.tscn") as PackedScene
-	var ch2_r1 := ch2_r1_scene.instantiate()
-	root.add_child(ch2_r1)
+	var z01_r1_scene := load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene
+	var z01_r1 := z01_r1_scene.instantiate()
+	root.add_child(z01_r1)
 	await process_frame
-	_check(bool(ch2_r1.get("show_chapter_intro")) and bool(gs.call("is_cutscene_seen", "ch02_intro")), "4-1.5C P1-1 Fix: Ch02Room01Corridor triggers ch02_intro even after ch01_intro")
-	var cam2 := ch2_r1.get_node("Camera2D") as Camera2D
-	var base_z2: Vector2 = ch2_r1.get("BASE_CAMERA_ZOOM")
-	# Phase 7-1: 1280x720 네이티브 2D 잉크·셀 기본 줌 1.0x 검증
-	_check(cam2.zoom == base_z2 and cam2.zoom == Vector2(1.0, 1.0), "2D ink-cel Camera2D.zoom matches BASE_CAMERA_ZOOM == Vector2(1.0, 1.0) (actual=%s)" % str(cam2.zoom))
-	var we2 := ch2_r1.get("_world_env") as WorldEnvironment
-	_check(we2 != null and we2.environment.glow_intensity <= 0.35, "Dark Gothic tone: exploration glow_intensity <= 0.35 (actual=%.2f)" % (we2.environment.glow_intensity if we2 else -1.0))
-	var props2 := ch2_r1.get_node_or_null("GothicProps")
-	_check(props2 != null and props2.get_child_count() >= 4, "GothicProps & foreground stone arches placed in room")
-	ch2_r1.queue_free()
+	var cam1 := z01_r1.get_node("Camera2D") as Camera2D
+	var base_z1: Vector2 = z01_r1.get("BASE_CAMERA_ZOOM")
+	_check(cam1.zoom == base_z1 and cam1.zoom == Vector2(1.0, 1.0), "2D ink-cel Camera2D.zoom matches BASE_CAMERA_ZOOM == Vector2(1.0, 1.0) (actual=%s)" % str(cam1.zoom))
+	var we1 := z01_r1.get("_world_env") as WorldEnvironment
+	_check(we1 != null and we1.environment.glow_intensity <= 0.35, "Deep-sea exploration glow_intensity <= 0.35 (actual=%.2f)" % (we1.environment.glow_intensity if we1 else -1.0))
+	var tiles1 := z01_r1.get_node_or_null("GothicTiles")
+	_check(tiles1 != null and tiles1.get_child_count() >= 1, "GothicTiles / ink-cel platforms placed in Z01Room01Plaza")
+	z01_r1.queue_free()
 	await process_frame
 
-	var ch3_r1_scene := load("res://scenes/rooms/Ch03Room01Waiting.tscn") as PackedScene
-	var ch3_r1 := ch3_r1_scene.instantiate()
-	root.add_child(ch3_r1)
+	var z05_r1_scene := load("res://scenes/rooms/pelagos/Z05Room01Descent.tscn") as PackedScene
+	var z05_r1 := z05_r1_scene.instantiate()
+	root.add_child(z05_r1)
 	await process_frame
-	_check(bool(ch3_r1.get("show_chapter_intro")) and bool(gs.call("is_cutscene_seen", "ch03_intro")), "4-1.5C P1-1 Fix: Ch03Room01Waiting triggers ch03_intro independently")
-	ch3_r1.queue_free()
+	var cam5 := z05_r1.get_node("Camera2D") as Camera2D
+	var base_z5: Vector2 = z05_r1.get("BASE_CAMERA_ZOOM")
+	_check(cam5.zoom == base_z5 and cam5.zoom == Vector2(1.0, 1.0), "Z05Room01Descent Camera2D.zoom == Vector2(1.0, 1.0) (actual=%s)" % str(cam5.zoom))
+	var props5 := z05_r1.get_node_or_null("GothicProps")
+	_check(props5 != null and props5.get_child_count() >= 2, "GothicProps placed in Z05Room01Descent")
+	z05_r1.queue_free()
 	await process_frame
 
 	# 3. 4-1.5C P2-1 Fix: BossCinematic Mode.PHASE2 does NOT swallow Space/jump input
@@ -93,7 +93,9 @@ func _run_suite() -> void:
 	var cloak_sp := player.get_node_or_null("CloakSprite") as Sprite2D
 	var lantern_sp := player.get_node_or_null("LanternSprite") as Sprite2D
 	var weapon_sp := player.get_node_or_null("WeaponSprite") as Sprite2D
-	_check(cloak_sp != null and cloak_sp.texture != null and lantern_sp != null and lantern_sp.texture != null and weapon_sp != null and weapon_sp.texture != null, "Player has 3-layer Gothic Paperdoll sprites (Cloak, Lantern, Weapon)")
+	var anim_sp := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	# K1 이후 lantern_layers/weapons_sheet 텍스처 로드가 제거되므로 노드 유지 및 잉크셀 AnimatedSprite2D 활성 확인
+	_check(cloak_sp != null and lantern_sp != null and weapon_sp != null and anim_sp != null and anim_sp.visible, "Player preserves legacy paperdoll nodes (hidden) and displays ink-cel AnimatedSprite2D")
 
 	# 7-3 확정 무기 5종 수치(단검 10.0), 공통 차지 시간(0.65초), 공격 범위 표시 기본 꺼짐 검증
 	_check(is_equal_approx(WeaponData.CHARGE_TIME, 0.65), "WeaponData.CHARGE_TIME == 0.65 (7-3 확정 차지 시간)")
@@ -141,12 +143,12 @@ func _run_suite() -> void:
 	hw.call("apply_stun", 0.9)
 	_check(bool(hw.call("is_stunned")), "Hammer apply_stun(0.9) stuns HeavyWave")
 
-	# 6. Field Weapon Pickups in 4 rooms
+	# 6. 본편 무기 제단 4종 배치 검증 (시즌1 Ch 방 대체)
 	var pickup_rooms := [
-		["res://scenes/rooms/Ch01Room04Gap.tscn", "DaggerPickup", "dagger"],
-		["res://scenes/rooms/Ch02Room02ClockHall.tscn", "GreatswordPickup", "greatsword"],
-		["res://scenes/rooms/Ch02Room04Belfry.tscn", "AxePickup", "axe"],
-		["res://scenes/rooms/Ch03Room04EcgShaft.tscn", "HammerPickup", "hammer"],
+		["res://scenes/rooms/pelagos/Z04Room04Boss.tscn", "WeaponAltarDagger", "dagger"],
+		["res://scenes/rooms/pelagos/Z05Room02Lab.tscn", "WeaponAltarGreatsword", "greatsword"],
+		["res://scenes/rooms/pelagos/Z11Room03Vault.tscn", "WeaponAltar_axe", "axe"],
+		["res://scenes/rooms/pelagos/Z11Room04Hammer.tscn", "WeaponAltar_hammer", "hammer"],
 	]
 	for spec in pickup_rooms:
 		var rsc := load(str(spec[0])) as PackedScene

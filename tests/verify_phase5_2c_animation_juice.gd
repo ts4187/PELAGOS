@@ -80,8 +80,8 @@ func _test_boss_6_living_profiles() -> void:
 
 
 func _test_player_juice_and_vfx_alignment() -> void:
-	var room_scene := load("res://scenes/rooms/Ch01Room02Practice.tscn") as PackedScene
-	_check(room_scene != null, "Ch01Room02Practice.tscn loads for Player Juice verification")
+	var room_scene := load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene
+	_check(room_scene != null, "Z01Room01Plaza.tscn loads for Player Juice verification")
 	if room_scene == null:
 		return
 	var room := room_scene.instantiate()
@@ -94,18 +94,19 @@ func _test_player_juice_and_vfx_alignment() -> void:
 		room.queue_free()
 		return
 
+	var anim_sp := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	var cloak := player.get_node_or_null("CloakSprite") as Sprite2D
 	var weapon := player.get_node_or_null("WeaponSprite") as Sprite2D
 	var mirror := player.get_node_or_null("MirrorSprite") as Sprite2D
 	var lantern := player.get_node_or_null("LanternSprite") as Sprite2D
 	var juice := player.call("get_animation_juice") as AnimationJuice
-	_check(cloak != null and weapon != null and mirror != null and juice != null, "Player has CloakSprite, WeaponSprite, MirrorSprite, and AnimationJuice")
+	_check(anim_sp != null and cloak != null and weapon != null and mirror != null and juice != null, "Player has AnimatedSprite2D, CloakSprite, WeaponSprite, MirrorSprite, and AnimationJuice")
 	_check(lantern != null and not lantern.visible, "Player keeps left-hand LanternSprite hidden")
 
 	# 1) Jump takeoff squash & stretch + mirror sync
 	juice.trigger_squash(0.84, 1.18, 12.0)
 	player._update_visuals(0.016)
-	_check(cloak.scale.x < 1.0 and cloak.scale.y > 1.0, "Player jump triggers vertical stretch on CloakSprite")
+	_check(anim_sp.scale.x < 1.0 and anim_sp.scale.y > 1.0 and cloak.scale.x < 1.0, "Player jump triggers vertical stretch on AnimatedSprite2D & CloakSprite")
 	_check(weapon.scale == cloak.scale, "Player WeaponSprite matches CloakSprite AnimationJuice scale")
 	_check(is_equal_approx(mirror.scale.x, cloak.scale.x) and mirror.scale.y < 0.0, "Player MirrorSprite syncs squash/stretch")
 
@@ -114,17 +115,17 @@ func _test_player_juice_and_vfx_alignment() -> void:
 	player.call("_spawn_water_land_splash", player.global_position + Vector2(0.0, 18.0))
 	juice.trigger_squash(1.22, 0.80, 14.0)
 	player._update_visuals(0.016)
-	_check(cloak.scale.x > 1.0 and cloak.scale.y < 1.0, "Player land triggers horizontal squash on CloakSprite")
+	_check(anim_sp.scale.x > 1.0 and anim_sp.scale.y < 1.0, "Player land triggers horizontal squash on AnimatedSprite2D")
 	_check(room.get_child_count() > children_before, "Player landing spawns WaterLandSplash node cleanly")
 
 	# 3) Melee 3-stage elasticity + Jump-Attack Hand_R VFX vertical alignment
 	player.velocity = Vector2(0.0, -320.0)
 	player.call("_start_melee", Vector2.RIGHT)
 	player._update_visuals(0.008)
-	_check(cloak.rotation < 0.0, "Player melee startup applies -8 deg anticipation tilt")
+	_check(anim_sp.rotation < 0.0, "Player melee startup applies -8 deg anticipation tilt")
 	player.call("_tick_timers", 0.04)
 	player._update_visuals(0.008)
-	_check(cloak.rotation > 0.0 and cloak.scale.x > 1.0, "Player melee active applies +10 deg impact tilt & stretch")
+	_check(anim_sp.rotation > 0.0 and anim_sp.scale.x > 1.0, "Player melee active applies +10 deg impact tilt & stretch")
 
 	var slash := player._active_slash as Node2D
 	var expected_off: Vector2 = player.call("get_hand_r_slash_offset", Vector2.RIGHT, player.call("get_melee_reach_multiplier"))
@@ -142,16 +143,16 @@ func _test_player_juice_and_vfx_alignment() -> void:
 	for _i in range(45):
 		juice.step(1.0 / 60.0)
 		player._update_visuals(1.0 / 60.0)
-	_check(cloak.scale == Vector2.ONE and cloak.rotation == 0.0, "Player CloakSprite snaps back to exact scale=(1,1) & rot=0.0 at rest")
-	_check(weapon.scale == Vector2.ONE and weapon.rotation == 0.0, "Player WeaponSprite snaps back to exact scale=(1,1) & rot=0.0 at rest")
+	_check(anim_sp.scale == Vector2.ONE and anim_sp.rotation == 0.0, "Player AnimatedSprite2D snaps back to exact scale=(1,1) & rot=0.0 at rest")
+	_check(cloak.scale == Vector2.ONE and weapon.scale == Vector2.ONE, "Player hidden legacy nodes snap back to exact scale=(1,1) at rest")
 
 	room.queue_free()
 	await process_frame
 
 
 func _test_nautilarch_living_motion_and_zero_stagger() -> void:
-	var room_scene := load("res://scenes/rooms/Ch01Room05Boss.tscn") as PackedScene
-	_check(room_scene != null, "Ch01Room05Boss.tscn loads for Nautilarch Juice verification")
+	var room_scene := load("res://scenes/rooms/pelagos/Z01Room05Boss.tscn") as PackedScene
+	_check(room_scene != null, "Z01Room05Boss.tscn loads for Nautilarch Juice verification")
 	if room_scene == null:
 		return
 	var room := room_scene.instantiate()
@@ -204,7 +205,7 @@ func _test_shake_scale_zero_accessibility() -> void:
 	if gs == null or hf == null:
 		return
 
-	var room_scene := load("res://scenes/rooms/Ch01Room05Boss.tscn") as PackedScene
+	var room_scene := load("res://scenes/rooms/pelagos/Z01Room05Boss.tscn") as PackedScene
 	var room := room_scene.instantiate()
 	root.add_child(room)
 	await process_frame
@@ -237,15 +238,17 @@ func _test_shake_scale_zero_accessibility() -> void:
 
 
 func _test_vfx_textures_load() -> void:
-	var vfx_files := [
-		"res://assets/vfx/bullet_comet.png",
-		"res://assets/vfx/impact_spark.png",
-		"res://assets/vfx/ripple_ring.png",
-		"res://assets/vfx/slash_arc.png",
-		"res://assets/vfx/soft_particle.png",
-		"res://assets/vfx/pixel_smear_charge.png",
-		"res://assets/vfx/water_land_splash.png",
+	var ink_tex := load("res://assets/inkcel/player/player_attack_vfx_5f.png") as Texture2D
+	_check(ink_tex != null and ink_tex.get_width() > 0 and ink_tex.get_height() > 0, "2D ink-cel player attack VFX loads cleanly: player_attack_vfx_5f.png")
+
+	var vfx_pairs: Array[Array] = [
+		["res://assets/inkcel/vfx/bullet_comet.png", "res://assets/vfx/bullet_comet.png"],
+		["res://assets/inkcel/vfx/impact_spark.png", "res://assets/vfx/impact_spark.png"],
+		["res://assets/inkcel/vfx/ripple_ring.png", "res://assets/vfx/ripple_ring.png"],
+		["res://assets/inkcel/vfx/glow_cell.png", "res://assets/vfx/soft_particle.png"],
+		["res://assets/inkcel/vfx/water_land_splash.png", "res://assets/vfx/water_land_splash.png"],
 	]
-	for path in vfx_files:
+	for pair in vfx_pairs:
+		var path := str(pair[0]) if ResourceLoader.exists(str(pair[0])) else str(pair[1])
 		var tex := load(path) as Texture2D
 		_check(tex != null and tex.get_width() > 0 and tex.get_height() > 0, "VFX texture loads cleanly: %s" % path)

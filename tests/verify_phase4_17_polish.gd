@@ -1,14 +1,13 @@
 extends SceneTree
 
-## Phase 4-1.7 Headless Verification Script:
-## - 7 gothic backgrounds & 6 gothic tiles load cleanly
-## - WebGL2 safety: zero BackBufferCopy nodes and zero hint_screen_texture in water_reflection.gdshader
-## - Dynamic close-up camera: Explore rooms = 2.15x, Boss rooms = 1.85x
-## - Ch01Room01Entrance auto-triggers ch01_intro cutscene on fresh journey
-## - TitleScreen uses title_gothic_pool.png & removes legacy "Chapter 1 Vertical Slice" text
-## - MapOverlay contains zero U+2726 star glyphs
-## - MinimalHud controls hint includes Q/E weapon swap & M/Tab map
-## - Player 3-layer hand pivots aligned to (0,-8) + MirrorSprite present
+## Phase 4-1.7 폴리싱 헤드리스 검증 (7-6 본편 기준):
+## - 현행 2D 잉크셀 배경/타이틀 & 현존 타일 로드 확인
+## - WebGL2 안전성: BackBufferCopy 0건, water_reflection.gdshader 내 hint_screen_texture 0건
+## - 본편 탐험방(Z01Room01Plaza) 및 보스방(Z01Room05Boss) zoom=1.0, AreaBanner 비차단
+## - TitleScreen 2D 잉크셀 title_pelagos_bg.png 사용
+## - MapOverlay U+2726 미지원 글리프 0건
+## - MinimalHud 하단 힌트 벤치(E/↑) 및 M/Tab 표시
+## - Player 2D 잉크셀 AnimatedSprite2D (0,-62) 및 숨긴 MirrorSprite 확인
 
 var _failed: int = 0
 
@@ -34,84 +33,82 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# 1. Verify all 7 gothic backgrounds & 6 gothic tiles load
-	var bg_files := [
-		"title_gothic_pool.png",
-		"ch01_far.png", "ch01_mid.png",
-		"ch02_far.png", "ch02_mid.png",
-		"ch03_far.png", "ch03_mid.png",
+	# 1. 현행 2D 잉크셀 배경/타이틀(z00, z01) + 아직 도트 구역인 z04 배경 및 공용 타일 로드 검증 (시즌1/예비본 제거)
+	var ink_bg_files := [
+		"res://assets/inkcel/ui/title_pelagos_bg.png",
+		"res://assets/inkcel/backgrounds/z00_harbor_far.png",
+		"res://assets/inkcel/backgrounds/z00_harbor_mid.png",
+		"res://assets/inkcel/backgrounds/z01_corridor_far.png",
+		"res://assets/inkcel/backgrounds/z01_corridor_mid.png",
 	]
-	for bf in bg_files:
-		var t := load("res://assets/backgrounds/%s" % bf) as Texture2D
-		_check(t != null, "Gothic background loads: %s" % bf)
+	for bf in ink_bg_files:
+		var t := load(bf) as Texture2D
+		_check(t != null, "2D ink-cel background loads: %s" % bf.get_file())
 
+	# z04/타일은 7-2/맵 2단계 전환 전까지는 도트 에셋이, 전환 후에는 잉크셀이 존재할 수 있음
 	var tile_files := [
 		"floor_ch01.png", "floor_ch02.png", "floor_ch03.png",
 		"platform_stone.png", "foreground_arch.png", "memory_relic.png",
 	]
 	for tf in tile_files:
 		var t := load("res://assets/tiles/%s" % tf) as Texture2D
-		_check(t != null, "Gothic tile loads: %s" % tf)
+		_check(t != null, "Shared tile loads: %s" % tf)
 
 	# 2. WebGL2 safety: water_reflection.gdshader must NOT use hint_screen_texture
 	var water_src := FileAccess.get_file_as_string("res://scripts/rooms/water_reflection.gdshader")
 	_check(water_src != "" and not water_src.contains("hint_screen_texture"), "WebGL2 safety: water_reflection.gdshader does NOT use hint_screen_texture")
 
-	# 3. Explore room (Ch01Room01Entrance): zoom 4.0x, no BackBufferCopy, GothicTiles present, quiet AreaBanner
+	# 3. 본편 탐험방 (Z01Room01Plaza): zoom 1.0x, BackBufferCopy 0건, 타일·발판 배치, 조용한 AreaBanner
 	gs.call("start_new_journey", 3)
-	var ch1_r1_scene := load("res://scenes/rooms/Ch01Room01Entrance.tscn") as PackedScene
-	var ch1_r1 := ch1_r1_scene.instantiate()
-	root.add_child(ch1_r1)
+	var z01_r1_scene := load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene
+	var z01_r1 := z01_r1_scene.instantiate()
+	root.add_child(z01_r1)
 	await process_frame
 
-	var cam1 := ch1_r1.get_node("Camera2D") as Camera2D
-	# Phase 7-1: 2D 잉크·셀 1280x720 네이티브 1.0x 기본 줌 검증
+	var cam1 := z01_r1.get_node("Camera2D") as Camera2D
 	_check(cam1.zoom == Vector2(1.0, 1.0), "Explore room Camera2D.zoom == Vector2(1.0, 1.0) (actual=%s)" % str(cam1.zoom))
-	_check(ch1_r1.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in explore room")
-	var tiles1 := ch1_r1.get_node_or_null("GothicTiles")
-	_check(tiles1 != null and tiles1.get_node_or_null("GothicStoneFloor") != null and tiles1.get_node_or_null("ForegroundArchLeft") != null, "GothicTiles floor & foreground arches instantiated")
-	_check(bool(gs.call("is_cutscene_seen", "ch01_intro")), "Ch01Room01Entrance marks ch01_intro progression without blocking")
-	var hud_enter := ch1_r1.get_node_or_null("MinimalHud")
-	var p_enter := ch1_r1.get_node("Player") as CharacterBody2D
-	_check(hud_enter != null and bool(hud_enter.call("is_zone_banner_visible")) and not bool(p_enter.get("input_locked")), "Ch01Room01Entrance shows Hollow Knight quiet AreaBanner without locking player input")
+	_check(z01_r1.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in explore room")
+	var tiles1 := z01_r1.get_node_or_null("GothicTiles")
+	_check(tiles1 != null and tiles1.get_child_count() >= 1, "GothicTiles / ink-cel platforms instantiated in Z01Room01Plaza")
+	var hud_enter := z01_r1.get_node_or_null("MinimalHud")
+	var p_enter := z01_r1.get_node("Player") as CharacterBody2D
+	_check(hud_enter != null and bool(hud_enter.call("is_zone_banner_visible")) and not bool(p_enter.get("input_locked")), "Z01Room01Plaza shows Hollow Knight quiet AreaBanner without locking player input")
 
-	# Check Player 3-layer hand pivots + MirrorSprite
-	var player := ch1_r1.get_node("Player") as CharacterBody2D
+	# 주인공 2D 잉크셀 AnimatedSprite2D 및 숨긴 구 피벗 노드 확인
+	var player := z01_r1.get_node("Player") as CharacterBody2D
+	var anim_sp := player.get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	var cloak_sp := player.get_node_or_null("CloakSprite") as Sprite2D
-	var lantern_sp := player.get_node_or_null("LanternSprite") as Sprite2D
-	var weapon_sp := player.get_node_or_null("WeaponSprite") as Sprite2D
 	var mirror_sp := player.get_node_or_null("MirrorSprite") as Sprite2D
-	_check(cloak_sp.position == Vector2(0, -8) and lantern_sp.position == Vector2(0, -8) and weapon_sp.position == Vector2(0, -8), "Player 3-layer hand pivots aligned to (0,-8)")
-	_check(mirror_sp != null and mirror_sp.scale.y < 0.0, "Player has inverted water MirrorSprite")
+	_check(anim_sp != null and anim_sp.visible and anim_sp.position == Vector2(0, -62), "Player ink-cel AnimatedSprite2D active at (0,-62)")
+	_check(cloak_sp != null and mirror_sp != null and not mirror_sp.visible and mirror_sp.scale.y < 0.0, "Player preserves hidden legacy MirrorSprite (scale.y < 0)")
 
-	# Check MinimalHud bottom hint updated with Bench(E/↑) and M/Tab (no Q/E)
-	var hud := ch1_r1.get_node_or_null("MinimalHud")
+	# MinimalHud 하단 힌트 확인
+	var hud := z01_r1.get_node_or_null("MinimalHud")
 	var hint_lbl := hud.get_node_or_null("Overlay/ControlsHint") as Label if hud else null
 	_check(hint_lbl != null and hint_lbl.text.contains("벤치(E/↑)") and not hint_lbl.text.contains("Q/E") and hint_lbl.text.contains("M/Tab"), "MinimalHud controls hint replaces Q/E with 벤치(E/↑) and includes M/Tab")
 
-	ch1_r1.queue_free()
+	z01_r1.queue_free()
 	await process_frame
 
-	# 4. Boss room (Ch01Room05Boss): integer zoom 4.0x, no BackBufferCopy
-	var ch1_boss_scene := load("res://scenes/rooms/Ch01Room05Boss.tscn") as PackedScene
-	var ch1_boss := ch1_boss_scene.instantiate()
-	root.add_child(ch1_boss)
+	# 4. 본편 보스방 (Z01Room05Boss): zoom 1.0x, BackBufferCopy 0건
+	var z01_boss_scene := load("res://scenes/rooms/pelagos/Z01Room05Boss.tscn") as PackedScene
+	var z01_boss := z01_boss_scene.instantiate()
+	root.add_child(z01_boss)
 	await process_frame
-	var base_boss_zoom: Vector2 = ch1_boss.get("BASE_CAMERA_ZOOM")
-	# Phase 7-1: 보스방도 1280x720 네이티브 1.0x 기본 줌 유지
+	var base_boss_zoom: Vector2 = z01_boss.get("BASE_CAMERA_ZOOM")
 	_check(base_boss_zoom == Vector2(1.0, 1.0), "Boss room BASE_CAMERA_ZOOM == Vector2(1.0, 1.0) (actual=%s)" % str(base_boss_zoom))
-	_check(ch1_boss.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in boss room")
-	ch1_boss.queue_free()
+	_check(z01_boss.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in boss room")
+	z01_boss.queue_free()
 	await process_frame
 
-	# 5. TitleScreen: GothicTitleBg loaded & legacy "Chapter 1 Vertical Slice" removed
+	# 5. TitleScreen: 2D ink-cel title_pelagos_bg.png & legacy "Chapter 1 Vertical Slice" removed
 	var title_scene := load("res://scenes/ui/TitleScreen.tscn") as PackedScene
 	var title := title_scene.instantiate()
 	root.add_child(title)
 	await process_frame
 	var bg_sp := title.get_node_or_null("GothicTitleBg") as Sprite2D
 	var title_hint := title.get_node_or_null("UiLayer/Root/HintLabel") as Label
-	_check(bg_sp != null and bg_sp.texture != null, "TitleScreen renders title_gothic_pool.png GothicTitleBg")
+	_check(bg_sp != null and bg_sp.texture != null and bg_sp.texture.resource_path.ends_with("title_pelagos_bg.png"), "TitleScreen renders 2D ink-cel title_pelagos_bg.png GothicTitleBg")
 	_check(title_hint != null and not title_hint.text.contains("Vertical Slice"), "TitleScreen removed legacy 'Chapter 1 Vertical Slice' text")
 	title.queue_free()
 	await process_frame
