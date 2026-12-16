@@ -48,7 +48,6 @@ func setup(room: Node2D, player: CharacterBody2D, floor_y: float) -> void:
 	_player = player
 	_floor_y = floor_y
 	z_index = 1
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if is_instance_valid(_player) and _player.has_signal("whale_sonar_cast"):
 		if not _player.whale_sonar_cast.is_connected(_on_whale_sonar_cast):
 			_player.whale_sonar_cast.connect(_on_whale_sonar_cast)
@@ -68,7 +67,6 @@ func _build_prop_sprites() -> void:
 			for rx in [260.0, 740.0, 1220.0]:
 				var s := Sprite2D.new()
 				s.texture = rib_tex
-				s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				s.scale = Vector2.ONE
 				s.position = Vector2(rx, _floor_y - 72.0)
 				s.z_index = -1
@@ -79,7 +77,6 @@ func _build_prop_sprites() -> void:
 			for vx in vent_xs:
 				var s := Sprite2D.new()
 				s.texture = vent_tex
-				s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				s.scale = Vector2.ONE
 				s.position = Vector2(vx, _floor_y - 32.0)
 				s.z_index = 1
@@ -90,7 +87,6 @@ func _build_prop_sprites() -> void:
 			var s := Sprite2D.new()
 			s.name = "TruthMuralSprite"
 			s.texture = mural_tex
-			s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			s.scale = Vector2.ONE
 			s.position = Vector2(truth_mural_x, _floor_y - 48.0)
 			s.z_index = 1

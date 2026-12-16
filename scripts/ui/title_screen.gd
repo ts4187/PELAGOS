@@ -1,14 +1,13 @@
 extends Node2D
 
-## Concept Art A Borderless Title Screen ("기억의 레인") with 3-Slot Save Selection Panel.
-## Real-time 2D sunlit pool silhouette, luminous lanes, protagonist silhouette with chest core,
-## and borderless typography menu + 3-slot selector (keyboard + gamepad + mouse).
+## PELAGOS 무테두리 타이틀 화면 + 저장 슬롯 3칸 선택 패널.
+## 2D 잉크·셀 타이틀 일러스트(1280x720)를 1:1로 깔고, 그 위에 무테두리 글자 메뉴와 슬롯 선택(키보드·게임패드·마우스)을 띄운다.
 
 const FONT_SERIF := preload("res://assets/fonts/GowunBatang-Regular.ttf")
 const FONT_REGULAR := preload("res://assets/fonts/Pretendard-Regular.otf")
 const FONT_SEMIBOLD := preload("res://assets/fonts/Pretendard-SemiBold.otf")
 
-# 2D 잉크·셀 타이틀 일러스트(1280x720). 파일이 없으면 구 픽셀 배경과 주인공으로 돌아간다
+# 2D 잉크·셀 타이틀 일러스트(1280x720). 도트 무대로 돌아가지 않는다 (7-6 U2)
 const INKCEL_TITLE_BG := "res://assets/inkcel/ui/title_pelagos_bg.png"
 const INK := Color(0.016, 0.031, 0.047)
 const BRASS := Color("C99A4B")
@@ -35,12 +34,7 @@ var _settings_just_closed: bool = false
 @onready var settings_overlay: CanvasLayer = $SettingsOverlay
 
 
-var _ink_title: bool = false
 var _bg_sprite: Sprite2D = null
-var _hero_cloak: Sprite2D = null
-var _hero_weapon: Sprite2D = null
-var _hero_mirror: Sprite2D = null
-var _sun_motes: CPUParticles2D = null
 
 
 func _ready() -> void:
@@ -52,7 +46,7 @@ func _ready() -> void:
 	if is_instance_valid(HitFeel):
 		HitFeel.reset_effects()
 
-	_setup_gothic_title_stage()
+	_setup_title_stage()
 
 	title_label.text = str(GameState.pelagos_lore.get("title", "PELAGOS"))
 	if subtitle_label:
@@ -67,7 +61,7 @@ func _ready() -> void:
 
 
 ## 일러스트를 1:1로 깔고, 글자가 잘 읽히도록 제목·메뉴 글자에 부드러운 심해 그림자를 준다.
-func _setup_inkcel_title_stage() -> void:
+func _setup_title_stage() -> void:
 	_bg_sprite = Sprite2D.new()
 	_bg_sprite.name = "GothicTitleBg"
 	_bg_sprite.texture = load(INKCEL_TITLE_BG) as Texture2D
@@ -85,85 +79,6 @@ func _apply_ink_shadow(lbl: Label, spread: int) -> void:
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
 	lbl.add_theme_constant_override("shadow_offset_y", 3)
 	lbl.add_theme_constant_override("shadow_outline_size", spread)
-
-
-func _setup_gothic_title_stage() -> void:
-	_ink_title = ResourceLoader.exists(INKCEL_TITLE_BG)
-	if _ink_title:
-		_setup_inkcel_title_stage()
-		return
-	var bg_tex := load("res://assets/backgrounds/title_gothic_pool.png") as Texture2D
-	if bg_tex:
-		_bg_sprite = Sprite2D.new()
-		_bg_sprite.name = "GothicTitleBg"
-		_bg_sprite.texture = bg_tex
-		_bg_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_bg_sprite.centered = false
-		_bg_sprite.scale = Vector2(2.0, 2.0)
-		_bg_sprite.z_index = -30
-		add_child(_bg_sprite)
-
-	# PELAGOS whale-bone pilgrim standing on sunken stone shelf (exact 4x integer scale, 0% mixel, zero left-hand lantern)
-	var hero_pos := Vector2(260.0, 486.0)
-	var hero_scale := Vector2(4.0, 4.0)
-	var cloak_tex := load("res://assets/sprites/player_gothic/cloak_wet_robe.png") as Texture2D
-	var weapon_tex := load("res://assets/sprites/player_gothic/weapons_sheet.png") as Texture2D
-
-	if cloak_tex:
-		_hero_mirror = Sprite2D.new()
-		_hero_mirror.name = "TitleHeroMirror"
-		_hero_mirror.texture = cloak_tex
-		_hero_mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_hero_mirror.region_enabled = true
-		_hero_mirror.region_rect = Rect2(0, 0, 64, 64)
-		_hero_mirror.position = Vector2(hero_pos.x, 688.0)
-		_hero_mirror.scale = Vector2(hero_scale.x, -2.0)
-		_hero_mirror.modulate = Color(0.45, 0.65, 0.72, 0.24)
-		_hero_mirror.z_index = -10
-		add_child(_hero_mirror)
-
-		_hero_cloak = Sprite2D.new()
-		_hero_cloak.name = "TitleHeroCloak"
-		_hero_cloak.texture = cloak_tex
-		_hero_cloak.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_hero_cloak.region_enabled = true
-		_hero_cloak.region_rect = Rect2(0, 0, 64, 64)
-		_hero_cloak.position = hero_pos
-		_hero_cloak.scale = hero_scale
-		_hero_cloak.z_index = 2
-		add_child(_hero_cloak)
-
-	if weapon_tex:
-		_hero_weapon = Sprite2D.new()
-		_hero_weapon.name = "TitleHeroWeapon"
-		_hero_weapon.texture = weapon_tex
-		_hero_weapon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_hero_weapon.region_enabled = true
-		_hero_weapon.region_rect = Rect2(0, 0, 64, 64)
-		_hero_weapon.position = hero_pos
-		_hero_weapon.scale = hero_scale
-		_hero_weapon.z_index = 4
-		add_child(_hero_weapon)
-
-	# Crisp 4x4 deep-sea abyssal spore motes floating on the left/right edges
-	_sun_motes = CPUParticles2D.new()
-	_sun_motes.name = "TitleSunMotes"
-	_sun_motes.position = Vector2(640.0, 360.0)
-	_sun_motes.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_sun_motes.z_index = 1
-	_sun_motes.amount = 18
-	_sun_motes.lifetime = 5.0
-	_sun_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_sun_motes.emission_rect_extents = Vector2(580.0, 280.0)
-	_sun_motes.direction = Vector2(0.15, -0.6)
-	_sun_motes.spread = 28.0
-	_sun_motes.gravity = Vector2(0.0, -3.0)
-	_sun_motes.initial_velocity_min = 4.0
-	_sun_motes.initial_velocity_max = 10.0
-	_sun_motes.scale_amount_min = 2.0
-	_sun_motes.scale_amount_max = 4.0
-	_sun_motes.color = Color(0.549, 0.949, 0.894, 0.28)
-	add_child(_sun_motes)
 
 
 func _build_menu() -> void:
@@ -238,13 +153,6 @@ func close_slot_panel() -> void:
 
 func _process(delta: float) -> void:
 	_anim_time += delta
-	var idle_col := int(_anim_time * 6.0) % 4
-	if _hero_cloak:
-		_hero_cloak.region_rect = Rect2(idle_col * 64, 0, 64, 64)
-	if _hero_mirror:
-		_hero_mirror.region_rect = Rect2(idle_col * 64, 0, 64, 64)
-	if _hero_weapon:
-		_hero_weapon.region_rect = Rect2((idle_col % 2) * 64, 0, 64, 64)
 
 	if settings_overlay.is_open:
 		_settings_just_closed = true
@@ -349,14 +257,10 @@ func _refresh_menu() -> void:
 			lbl.add_theme_color_override("font_shadow_color", Color(0.620, 0.961, 0.973, 0.65))
 			lbl.add_theme_constant_override("shadow_offset_x", 0)
 			lbl.add_theme_constant_override("shadow_offset_y", 0)
-			lbl.add_theme_constant_override("shadow_outline_size", 5 if _ink_title else 8)
+			lbl.add_theme_constant_override("shadow_outline_size", 5)
 		else:
-			lbl.add_theme_color_override("font_color", Color(0.824, 0.910, 0.902, 0.88 if _ink_title else 0.72))
-			if _ink_title:
-				_apply_ink_shadow(lbl, 8)
-			else:
-				lbl.remove_theme_color_override("font_shadow_color")
-				lbl.remove_theme_constant_override("shadow_outline_size")
+			lbl.add_theme_color_override("font_color", Color(0.824, 0.910, 0.902, 0.88))
+			_apply_ink_shadow(lbl, 8)
 
 
 func _on_slot_canvas_draw() -> void:
@@ -366,12 +270,11 @@ func _on_slot_canvas_draw() -> void:
 	var row_w := 560.0
 	var row_h := 72.0
 
-	if _ink_title:
-		# 밝은 일러스트 위에서도 기록이 읽히도록 짙은 남색 판과 황동·옥색 이중 테두리를 깐다
-		var panel := Rect2(base_x, base_y, row_w, row_h * 3.0).grow(14.0)
-		slot_canvas.draw_rect(panel, Color8(7, 19, 30, 225))
-		slot_canvas.draw_rect(panel, BRASS, false, 1.6, true)
-		slot_canvas.draw_rect(panel.grow(-5.0), Color(JADE, 0.45), false, 1.0, true)
+	# 밝은 일러스트 위에서도 기록이 읽히도록 짙은 남색 판과 황동·옥색 이중 테두리를 깐다
+	var panel := Rect2(base_x, base_y, row_w, row_h * 3.0).grow(14.0)
+	slot_canvas.draw_rect(panel, Color8(7, 19, 30, 225))
+	slot_canvas.draw_rect(panel, BRASS, false, 1.6, true)
+	slot_canvas.draw_rect(panel.grow(-5.0), Color(JADE, 0.45), false, 1.0, true)
 
 	for i in range(3):
 		var slot_num := i + 1
@@ -403,17 +306,7 @@ func _on_slot_canvas_draw() -> void:
 
 
 func _on_divider_draw() -> void:
-	var w := divider.size.x
-	if _ink_title:
-		_draw_ink_divider(w)
-		return
-	var segs := 28
-	for i in range(segs):
-		var t0 := float(i) / float(segs)
-		var t1 := float(i + 1) / float(segs)
-		var mid := (t0 + t1) * 0.5
-		var a := sin(mid * PI) * 0.85
-		divider.draw_line(Vector2(w * t0, 0.5), Vector2(w * t1, 0.5), Color(0.910, 1.0, 1.0, a), 1.0, true)
+	_draw_ink_divider(divider.size.x)
 
 
 ## 가운데 황동 마름모에서 양쪽으로 가늘어지는 붓선. 위는 황동, 아래는 옥색 한 줄.
@@ -433,25 +326,3 @@ func _draw_ink_divider(w: float) -> void:
 	for spec in [[9.0, INK], [6.5, BRASS], [3.0, JADE]]:
 		var r: float = spec[0]
 		divider.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), spec[1])
-
-
-func _draw() -> void:
-	if _ink_title:
-		return  # 빛줄기와 물결은 일러스트에 이미 그려져 있다
-	# 1. Single top-left diagonal Ordered Bayer dithered beam (strictly x <= 388, zero center rays)
-	var beam_col := Color(0.784, 0.925, 0.902, 0.36)
-	var y_top := 80
-	var y_bot := 604
-	var bx := 112
-	for yy in range(y_top, y_bot, 8):
-		var dy := yy - y_top
-		var start_x := bx + int(float(dy) * 0.36)
-		for dx in range(0, 120, 8):
-			var xx := start_x + dx
-			if xx <= 384 and ((xx + yy) & 8) == 0:
-				draw_rect(Rect2(float(xx), float(yy), 4.0, 4.0), beam_col)
-
-	# 2. Crisp horizontal deep-sea lane dashes along water surface (y = 656)
-	var dash_col := Color(0.32, 0.68, 0.72, 0.42)
-	for rx in range(16, 1260, 56):
-		draw_rect(Rect2(float(rx), 656.0, 20.0, 4.0), dash_col)

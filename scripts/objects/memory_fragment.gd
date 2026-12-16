@@ -38,7 +38,6 @@ var _relic_tex: Texture2D = null
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_relic_tex = load("res://assets/tiles/memory_relic.png") as Texture2D
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)

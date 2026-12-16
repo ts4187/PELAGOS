@@ -11,7 +11,7 @@ const ECG_SHADER := preload("res://scripts/ui/ecg_pulse.gdshader")
 const TOP_HUD_MAX_Y := 52.0
 const BOSS_BAR_WIDTH := 460.0
 const BOSS_TRAIL_DELAY := 0.35
-# 2D 잉크·셀 유리병(72x96). 세 장이 모두 있을 때만 쓰고, 없으면 구 픽셀 유리병으로 돌아간다
+# 2D 잉크·셀 유리병(72x96). 이 세 장만 쓰고 도트 유리병으로 돌아가지 않는다 (7-6 U2)
 const INKCEL_VIALS := [
 	"res://assets/inkcel/ui/hud_vial_full.png",
 	"res://assets/inkcel/ui/hud_vial_empty.png",
@@ -38,7 +38,6 @@ var _ecg_material: ShaderMaterial = null
 var _vial_full_tex: Texture2D = null
 var _vial_empty_tex: Texture2D = null
 var _vial_cracked_tex: Texture2D = null
-var _ink_vials: bool = false
 var _pip_origin: Vector2 = HP_PIP_ORIGIN
 var _pip_size: Vector2 = HP_PIP_SIZE
 var _pip_gap: float = HP_PIP_GAP
@@ -82,7 +81,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_last_hp = GameState.hp
 	_sync_pip_array(GameState.max_hp)
-	_load_gothic_hud_textures()
+	_load_hud_textures()
 	_setup_ecg_shader()
 	_connect_once(GameState.stats_changed, _refresh)
 	_connect_once(GameState.equipment_changed, _on_equipment_changed)
@@ -137,20 +136,15 @@ func _on_equipment_changed(_slot: String, _item_id: String) -> void:
 	_refresh()
 
 
-func _load_gothic_hud_textures() -> void:
-	_vial_full_tex = load("res://assets/ui/gothic_hud/vial_full.png") as Texture2D
-	_vial_empty_tex = load("res://assets/ui/gothic_hud/vial_empty.png") as Texture2D
-	_vial_cracked_tex = load("res://assets/ui/gothic_hud/vial_cracked.png") as Texture2D
-	_ink_vials = INKCEL_VIALS.all(func(p: String) -> bool: return ResourceLoader.exists(p))
-	if _ink_vials:
-		_vial_full_tex = _load_smooth_texture(INKCEL_VIALS[0])
-		_vial_empty_tex = _load_smooth_texture(INKCEL_VIALS[1])
-		_vial_cracked_tex = _load_smooth_texture(INKCEL_VIALS[2])
-		# 잉크 유리병은 무늬가 세밀해 조금 크게(24x32) 그린다. 맨 아래가 y=37이라 기력선(y=40)과 겹치지 않는다
-		_pip_origin = Vector2(28.0, 5.0)
-		_pip_size = Vector2(24.0, 32.0)
-		_pip_gap = 4.0
-		overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+func _load_hud_textures() -> void:
+	_vial_full_tex = _load_smooth_texture(INKCEL_VIALS[0])
+	_vial_empty_tex = _load_smooth_texture(INKCEL_VIALS[1])
+	_vial_cracked_tex = _load_smooth_texture(INKCEL_VIALS[2])
+	# 잉크 유리병은 무늬가 세밀해 조금 크게(24x32) 그린다. 맨 아래가 y=37이라 기력선(y=40)과 겹치지 않는다
+	_pip_origin = Vector2(28.0, 5.0)
+	_pip_size = Vector2(24.0, 32.0)
+	_pip_gap = 4.0
+	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_weapon_icons.clear()
 	for wid in WeaponData.WEAPON_ORDER:
 		var def := WeaponData.get_weapon(wid)
@@ -491,7 +485,7 @@ func _draw_hp_droplets() -> void:
 				overlay.draw_texture_rect(tex, rect, false, Color(1.0, 0.65, 0.60, 1.0) if critical else Color.WHITE)
 			else:
 				var etex := _vial_cracked_tex if i == hp else (_vial_empty_tex if _vial_empty_tex else _vial_cracked_tex)
-				overlay.draw_texture_rect(etex, rect, false, Color.WHITE if _ink_vials else Color(0.75, 0.78, 0.82, 0.65))
+				overlay.draw_texture_rect(etex, rect, false, Color.WHITE)
 		else:
 			var hw := sz.x * 0.46
 			var hh := sz.y * 0.48
