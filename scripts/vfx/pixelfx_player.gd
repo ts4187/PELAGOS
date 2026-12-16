@@ -1,8 +1,8 @@
 extends Node2D
 class_name PixelFxPlayer
 
-## Hard-pixel VFX player for Phase 5-4 (supports assets/vfx/pixelfx/*.png sheets + 0%-blur fallback bursts).
-## Zero alpha gradients / zero blur: strictly 1px ink outline + crisp PELAGOS palette rects.
+## Phase 5-4 도트 이펙트 재생기 (assets/vfx/pixelfx/*.png 시트, 시트가 없으면 작은 네모 조각을 그림).
+## 7-6 K3에서 잉크셀 이펙트 재생기(InkFxPlayer)로 바뀌고 이 파일은 지워집니다. K6에서 위치 정수 반올림만 먼저 뺐습니다.
 
 const SHEET_SPECS := {
 	"buoyancy_double_jump": {"file": "buoyancy_double_jump", "frames": 5},
@@ -59,7 +59,7 @@ static func spawn(host: Node, vfx_name: String, world_pos: Vector2, scale_val: f
 		return null
 	var fx := PixelFxPlayer.new()
 	fx.name = "PixelFx_%s" % vfx_name
-	fx.global_position = world_pos.round()
+	fx.global_position = world_pos
 	fx.z_index = 20
 	fx._vfx_name = vfx_name
 	fx._scale_mul = maxf(0.5, scale_val)
@@ -114,13 +114,13 @@ func _draw() -> void:
 	if _vfx_name == "thermal_vent_updraft" or _vfx_name == "ending_dawn_rays":
 		for i in range(-2, 3):
 			var ox := float(i) * 8.0 * _scale_mul
-			var top_y := roundf(-24.0 - progress * 56.0)
+			var top_y := -24.0 - progress * 56.0
 			draw_rect(Rect2(ox - 2.0, top_y - 1.0, 4.0, 14.0), ink)
 			draw_rect(Rect2(ox - 1.0, top_y, 2.0, 12.0), _primary if (i % 2 == 0) else _secondary)
 		return
 	for i in range(segs):
 		var a := (float(i) / float(segs)) * TAU + progress * 0.8
-		var pt := Vector2(roundf(cos(a) * radius), roundf(sin(a) * radius * 0.72))
+		var pt := Vector2(cos(a) * radius, sin(a) * radius * 0.72)
 		var col: Color = _primary if (i % 2 == 0) else _secondary
 		draw_rect(Rect2(pt.x - 2.0, pt.y - 2.0, 4.0, 4.0), ink)
 		draw_rect(Rect2(pt.x - 1.0, pt.y - 1.0, 2.0, 2.0), col)

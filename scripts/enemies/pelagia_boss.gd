@@ -2,7 +2,7 @@ extends StaticBody2D
 
 ## Boss 3: "자장가의 베일, 펠라기아" (Pelagia — ✦ 1st Seal Boss in z05_04).
 ## Uses boss_pelagia_sheet.png (192x224, 4x4), 0% hitstun + 0.09s 1-pass white_flash,
-## integer-snapped +/-5px sine float (2.6s period) + smooth code-driven 4-pearl orbit ring,
+## 위아래 ±5px 사인 둥실 움직임(2.6초 주기, 7-6부터 정수 반올림 없음) + 코드로 그리는 잉크셀 진주 4개 고리,
 ## weighted probability FSM (no consecutive repeats).
 ## Defeat unlocks Seal #1 ("seal_1_lullaby") + Jellyfish Glide (has_jellyfish_glide = true).
 

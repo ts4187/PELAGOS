@@ -1,8 +1,9 @@
 extends Node2D
 class_name WaterLandSplash
 
-## 4-frame hard-pixel water landing splash VFX (assets/vfx/water_land_splash.png: 192x24, 48x24 x 4).
-## Automatically falls back to a crisp 1px-snapped hard-pixel procedural splash if PNG is absent.
+## 착지할 때 튀는 물보라 4프레임 이펙트 (시트 192x24 = 48x24 칸 4개).
+## 시트가 없으면 코드로 작은 물방울과 물결 막대를 그립니다. 7-6 K6부터 위치를 정수로 반올림하지 않습니다.
+## (지금 시트는 도트 시절 그림 — 잉크셀 시트 교체는 7-6 묶음 V(K5)에서 합니다.)
 
 const SHEET_PATH := "res://assets/vfx/water_land_splash.png"
 const DURATION := 0.22
@@ -15,7 +16,7 @@ var _use_sheet: bool = false
 
 
 func setup(world_pos: Vector2, tint: Color = Color("54E8D0")) -> void:
-	global_position = Vector2(roundf(world_pos.x), roundf(world_pos.y))
+	global_position = world_pos
 	z_index = 18
 	modulate = Color.WHITE
 	_age = 0.0
@@ -70,8 +71,8 @@ func _draw() -> void:
 		Vector2(spread, -height),
 	]
 	for pt in pts:
-		var rx := roundf(pt.x)
-		var ry := roundf(pt.y)
+		var rx := pt.x
+		var ry := pt.y
 		draw_rect(Rect2(rx - 2.0, ry - 2.0, 4.0, 4.0), ink)
 		draw_rect(Rect2(rx - 1.0, ry - 1.0, 2.0, 2.0), core if fi <= 1 else cyan)
 	var bar_w := roundf(spread * 2.0)

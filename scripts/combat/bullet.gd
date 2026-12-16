@@ -350,13 +350,14 @@ func _draw() -> void:
 		_draw_note()
 		return
 	# 가독성 원칙: 외곽선 → 테두리 → 순백 코어 순서로 그립니다. 혜성 꼬리(z_index < 0)는 항상 이 아래에 있습니다.
-	# Hard-pixel high-contrast bullet (1px #040608 ink outline + opaque rim_color + pure white core, 0% translucent glow)
+	# 고대비 적 탄환: 잉크 외곽선 + 불투명 테두리색 + 순백 코어 (반투명 빛망울 0%).
+	# 모양은 아직 도트 시절 계단 팔각형입니다 — 탄환 그림 교체는 7-6 묶음 V(K5)에서 합니다.
 	var visual_r := roundf(clampf(radius * (1.15 if is_echo_boosted else 1.0), 4.0, 12.0))
 	var ink := Color("040608")
 	var opaque_rim := Color(rim_color.r, rim_color.g, rim_color.b, 1.0)
 	var core_r := maxf(2.0, roundf(visual_r * 0.55))
 
-	# Stepped pixel octagon for crisp hard-pixel silhouette at 1x scale (zero AA/translucent halo)
+	# 계단 팔각형: 가로로 긴 사각형과 세로로 긴 사각형을 겹쳐 모서리를 깎습니다.
 	var outer_r := visual_r + 1.0
 	draw_rect(Rect2(-outer_r, -outer_r + 2.0, outer_r * 2.0, (outer_r - 2.0) * 2.0), ink)
 	draw_rect(Rect2(-outer_r + 2.0, -outer_r, (outer_r - 2.0) * 2.0, outer_r * 2.0), ink)
@@ -435,5 +436,5 @@ class ImpactPixelLayer extends Node2D:
 			var fall := Vector2(0.0, 0.5 * CHIP_GRAVITY * age * age)
 			var chips: PackedVector2Array = burst["chips"]
 			for i in range(chips.size()):
-				var at: Vector2 = (burst["pos"] + chips[i] * age + fall).round()
+				var at: Vector2 = burst["pos"] + chips[i] * age + fall
 				draw_rect(Rect2(at, Vector2(px, px)), CORE_COLOR if i % 3 == 0 else burst["color"])

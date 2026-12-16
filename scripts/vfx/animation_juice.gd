@@ -1,10 +1,10 @@
 extends RefCounted
 class_name AnimationJuice
 
-## Reusable procedural animation juice helper (zero-Blender, P0-1 mixel-safe).
-## Manages squash/stretch, lean/tilt, horizontal hit recoil, integer-snapped float bob,
-## and canonical living-motion profiles for all 6 PELAGOS bosses.
-## Always snaps back to exact scale == Vector2.ONE and rotation == 0.0 at rest.
+## 코드로 만드는 움직임 생동감 도우미 (블렌더 프레임 없이 씀).
+## 눌림·늘어남, 기울기, 맞았을 때 옆으로 밀리는 반동, 둥실 떠오르는 움직임, 보스 6인의 살아 있는 움직임 값을 관리합니다.
+## 7-6 K6: 2D 잉크·셀(Linear 필터 · 픽셀 스냅 OFF)이므로 위치를 정수로 반올림하지 않고 실수 그대로 씁니다.
+## (반올림하면 1px씩 툭툭 끊겨 보입니다.) 쉬는 상태에서는 늘 크기 Vector2.ONE · 회전 0.0으로 정확히 돌아옵니다.
 
 const SCALE_SNAP_EPS := 0.005
 const ROT_SNAP_EPS := 0.003
@@ -93,14 +93,14 @@ func sample_float_bob(time: float, amp_px: float, period_sec: float) -> float:
 		bob_offset_y = 0.0
 		return 0.0
 	var period := maxf(0.05, period_sec)
-	bob_offset_y = roundf(sin(time * (TAU / period)) * amp_px)
+	bob_offset_y = sin(time * (TAU / period)) * amp_px
 	return bob_offset_y
 
 
 func get_recoil_px() -> float:
 	if absf(recoil_offset_x) < RECOIL_SNAP_EPS:
 		return 0.0
-	return roundf(recoil_offset_x)
+	return recoil_offset_x
 
 
 func step(delta: float) -> void:
@@ -146,7 +146,7 @@ static func compute_boss_living_state(boss_id: String, anim_time: float, state: 
 	var prof := get_boss_profile(boss_id)
 	var bob_amp := float(prof.get("bob_amp_px", 0.0))
 	var bob_period := float(prof.get("bob_period_sec", 2.2))
-	var offset_y := roundf(sin(anim_time * (TAU / maxf(0.05, bob_period))) * bob_amp) if bob_amp > 0.0 else 0.0
+	var offset_y := sin(anim_time * (TAU / maxf(0.05, bob_period))) * bob_amp if bob_amp > 0.0 else 0.0
 	var scale_val := Vector2.ONE
 	var rot_val := 0.0
 
@@ -178,17 +178,23 @@ static func compute_boss_living_state(boss_id: String, anim_time: float, state: 
 	}
 
 
+## 펠라기아 둘레를 매끄럽게 도는 진주 고리 (코드로 그려서 4프레임 90도 끊김이 없음).
+## 7-6 K6: 잉크셀 진주 — #040A10 잉크선 2.0px + 안쪽 2단 평면 셀(연분홍 진주색 바탕 → 위쪽 순백 빛 셀).
+## 반투명 그라데이션 없이 불투명한 면 3겹을 겹쳐 그리고, 가장자리는 부드럽게(antialiased) 그립니다. 좌표는 반올림하지 않습니다.
+const PEARL_RADIUS := 6.0                       # 잉크선 바깥까지 반지름 (지름 12px)
+const PEARL_INK_WIDTH := 2.0
+const PEARL_INK := Color("040A10")
+const PEARL_SHADE := Color("F2CFD8")            # 연분홍 진주색 (아래쪽 셀)
+const PEARL_LIGHT := Color("FFFFFF")            # 순백 (위쪽 빛 셀)
+const PEARL_LIGHT_OFFSET := Vector2(-0.8, -0.9) # 빛 셀을 왼쪽 위로 살짝 치우침
+
+
 static func draw_pelagia_orbit_pearls(canvas: Node2D, center: Vector2, anim_time: float, radius: float = 44.0, count: int = 4) -> void:
-	## Smooth code-driven orbiting pearl ring (4 crisp pixel dots with 1px ink outline).
-	## Eliminates 4-frame 90-degree stutter on Pelagia's ring without extra Blender frames.
-	var ink_col := Color("040608")
-	var rim_col := Color("54E8D0")
-	var core_col := Color("F4FCFD")
 	var speed := 1.8
+	var inner_r := PEARL_RADIUS - PEARL_INK_WIDTH
 	for i in range(maxi(1, count)):
 		var ang := anim_time * speed + float(i) * (TAU / float(maxi(1, count)))
-		var px := roundf(center.x + cos(ang) * radius)
-		var py := roundf(center.y + sin(ang) * (radius * 0.42))
-		canvas.draw_rect(Rect2(px - 3.0, py - 3.0, 6.0, 6.0), ink_col)
-		canvas.draw_rect(Rect2(px - 2.0, py - 2.0, 4.0, 4.0), rim_col)
-		canvas.draw_rect(Rect2(px - 1.0, py - 1.0, 2.0, 2.0), core_col)
+		var p := Vector2(center.x + cos(ang) * radius, center.y + sin(ang) * (radius * 0.42))
+		canvas.draw_circle(p, PEARL_RADIUS, PEARL_INK, true, -1.0, true)
+		canvas.draw_circle(p, inner_r, PEARL_SHADE, true, -1.0, true)
+		canvas.draw_circle(p + PEARL_LIGHT_OFFSET, inner_r * 0.62, PEARL_LIGHT, true, -1.0, true)
