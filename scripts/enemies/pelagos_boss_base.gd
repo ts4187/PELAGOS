@@ -60,7 +60,6 @@ func _init_boss_visuals(p_sheet: String, p_fw: int, p_fh: int, p_offset: Vector2
 	_boss_sprite = Sprite2D.new()
 	_boss_sprite.name = "GothicBossSprite"
 	_boss_sprite.texture = load(_sheet_path) as Texture2D if ResourceLoader.exists(_sheet_path) else null
-	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_boss_sprite.region_enabled = true
 	_boss_sprite.region_rect = Rect2(0, 0, _frame_w, _frame_h)
 	_boss_sprite.position = _sprite_offset
@@ -73,7 +72,6 @@ func _init_boss_visuals(p_sheet: String, p_fw: int, p_fh: int, p_offset: Vector2
 		var mirror := Sprite2D.new()
 		mirror.name = "BossMirrorSprite"
 		mirror.texture = _boss_sprite.texture
-		mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		mirror.region_enabled = true
 		mirror.region_rect = Rect2(0, 0, _frame_w, _frame_h)
 		mirror.position = Vector2(0.0, float(_frame_h) * 0.72)

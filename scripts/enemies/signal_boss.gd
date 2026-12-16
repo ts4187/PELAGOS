@@ -45,7 +45,6 @@ func _ready() -> void:
 	_boss_sprite = Sprite2D.new()
 	_boss_sprite.name = "GothicBossSprite"
 	_boss_sprite.texture = load("res://assets/sprites/bosses_gothic/signal_boss_body.png") as Texture2D
-	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_boss_sprite.z_index = 4
 	GothicEnemyVisual.apply_white_flash_shader(_boss_sprite)
 	add_child(_boss_sprite)
@@ -53,7 +52,6 @@ func _ready() -> void:
 	var mirror := Sprite2D.new()
 	mirror.name = "BossMirrorSprite"
 	mirror.texture = _boss_sprite.texture
-	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mirror.position = Vector2(0.0, 178.0)
 	mirror.scale = Vector2(1.0, -0.65)
 	mirror.modulate = Color(0.64, 0.62, 0.76, 0.30)
@@ -64,7 +62,6 @@ func _ready() -> void:
 	_rings_sprite = Sprite2D.new()
 	_rings_sprite.name = "SignalRingsSprite"
 	_rings_sprite.texture = load("res://assets/sprites/bosses_gothic/signal_rings.png") as Texture2D
-	_rings_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_rings_sprite.position = Vector2(0.0, -68.0)
 	_rings_sprite.z_index = 3
 	GothicEnemyVisual.apply_white_flash_shader(_rings_sprite)

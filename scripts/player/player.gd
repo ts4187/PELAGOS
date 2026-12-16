@@ -250,7 +250,6 @@ func _setup_visuals() -> void:
 		aura.name = "LanternDitherAura"
 		aura.z_index = 4
 		aura.visible = false
-		aura.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		aura.draw.connect(_draw_lantern_dither_aura.bind(aura))
 		add_child(aura)
 		_lantern_aura = aura

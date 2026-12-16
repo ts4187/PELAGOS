@@ -68,7 +68,6 @@ func spawn_impact_burst(world_pos: Vector2, tint_color: Color = Color("9EF5F8"))
 	var tex := load("res://assets/vfx/impact_spark.png") as Texture2D
 	if tex:
 		spark.texture = tex
-	spark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	spark.material = mat

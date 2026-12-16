@@ -41,7 +41,6 @@ static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, off
 	var spr := Sprite2D.new()
 	spr.name = "GothicSprite"
 	spr.texture = tex
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.region_enabled = true
 	spr.region_rect = Rect2(0, 0, frame_size, frame_size)
 	spr.position = offset
@@ -52,7 +51,6 @@ static func attach_sprite(host: Node2D, sheet_path: String, frame_size: int, off
 	var mirror := Sprite2D.new()
 	mirror.name = "MirrorSprite"
 	mirror.texture = tex
-	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mirror.region_enabled = true
 	mirror.region_rect = Rect2(0, 0, frame_size, frame_size)
 	mirror.position = Vector2(0.0, compute_mirror_y(frame_size, feet_y))

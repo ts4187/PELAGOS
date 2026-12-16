@@ -106,7 +106,6 @@ func _ready() -> void:
 	if sheet_tex == null:
 		sheet_tex = load("res://assets/sprites/bosses_gothic/wave_boss.png") as Texture2D
 	_boss_sprite.texture = sheet_tex
-	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_boss_sprite.region_enabled = true
 	_boss_sprite.region_rect = Rect2(0, 0, NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE)
 	_boss_sprite.scale = Vector2.ONE
@@ -118,7 +117,6 @@ func _ready() -> void:
 	var mirror := Sprite2D.new()
 	mirror.name = "BossMirrorSprite"
 	mirror.texture = _boss_sprite.texture
-	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mirror.region_enabled = true
 	mirror.region_rect = Rect2(0, 0, NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE)
 	mirror.position = Vector2(0.0, GothicEnemyVisual.compute_mirror_y(NAUTILARCH_FRAME_SIZE, 236.0))

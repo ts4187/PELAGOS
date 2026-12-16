@@ -17,7 +17,6 @@ var _use_sheet: bool = false
 func setup(world_pos: Vector2, tint: Color = Color("54E8D0")) -> void:
 	global_position = Vector2(roundf(world_pos.x), roundf(world_pos.y))
 	z_index = 18
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	modulate = Color.WHITE
 	_age = 0.0
 
@@ -29,7 +28,6 @@ func setup(world_pos: Vector2, tint: Color = Color("54E8D0")) -> void:
 			_sprite = Sprite2D.new()
 			_sprite.name = "SplashSprite"
 			_sprite.texture = tex
-			_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			_sprite.region_enabled = true
 			_sprite.region_rect = Rect2(Vector2.ZERO, _frame_size)
 			_sprite.position = Vector2(0.0, -_frame_size.y * 0.5)

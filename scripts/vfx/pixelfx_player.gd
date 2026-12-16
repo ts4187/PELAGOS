@@ -61,7 +61,6 @@ static func spawn(host: Node, vfx_name: String, world_pos: Vector2, scale_val: f
 	fx.name = "PixelFx_%s" % vfx_name
 	fx.global_position = world_pos.round()
 	fx.z_index = 20
-	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	fx._vfx_name = vfx_name
 	fx._scale_mul = maxf(0.5, scale_val)
 	fx._duration = maxf(0.12, duration)
@@ -87,7 +86,6 @@ func _try_bind_sheet() -> void:
 	_frame_count = int(spec.get("frames", maxi(1, tex_w / tex_h)))
 	_sprite = Sprite2D.new()
 	_sprite.texture = tex
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.scale = Vector2.ONE
 	_sprite.hframes = _frame_count
 	_sprite.frame = 0

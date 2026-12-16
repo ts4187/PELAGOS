@@ -65,7 +65,6 @@ func _ready() -> void:
 	_seal_sprite = Sprite2D.new()
 	_seal_sprite.name = "SealVisionSprite"
 	_seal_sprite.texture = SEAL_VISION_TEX
-	_seal_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_seal_sprite.centered = false
 	_seal_sprite.scale = Vector2(4.0, 4.0)
 	_seal_sprite.visible = false

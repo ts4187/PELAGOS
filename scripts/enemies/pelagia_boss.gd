@@ -55,7 +55,6 @@ func _ready() -> void:
 	_boss_sprite = Sprite2D.new()
 	_boss_sprite.name = "GothicBossSprite"
 	_boss_sprite.texture = load(SHEET_PATH) as Texture2D
-	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_boss_sprite.region_enabled = true
 	_boss_sprite.region_rect = Rect2(0, 0, FRAME_W, FRAME_H)
 	_boss_sprite.position = Vector2.ZERO
@@ -67,7 +66,6 @@ func _ready() -> void:
 	var mirror := Sprite2D.new()
 	mirror.name = "BossMirrorSprite"
 	mirror.texture = _boss_sprite.texture
-	mirror.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mirror.region_enabled = true
 	mirror.region_rect = Rect2(0, 0, FRAME_W, FRAME_H)
 	mirror.position = Vector2(0.0, 224.0)

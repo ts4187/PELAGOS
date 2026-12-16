@@ -62,7 +62,6 @@ func _ensure_visual_nodes() -> void:
 		_comet_sprite = Sprite2D.new()
 		_comet_sprite.name = "CometSprite"
 		_comet_sprite.texture = _comet_tex
-		_comet_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_comet_sprite.offset = Vector2(-10.0, 0.0)
 		# 자식은 기본적으로 부모의 _draw()보다 위에 그려져 순백 코어를 덮으므로, 한 단계 아래로 내립니다.
 		_comet_sprite.z_index = -1
@@ -71,7 +70,6 @@ func _ensure_visual_nodes() -> void:
 		_echo_sprite = Sprite2D.new()
 		_echo_sprite.name = "EchoSprite"
 		_echo_sprite.texture = _comet_tex
-		_echo_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_echo_sprite.offset = Vector2(-14.0, 0.0)
 		_echo_sprite.z_index = -2  # 에코 꼬리는 혜성보다도 아래
 		_echo_sprite.visible = false
@@ -405,7 +403,6 @@ class ImpactPixelLayer extends Node2D:
 	func _init() -> void:
 		top_level = true
 		z_index = 20
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		set_process(false)
 
 	func add_burst(pos: Vector2, dir: Vector2, color: Color, is_big: bool) -> void:

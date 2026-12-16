@@ -30,7 +30,6 @@ z_index = 4
 position = Vector2(0, -8)
 
 [node name="MirrorSprite" type="Sprite2D" parent="."]
-texture_filter = 1
 z_index = -2
 z_as_relative = false
 position = Vector2(0, 44)
@@ -40,21 +39,18 @@ region_enabled = true
 region_rect = Rect2(0, 0, 64, 64)
 
 [node name="CloakSprite" type="Sprite2D" parent="."]
-texture_filter = 1
 z_index = 5
 position = Vector2(0, -8)
 region_enabled = true
 region_rect = Rect2(0, 0, 64, 64)
 
 [node name="LanternSprite" type="Sprite2D" parent="."]
-texture_filter = 1
 z_index = 6
 position = Vector2(0, -8)
 region_enabled = true
 region_rect = Rect2(0, 0, 64, 64)
 
 [node name="WeaponSprite" type="Sprite2D" parent="."]
-texture_filter = 1
 z_index = 7
 position = Vector2(0, -8)
 region_enabled = true
