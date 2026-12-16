@@ -5,9 +5,9 @@ extends SceneTree
 ## 각 묶음(1차·D1·7-2·7-3·7-4·묶음 V·묶음 W·맵 2단계·C) 병합 후 아래 기준값을 낮춥니다.
 ## 4번("없는 파일을 부르는 곳 0")과 5번(원본 보호)은 항상 0 / 일치를 강제합니다.
 
-# 12/16 지시서 초안 기준(91/68/158) 및 실제 9160740 기준값(코드 매치 115건[104줄] / NEAREST 68 / 파일 158)
-const MAX_DOT_CODE_REFS: int = 115
-const MAX_NEAREST_FILTERS: int = 68
+# 12/16 1차(2206571: K1·K4·K6 + U2·U3·U4) 병합 후 실측 기준값으로 잠금 (90건[84줄] / NEAREST 0줄 / 파일 158개)
+const MAX_DOT_CODE_REFS: int = 90
+const MAX_NEAREST_FILTERS: int = 0
 const MAX_DOT_ASSET_FILES: int = 158
 
 # U1a 병합 전에는 17, U1a 병합 후 0으로 낮춤

@@ -139,7 +139,7 @@ func _run_suite() -> void:
 		var slash := slash_scene.instantiate() as Node2D
 		host.add_child(slash)
 		slash.call("setup", Vector2(100, 100), Vector2.RIGHT, 1.25, Color("9EF5F8"))
-		_check(is_equal_approx(slash.scale.x, 0.72 * 1.25), "SlashEffect applies Long Wave 1.25x scale")
+		_check(is_equal_approx(slash.scale.x, 1.25), "SlashEffect applies Long Wave 1.25x ink-cel scale")
 		slash.call("spawn_impact_burst", Vector2(120, 100), Color("9EF5F8"))
 		slash.queue_free()
 

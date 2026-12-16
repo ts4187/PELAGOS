@@ -222,9 +222,8 @@ func _test_silksong_bench_weapon_swap() -> void:
 	await process_frame
 
 	var player := room.get_node_or_null("Player")
-	var weapon_spr := player.get_node_or_null("WeaponSprite") as Sprite2D
 	var bench_menu := room.get_node_or_null("BenchMenu")
-	_check(player != null and weapon_spr != null and bench_menu != null, "z00_01 instantiates Player, WeaponSprite, and Silksong BenchMenu")
+	_check(player != null and bench_menu != null, "z00_01 instantiates Player and Silksong BenchMenu")
 
 	# Mid-combat swap MUST be blocked outside bench
 	var blocked := bool(player.call("try_mid_combat_weapon_swap", 1))
@@ -237,10 +236,12 @@ func _test_silksong_bench_weapon_swap() -> void:
 	_check(bool(gs.get("is_at_bench")) and int(gs.get("hp")) == int(gs.get("max_hp")) and is_equal_approx(float(gs.get("energy")), float(gs.get("max_energy"))), "BenchMenu rest restores full HP & Resonance gauge")
 
 	var swap_dagger := bool(bench_menu.call("select_weapon_by_id", "dagger"))
-	_check(swap_dagger and str(gs.get("equipped_weapon")) == "dagger" and int(weapon_spr.region_rect.position.y) == 64, "BenchMenu swaps to dagger and updates right-hand Blender weapon sprite row=1 (y=64)")
+	var dagger_def: Dictionary = player.call("get_weapon_def")
+	_check(swap_dagger and str(gs.get("equipped_weapon")) == "dagger" and str(dagger_def.get("id", "")) == "dagger" and is_equal_approx(float(player.call("get_melee_damage")), 10.0), "BenchMenu swaps to dagger and updates equipped_weapon + player stats")
 
 	var swap_gs := bool(bench_menu.call("select_weapon_by_id", "greatsword"))
-	_check(swap_gs and str(gs.get("equipped_weapon")) == "greatsword" and int(weapon_spr.region_rect.position.y) == 128, "BenchMenu swaps to greatsword and updates right-hand Blender weapon sprite row=2 (y=128)")
+	var gs_def: Dictionary = player.call("get_weapon_def")
+	_check(swap_gs and str(gs.get("equipped_weapon")) == "greatsword" and str(gs_def.get("id", "")) == "greatsword" and float(player.call("get_melee_reach_multiplier")) > 1.2, "BenchMenu swaps to greatsword and updates equipped_weapon + reach multiplier")
 
 	var swap_locked := bool(bench_menu.call("select_weapon_by_id", "hammer"))
 	_check(not swap_locked and str(gs.get("equipped_weapon")) == "greatsword", "BenchMenu rejects locked weapon hammer")

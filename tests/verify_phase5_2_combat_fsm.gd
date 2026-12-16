@@ -94,12 +94,12 @@ func _test_nautilarch_boss_sheet_and_fsm() -> void:
 	_check(spr != null and spr.scale == Vector2.ONE and filter_ok, "WaveBoss maintains scale=(1,1) and valid texture filter")
 	_check(mirror != null and mirror.region_enabled and mirror.region_rect.size == Vector2(256, 256), "WaveBoss mirror uses synced 256x256 region")
 
-	# Row 0 Idle & integer-snapped hydro float bob (±3px, 2.2s period — Phase 5-2c)
+	# Row 0 Idle & smooth ink-cel hydro float bob (±3px, 2.2s period — Phase 7-6 K6)
 	boss._physics_process(0.1)
 	var idle_y := spr.position.y
 	boss._physics_process(0.37)
 	_check(boss.call("get_current_anim_row") == 0, "WaveBoss idle uses Row 0")
-	_check(is_equal_approx(idle_y, roundf(idle_y)) and is_equal_approx(spr.position.y, roundf(spr.position.y)) and spr.position.y >= -13.0 and spr.position.y <= -7.0, "WaveBoss idle hydro float bob snaps to integer pixels within [-13, -7]")
+	_check(spr.position.y >= -13.0 and spr.position.y <= -7.0 and not is_equal_approx(idle_y, spr.position.y), "WaveBoss idle hydro float bob moves smoothly within [-13, -7]")
 
 	# Row 1 Telegraph + 0% Hitstun + White Flash Shader
 	boss._telegraph_kind = "lane"

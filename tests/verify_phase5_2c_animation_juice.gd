@@ -65,7 +65,8 @@ func _test_animation_juice_restoration() -> void:
 		)
 
 	var bob := j.sample_float_bob(0.55, 3.0, 2.2)
-	_check(is_equal_approx(bob, roundf(bob)) and absf(bob) <= 3.0, "AnimationJuice.sample_float_bob rounds to integer pixels (bob=%s)" % str(bob))
+	var bob_mid := j.sample_float_bob(0.20, 3.0, 2.2)
+	_check(absf(bob) <= 3.0 and absf(bob_mid) <= 3.0 and not is_zero_approx(bob_mid), "AnimationJuice.sample_float_bob moves smoothly within +/-3px (bob=%s, mid=%s)" % [str(bob), str(bob_mid)])
 
 
 func _test_boss_6_living_profiles() -> void:
@@ -74,7 +75,7 @@ func _test_boss_6_living_profiles() -> void:
 		_check(is_equal_approx(float(prof.get("flash_duration", 0.0)), 0.09), "Boss profile %s enforces 0.09s 1-pass white_flash" % bid)
 		_check(is_equal_approx(float(prof.get("recoil_px", 0.0)), 2.0), "Boss profile %s enforces 2.0px visual recoil" % bid)
 	var pel := AnimationJuice.compute_boss_living_state("pelagia", 0.65, "idle", -1.0)
-	_check(absf(float(pel["offset_y"])) <= 5.0 and is_equal_approx(float(pel["offset_y"]), roundf(float(pel["offset_y"]))), "Pelagia living motion uses integer-snapped +/-5px sine float")
+	_check(absf(float(pel["offset_y"])) <= 5.0 and not is_zero_approx(float(pel["offset_y"])), "Pelagia living motion uses smooth +/-5px sine float")
 	var ork := AnimationJuice.compute_boss_living_state("orkanos", 0.85, "idle", -1.0)
 	_check(absf(float(ork["rotation"])) <= deg_to_rad(2.6), "Orkanos living motion computes smooth +/-2.5 deg pitch roll")
 
@@ -166,9 +167,9 @@ func _test_nautilarch_living_motion_and_zero_stagger() -> void:
 		room.queue_free()
 		return
 
-	# Idle hydro-pressure bob (±3px integer)
+	# Idle hydro-pressure bob (±3px smooth ink-cel float)
 	boss._physics_process(0.55)
-	_check(is_equal_approx(spr.position.y, roundf(spr.position.y)) and absf(spr.position.y - (-10.0)) <= 3.0, "Nautilarch idle hydro bob stays integer-snapped within +/-3px")
+	_check(absf(spr.position.y - (-10.0)) <= 3.0, "Nautilarch idle hydro bob stays smoothly within +/-3px")
 
 	# Damage during telegraph -> 0% stagger + 0.09s white_flash + visual recoil
 	boss._telegraph_kind = "lane"
