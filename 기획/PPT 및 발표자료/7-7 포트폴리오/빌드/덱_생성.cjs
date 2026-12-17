@@ -15,7 +15,7 @@ const PPTX_OUT = process.env.PPTX_OUT || path.join(ROOT, 'PELAGOS_게임기획_�
 
 // ── 디자인 상수 (DESIGN_SYSTEM.md와 같다) ─────────────────────────
 const C = {
-  paper: 'F2EEE5', ink: '15191E', sub: '4F565D', faint: 'CEC6B6', win: '1C2024',
+  paper: 'F2EEE5', ink: '15191E', sub: '4F565D', faint: 'CEC6B6', win: '1C2024', stage: '20262C', // stage: 누끼 인물 뒤 먹색 바탕
   ivory: 'EEEAE0', ivorySub: 'B9B3A6', hi: 'E7E2D6',
   why: 'E4DED1', whyLine: 'BDB4A3', // '왜' 장(보충 설명) 바탕과 선
   a1: '9A6A0E', a2: '137A6E', a3: 'B8392C', a4: 'A8501E', a5: '5E4FA0',
@@ -160,13 +160,18 @@ function transition(o) {
     text(x + 10, y + 12, '-420m', { f: 'M', s: 20, c: o.ac, w: 140, lh: 120 });
   }
 }
-// 누끼 인물을 종이 위에 바로 세운다 (상자 안에 비율 유지, 가로 가운데, 발끝은 상자 아래에 맞춘다)
+// 누끼 인물 뒤에 먹색 바탕을 깔고, 보스 그림과 같은 얇은 액자를 두른다 (가로 가운데, 발끝은 아래에 맞춘다)
 function figure(file, bx, by, bw, bh, cap) {
-  const d = dims(file);
-  const s = Math.min(bw / d.w, bh / d.h);
-  const w = Math.round(d.w * s), h = Math.round(d.h * s);
+  const m = Math.min(bw, bh), g = m >= 300 ? 10 : m >= 150 ? 5 : m >= 60 ? 3 : 0, pad = g + (m >= 300 ? 26 : m >= 150 ? 10 : 3);
+  if (g) rect(bx, by, bw, bh, null, { s: C.ink, sw: 1.5 });
+  rect(bx + g, by + g, bw - 2 * g, bh - 2 * g, C.stage);
+  stand(file, bx + pad, by + pad, bw - 2 * pad, bh - 2 * pad);
+  if (cap) text(bx, by + bh + 14, cap, { s: 20, c: C.sub, w: bw, lh: 120 });
+}
+// 바탕 없이 인물만 세운다
+function stand(file, bx, by, bw, bh) {
+  const d = dims(file), s = Math.min(bw / d.w, bh / d.h), w = Math.round(d.w * s), h = Math.round(d.h * s);
   E.push({ k: 'i', file, x: Math.round(bx + (bw - w) / 2), y: by + bh - h, w, h });
-  if (cap) text(bx, by + bh + 24, cap, { s: 20, c: C.sub, w: bw, lh: 120, al: 'c' });
 }
 // 어두운 창 + 인물 그림 (인물 PNG는 어두운 바탕에만 둔다)
 function darkWindow(x, y, w, h, file, pad = 60, cap) {
@@ -368,7 +373,7 @@ add('세레나 오르페', () => {
   ];
   P.forEach(([f, n, sp, v], i) => {
     const x = 240 + i * 814;
-    figure(f, x, 236, 770, 400);
+    figure(f, x, 226, 770, 420);
     text(x, 660, n, { f: 'GB', s: 46, w: 300, lh: 120 });
     text(x + 200, 676, sp, { f: 'M', s: 22, c: C.a1, w: 500, lh: 120 });
     miniRows(x, 736, 770, v);
@@ -446,7 +451,7 @@ add('코넬 카일', () => {
   ];
   P.forEach(([f, n, sp, v], i) => {
     const x = 240 + i * 814;
-    figure(f, x, 236, 770, 400);
+    figure(f, x, 226, 770, 420);
     text(x, 660, n, { f: 'GB', s: 46, w: 300, lh: 120 });
     text(x + 160, 676, sp, { f: 'M', s: 22, c: C.a2, w: 560, lh: 120 });
     miniRows(x, 736, 770, v);
@@ -507,7 +512,7 @@ add('노틸라크', () => {
     ['만나는 곳', '-150m 균열된 유리 회랑'],
     ['남기는 것', '조류 대시. 막혀 있던 길이 열린다'],
   ], C.a2, 860);
-  figure('cut_nautilarch_f1.png', 1224, 190, 600, 700, '도판 14 · 노틸라크 (보스 시트 첫 프레임)');
+  figure('cut_nautilarch_f1.png', 1224, 150, 600, 740, '도판 14 · 노틸라크 (보스 시트 첫 프레임)');
   intent('보스를 쓰러뜨릴 적보다\n구해야 할 피해자로 설계했다.', C.a2, 240, 860);
   foot('-150m · 14');
 });
@@ -579,7 +584,7 @@ add('온실 배치', () => {
 // 17 코랄리아
 add('코랄리아', () => {
   gauge('-350m', C.a3);
-  figure('cut_coralia.png', 240, 120, 600, 770, '도판 17 · 코랄리아 (7-4 2.0 원안 · 아트 누끼)');
+  figure('cut_coralia.png', 240, 150, 600, 740, '도판 17 · 코랄리아 (7-4 2.0 원안 · 아트 누끼)');
   text(920, 100, '③ 라이벌 · 등장', { f: 'M', s: 22, c: C.a3, w: 900, lh: 120 });
   text(920, 140, '코랄리아', { f: 'GB', s: 80, w: 900, lh: 120 });
   text(920, 252, '끝까지 맞서는 라이벌.\n목적은 고래를 편히 죽게 하는 것', { f: 'GB', s: 34, c: C.sub, w: 900, lh: 140 });
@@ -738,7 +743,7 @@ add('전환 -580m', () => transition({ far: 'banner_580_forge_cathedral.jpg', st
 // 24 브론
 add('브론', () => {
   gauge('-580m', C.a4);
-  figure('cut_bron.png', 240, 170, 600, 720, '도판 24 · 브론 (7-4 2.0 원안을 아트가 다시 그림)');
+  figure('cut_bron.png', 240, 150, 600, 740, '도판 24 · 브론 (7-4 2.0 원안을 아트가 다시 그림)');
   text(920, 100, '⑤ 열수 단조소 · 등장', { f: 'M', s: 22, c: C.a4, w: 900, lh: 120 });
   text(920, 140, '브론', { f: 'GB', s: 80, w: 900, lh: 120 });
   text(920, 252, '사슬을 만든 대장장이가\n이번엔 사슬을 끊을 도끼를 건넨다', { f: 'GB', s: 34, c: C.sub, w: 900, lh: 140 });
@@ -989,9 +994,9 @@ add('인물 관계도', () => {
   oval(O.x, cy, O.r, C.win);
   E.push({ k: 'i', file: 'th_boss_orcanos.jpg', x: O.x - 50, y: cy - 80, w: 100, h: 100, round: true });
   text(O.x - O.r, cy + 28, '오르카노스', { f: 'M', s: 25, c: C.ivory, w: O.r * 2, al: 'c', lh: 130 });
-  oval(Z.x, cy, Z.r, C.paper, { s: C.ink, sw: 2 });
-  figure('th_cut_pilgrim.png', Z.x - 45, cy - 66, 90, 82);
-  text(Z.x - Z.r, cy + 20, '제0호', { f: 'M', s: 25, w: Z.r * 2, al: 'c', lh: 130 });
+  oval(Z.x, cy, Z.r, C.stage, { s: C.a4, sw: 4 });
+  stand('th_cut_pilgrim.png', Z.x - 45, cy - 66, 90, 82);
+  text(Z.x - Z.r, cy + 20, '제0호', { f: 'M', s: 25, c: C.ivory, w: Z.r * 2, al: 'c', lh: 130 });
   // 위·아래 가운데: 두 원에 모두 이어지는 두 사람 (왼쪽 반은 300년 전, 오른쪽 반은 지금)
   const bridge = (y, up, f, name, past, now, nw) => {
     // 그림(48) + 10px + 이름을 한 덩어리로 가운데(1010)에 놓고, 덩어리 양옆 24px만 비운다
@@ -1025,7 +1030,7 @@ add('13인', () => {
     const r = i < 7 ? 0 : 1, c = r ? i - 7 : i;
     const x = 240 + c * 226, y = 270 + r * 318, s = 200;
     // 이 크기에서는 작은 사본(th_*)으로 충분하다. 큰 그림을 두 번 넣지 않아 파일이 가벼워진다
-    if (f.startsWith('cut_')) figure('th_' + f, x, y + 6, s, s - 6); else framed('th_' + f, x, y, s);
+    if (f.startsWith('cut_')) figure('th_' + f, x, y, s, s); else framed('th_' + f, x, y, s);
     const ny = text(x, y + s + 10, n, { f: 'M', s: 22, w: s + 20, lh: 125 });
     text(x, ny + 2, sp, { s: 18, c: C.sub, w: s + 20, lh: 125 });
   });
