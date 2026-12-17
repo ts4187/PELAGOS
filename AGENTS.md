@@ -41,6 +41,10 @@
      - 공용 런타임 코어: `scripts/core/`
      - 영구 보존 원본: `data/story/season1_ko.json` *(지시 여부와 무관하게 영구 무수정)*
    - 작업 중 담당 범위 밖 파일이나 공용 파일 수정이 불가피한 경우, 직접 수정하지 말고 변경 사유·대상 파일·영향 범위를 사용자에게 먼저 보고해 승인을 받습니다.
+7. **게임 개발 스킬 사용 규칙 (전 파트 공통)**
+   - 게임 개발 작업(전투·맵·UI·아트·연출·사운드·검수·문서·출시)을 할 때는 먼저 `.agents/skills/router/SKILL.md`(`router` 스킬)를 읽고, 라우터가 가리키는 스킬을 따릅니다.
+   - 스킬 목록에 `router`가 자동으로 보이지 않는 채팅(예: 클로드)도 위 파일을 직접 열어 읽습니다.
+   - 라우터가 설치되지 않은 스킬(`game-loop`, `prototype-fast`, `game-jam`, `itch-publish` 등)을 가리키면, 설치된 가장 가까운 스킬을 씁니다.
 
 ---
 
@@ -151,7 +155,7 @@
 - P0 후처리기(`process`) & 품질 검증기(`check`): `tools/p0_pixel_gate.py` (`tools/requirements.txt`, `Pillow` 단일 의존성)
 - Blender MCP 예시 설정(`uvx blender-mcp`): `tools/mcp_config.example.json` *(실제 로컬 설정은 `.mcp_local.json` 사용, 커밋 금지)*
 - Godot MCP 활용(`godot-forge`, 개발·검수·기획 로컬 환경): 60씬·55스크립트 정적 감사(`godot_analyze_scene`/`godot_analyze_script`), LSP 진단, 라이브 실행 및 디버거 에러 캡처 선행 검증 *(로컬 MCP 설정은 `~/.gemini/config/mcp_config.json` 사용, 절대 경로 커밋 금지)*
-- 추가 MCP · 플러그인 · 53종 스킬 표준 (`.agents/skills/` 커밋 완료):
+- 추가 MCP · 플러그인 · 57종 스킬 표준 (`.agents/skills/` 커밋 완료):
   - **무료 픽셀 VFX:** `pixelfx` (MIT, Node 18+) → `tools/p0_pixel_gate.py process` 후처리(`semi=0`, `≤ 16색`)로 P0 하드 픽셀 시트 제작
   - **카메라·레벨 품질 게이트:** `camera-systems` (프레임 독립 지수 스무딩·데드존·룩어헤드·`reset_smoothing`), `level-design` (`measure_jump` 실측·`goal_reachable` BFS 소프트락 0건 검증)
   - **UI 시안 & 컨텍스트 최적화:** `stitch` MCP (UI/HUD/맵 프로토타이핑), `context-mode` (`ctx_search`/`ctx_execute`), `chrome-devtools-plugin` (WebGL 로딩/메모리 감사). *(유료 크레딧 기반 `meshy` 및 타 엔진용 `unity` 플러그인은 PELAGOS 미사용)*
