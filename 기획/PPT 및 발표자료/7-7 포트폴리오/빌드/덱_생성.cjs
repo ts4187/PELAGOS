@@ -251,7 +251,7 @@ add('목차', () => {
   part(240, 236, 430, '게임 소개', '부 소개', '악당 없음');
   [['한 줄 소개', '장르 · 엔진 · 출시 목표', '한 줄 소개'], ['핵심 재미', '탐험 · 전투 · 선택', '핵심 재미'], ['프롤로그', '300년 전에 벌어진 일', '프롤로그'], ['악당 없는 이야기', '', '악당 없음']]
     .forEach(([k, v, n], i) => item(240, 304 + i * 76, 430, k, v, one(n)));
-  part(240, 588, 430, '게임 규모', '부 규모', '인물 관계도');
+  part(240, 588, 430, '게임 규모', '부 규모', '관계 지금');
   [['방 32개', '규모 방'], ['보스 6 + 히든 1', '규모 보스'], ['이동 능력 4종', '규모 이동'], ['무기 5종', '규모 무기'], ['엔딩 3갈래', '규모 엔딩'], ['등장인물 13명', '규모 인물'], ['인물 관계도', '인물 관계도']]
     .forEach(([k, n], i) => item(240, 654 + i * 46, 430, k, '', one(n)));
 
@@ -507,66 +507,68 @@ add('규모 인물', () => {
 
 add('인물 관계도', () => {
   gauge(null, C.a1);
-  head('게임 규모 · 인물 관계', '모두가 같은 고래에 빚을 졌다', C.a1);
-  // 선은 가로·세로로만 긋는다. 줄마다 짧은 가지 → 기둥선 → 원 순서로 모인다.
-  const cy = 532, O = { x: 820, r: 96 }, Z = { x: 1200, r: 80 };
-  // 이름 옆 작은 인물 그림: 누끼는 종이 위에 바로, 배경까지 그린 보스 그림과 상징 문양은 얇은 테두리 액자로
-  // 이 장에서만 쓰는 작은 사본(th_*)을 넣어 파일 크기를 줄인다
-  const thumb = (f, x, y, s) => (f.startsWith('cut_') ? figure('th_' + f, x, y, s, s) : framed('th_' + f, x, y, s));
-  text(240, 252, '300년 전에 진 빚', { f: 'M', s: 20, c: C.sub, w: 400, lh: 130 });
-  text(1424, 252, '지금 갚는 것', { f: 'M', s: 20, c: C.a1, w: 400, lh: 130 });
-  // 왼쪽: 300년 전 (먹 선)
-  const L = [['boss_aurel.jpg', '아우렐', '사슬로 묶고\n노래를 셋으로 찢음'], ['cut_bron.png', '브론', '강요받아 사슬을 만듦'], ['boss_pelagia.jpg', '펠라기아', '배신을 알면서\n자장가 봉인을 받아들임'], ['boss_nerea.jpg', '네레아', '결박에 반대,\n만가를 스스로 잠금'], ['cut_serena.png', '세레나', '배신을 기록하고 침묵']];
-  const lx = 640;
-  L.forEach(([f, n, v], i) => {
-    const y = 300 + i * 108, m = y + 16;
-    thumb(f, 240, y - 4, 88);
-    text(346, y, n, { f: 'M', s: 25, w: 230, lh: 130 });
-    text(346, y + 38, v, { s: 19, c: C.sub, w: 230, lh: 130 });
-    line(584, m, lx, m, C.ink, 1.5);
-  });
-  line(lx, 316, lx, 748, C.ink, 1.5);
-  line(lx, cy, O.x - O.r, cy, C.ink, 1.5);
-  // 오른쪽: 지금 (포인트색 선)
-  const R = [['cut_orphe.png', '오르페', '작살 세검을 건넴 · 카일과 화해'], ['cut_cornel.png', '코넬', '지도를 건넴'], ['cut_bron.png', '브론', '수압 도끼를 건넴'], ['boss_nerea.jpg', '네레아', '고래 음파 · 망치를 건넴'], ['cut_serena.png', '세레나', '제4화음을 알아봄 · 진엔딩 안내'], ['emblem_chorus.png', '침묵의 합창', '같은 잠수부대의 동료들'], ['emblem_17.png', '제17호', '같은 잠수부대의 옛 전우']];
-  const rx = 1344;
-  R.forEach(([f, n, v], i) => {
-    const y = 300 + i * 72, m = y + 16;
-    thumb(f, 1418, y - 2, 62);
-    text(1496, y - 4, n, { f: 'M', s: 24, w: 328, lh: 125 });
-    text(1496, y + 28, v, { s: 19, c: C.sub, w: 324, lh: 130 });
-    line(rx, m, 1404, m, C.a1, 2);
-  });
-  line(rx, 316, rx, 748, C.a1, 2); // 일곱 줄: 316~748
-  line(Z.x + Z.r, cy, rx, cy, C.a1, 2);
-  // 가운데: 고래 → 제0호
-  line(O.x + O.r, cy, Z.x - Z.r, cy, C.ink, 1.5);
-  text(O.x + O.r, cy - 40, '제4화음(첫 숨결)을 줌', { s: 18, c: C.sub, w: Z.x - Z.r - O.x - O.r, al: 'c', lh: 130 });
-  // 두 원 안: 위에 그림, 아래에 이름 (오르카노스는 둥글게 자른 보스 그림, 제0호는 누끼)
-  oval(O.x, cy, O.r, C.win);
-  E.push({ k: 'i', file: 'th_boss_orcanos.jpg', x: O.x - 50, y: cy - 80, w: 100, h: 100, round: true });
-  text(O.x - O.r, cy + 28, '오르카노스', { f: 'M', s: 25, c: C.ivory, w: O.r * 2, al: 'c', lh: 130 });
-  oval(Z.x, cy, Z.r, C.stage, { s: C.a1, sw: 4 });
-  stand('th_cut_pilgrim.png', Z.x - 45, cy - 66, 90, 82);
-  text(Z.x - Z.r, cy + 20, '제0호', { f: 'M', s: 25, c: C.ivory, w: Z.r * 2, al: 'c', lh: 130 });
-  // 위·아래 가운데: 두 원에 모두 이어지는 두 사람 (왼쪽 반은 300년 전, 오른쪽 반은 지금)
-  const bridge = (y, up, f, name, past, now, nw) => {
-    // 그림(48) + 10px + 이름을 한 덩어리로 가운데(1010)에 놓고, 덩어리 양옆 24px만 비운다
-    const g = 58 + nw, half = g / 2 + 24, gx = 1010 - g / 2;
-    const oy = up ? cy - O.r : cy + O.r, zy = up ? cy - Z.r : cy + Z.r;
-    line(O.x, oy, O.x, y, C.ink, 1.5);
-    // 이름 양옆 24px만 비우고 선을 잇는다
-    line(O.x, y, 1010 - half, y, C.ink, 1.5);
-    line(1010 + half, y, Z.x, y, C.a1, 2);
-    line(Z.x, y, Z.x, zy, C.a1, 2);
-    figure('th_' + f, gx, y - 24, 48, 48);
-    text(gx + 58, y - 16, name, { f: 'M', s: 25, w: nw + 20, lh: 130 });
-    text(O.x, y + 26, past, { s: 19, c: C.sub, w: Z.x - O.x, al: 'c', lh: 135 });
-    text(O.x, y + 52, now, { s: 19, c: C.a1, w: Z.x - O.x, al: 'c', lh: 135 });
+  head('게임 규모 · 인물 관계 ① 300년 전부터', '누가 누구와 어떤 사이인지, 선 위에 적었다', C.a1);
+  const N = {
+    bron: ['cut_bron.png', '브론', 310, 300], pel: ['boss_pelagia.jpg', '펠라기아', 640, 300], kyle: ['cut_kyle.png', '카일', 1070, 300], orphe: ['cut_orphe.png', '오르페', 1500, 300],
+    aur: ['boss_aurel.jpg', '아우렐', 640, 530], orc: ['boss_orcanos.jpg', '오르카노스', 1070, 530], zero: ['cut_pilgrim.png', '제0호', 1500, 530],
+    ner: ['boss_nerea.jpg', '네레아', 310, 750], ser: ['cut_serena.png', '세레나', 640, 750], cor: ['cut_coralia.png', '코랄리아', 1070, 750], cho: ['emblem_chorus.png', '침묵의 합창', 1370, 750], s17: ['emblem_17.png', '제17호', 1730, 750],
   };
-  bridge(316, true, 'cut_kyle.png', '카일', '스승 펠라기아의 밸브를 잠금', '고백하고 오르페와 화해', 52);
-  bridge(748, false, 'cut_coralia.png', '코랄리아', '고래가 고통 속에서 떼어 낸 면역체', '두 번 맞서고 공명 음차를 건넴', 102);
-  intent('모든 관계가 고래 한 마리로 모인다. 300년 전의 빚을 지금 무엇으로 갚는지가 이야기의 뼈대다.', C.a1);
+  const E2 = [['aur', 'bron', '사슬을 만들게 했다'], ['aur', 'ner', '결박에 반대했다'], ['aur', 'pel', '봉인을 맡겼다'], ['aur', 'ser', '배신을 기록했다'], ['aur', 'orc', '사슬로 묶었다'],
+    ['pel', 'kyle', '스승과 제자'], ['kyle', 'orphe', '화해하는 사이'], ['kyle', 'zero', '같은 동족'], ['orc', 'zero', '제4화음을 줬다'],
+    ['orc', 'cor', '몸에서 난 면역체'], ['orc', 'cho', '원념이 엉겼다'], ['zero', 'cho', '같은 부대 동료'], ['zero', 's17', '옛 전우']];
+  // 인물 상자(그림 104 + 이름) 바깥에서 선을 시작하고 끝낸다
+  const edge = (a, dx, dy) => { const tx = dx ? 64 / Math.abs(dx) : 9, ty = dy ? (dy > 0 ? 94 : 62) / Math.abs(dy) : 9, t = Math.min(tx, ty); return [a[2] + dx * t, a[3] + dy * t]; };
+  const labels = [];
+  E2.forEach(([u, v, t]) => {
+    const a = N[u], b = N[v], dx = b[2] - a[2], dy = b[3] - a[3];
+    const [x1, y1] = edge(a, dx, dy), [x2, y2] = edge(b, -dx, -dy);
+    const key = u === 'pel';
+    line(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), key ? C.a3 : C.ink, key ? 3 : 1.5);
+    labels.push([Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2), t, key]);
+  });
+  Object.values(N).forEach(([f, n, x, y]) => {
+    const g = 'th_' + f;
+    if (f.startsWith('cut_')) figure(g, x - 52, y - 52, 104, 104); else framed(g, x - 52, y - 52, 104);
+    text(x - 90, y + 58, n, { f: 'M', s: 22, w: 180, al: 'c', lh: 130 });
+  });
+  labels.forEach(([x, y, t, key]) => {
+    const w = t.length * 18 + 22;
+    rect(x - w / 2, y - 17, w, 34, C.paper);
+    text(x - w / 2 - 10, y - 13, t, { f: 'M', s: 20, c: key ? C.a3 : C.a1, w: w + 20, al: 'c', lh: 130 });
+  });
+  intent('카일이 펠라기아 앞에서 무너지는 까닭은 스승과 제자이기 때문이다. 관계를 알고 싸우면 보스전이 다르게 읽힌다.', C.a1);
+  foot('게임 규모 · 0');
+});
+
+add('관계 지금', () => {
+  gauge(null, C.a1);
+  head('게임 규모 · 인물 관계 ② 지금', '제0호를 가운데 두고, 다섯은 돕고 일곱은 맞선다', C.a1);
+  text(240, 222, '돕는 사람', { f: 'M', s: 24, c: C.a1, w: 300, lh: 130 });
+  text(1524, 222, '맞서는 보스', { f: 'M', s: 24, c: C.a3, w: 300, al: 'r', lh: 130 });
+  const cx = 1032, cy = 570, LX = 800, RX = 1264;
+  const L = [['cut_orphe.png', '오르페', '작살 세검을 건넨다'], ['cut_cornel.png', '코넬', '지도를 판다'], ['cut_kyle.png', '카일', '같은 동족'], ['cut_bron.png', '브론', '수압 도끼를 건넨다'], ['cut_serena.png', '세레나', '제4화음을 알아본다']];
+  const R = [['cut_nautilarch_f1.png', '노틸라크', '첫 보스이자 첫 선생님'], ['cut_coralia.png', '코랄리아', '오해로 맞서는 라이벌'], ['boss_pelagia.jpg', '펠라기아', '싸워서 봉인 1을 푼다'], ['boss_aurel.jpg', '아우렐', '싸워서 봉인 2를 푼다'], ['boss_nerea.jpg', '네레아', '싸워서 봉인 3을 푼다'], ['emblem_17.png', '제17호', '옛 전우, 지금은 적'], ['boss_orcanos.jpg', '오르카노스', '마지막을 정할 고래']];
+  const ly = i => 310 + i * 130, ry = i => 296 + i * 91;
+  line(LX, ly(0), LX, ly(4), C.a1, 2); line(LX, cy, cx - 100, cy, C.a1, 2);
+  line(RX, ry(0), RX, ry(6), C.a3, 2); line(cx + 100, cy, RX, cy, C.a3, 2);
+  L.forEach(([f, n, v], i) => {
+    const y = ly(i);
+    figure('th_' + f, 240, y - 44, 88, 88);
+    text(344, y - 16, n, { f: 'M', s: 26, w: 150, lh: 130 });
+    line(496, y, LX, y, C.a1, 2);
+    text(500, y - 36, v, { s: 22, w: 290, al: 'c', lh: 130 });
+  });
+  R.forEach(([f, n, v], i) => {
+    const y = ry(i);
+    if (f.startsWith('cut_')) figure('th_' + f, 1750, y - 37, 74, 74); else framed('th_' + f, 1750, y - 37, 74);
+    text(1570, y - 16, n, { f: 'M', s: 25, w: 164, al: 'r', lh: 130 });
+    line(RX, y, 1568, y, C.a3, 2);
+    text(RX + 8, y - 36, v, { s: 22, w: 296, al: 'c', lh: 130 });
+  });
+  oval(cx, cy, 100, C.stage, { s: C.a1, sw: 4 });
+  stand('th_cut_pilgrim.png', cx - 55, cy - 80, 110, 100);
+  text(cx - 100, cy + 30, '제0호', { f: 'M', s: 28, c: C.ivory, w: 200, al: 'c', lh: 130 });
+  intent('도움을 준 사람과 싸울 보스를 좌우로 갈라, 누구에게 무엇을 받고 누구와 싸우는지 한눈에 보이게 했다.', C.a1);
   foot('게임 규모 · 0');
 });
 
