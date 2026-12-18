@@ -469,24 +469,37 @@ add('규모 엔딩', () => {
 });
 
 add('규모 인물', () => {
-  scaleHead('등장인물', '등장인물 13명. 종족으로 나누면 다섯 무리다');
-  const G = [
-    [240, 250, '골각족 4', [['cut_pilgrim.png', '제0호', '주인공'], ['th_cut_kyle.png', '카일', '기술자'], ['th_emblem_17.png', '제17호', '히든 보스'], ['th_boss_nerea.jpg', '네레아', '보스']]],
-    [1148, 250, '게 무리 2', [['th_cut_orphe.png', '오르페', '투구게'], ['th_cut_cornel.png', '코넬', '소라게']]],
-    [1624, 250, '고래 1', [['th_boss_orcanos.jpg', '오르카노스', '최종 보스']]],
-    [240, 576, '조개 · 고둥 무리 3', [['th_cut_nautilarch_f1.png', '노틸라크', '앵무조개'], ['th_cut_bron.png', '브론', '비늘발고둥'], ['th_cut_serena.png', '세레나', '클리오네']]],
-    [1148, 576, '산호 · 해파리 · 해면 3', [['th_cut_coralia.png', '코랄리아', '산호 폴립'], ['th_boss_pelagia.jpg', '펠라기아', '홍해파리'], ['th_boss_aurel.jpg', '아우렐', '유리해면']]],
+  scaleHead('등장인물', '등장인물 13명. 함께하는 여섯, 맞서는 보스 일곱');
+  // 윗줄은 함께하는 인물, 아랫줄은 적대하는 보스(붉은 테두리). 각 줄 안에서 종족 무리로 묶는다
+  const ALLY = [
+    ['골각족', [['cut_pilgrim.png', '제0호', '주인공'], ['th_cut_kyle.png', '카일', '기술자']]],
+    ['게 무리', [['th_cut_orphe.png', '오르페', '투구게'], ['th_cut_cornel.png', '코넬', '소라게']]],
+    ['조개 · 고둥 무리', [['th_cut_bron.png', '브론', '비늘발고둥'], ['th_cut_serena.png', '세레나', '클리오네']]],
   ];
-  G.forEach(([gx, gy, title, list]) => {
-    text(gx, gy, title, { f: 'M', s: 28, w: list.length * 216, lh: 130 });
-    list.forEach(([f, n, note], i) => {
-      const x = gx + i * 216;
-      tile(f, x, gy + 46, 200, 188);
-      text(x, gy + 240, n, { f: 'M', s: 26, w: 200, lh: 130 });
-      text(x, gy + 274, note, { s: 20, c: C.sub, w: 200, lh: 120 });
+  const BOSS = [
+    ['골각족 (보스)', [['th_emblem_17.png', '제17호', '히든 보스'], ['th_boss_nerea.jpg', '네레아', '장례사제']]],
+    ['조개 (보스)', [['th_cut_nautilarch_f1.png', '노틸라크', '앵무조개']]],
+    ['산호 · 해파리 · 해면 (보스)', [['th_cut_coralia.png', '코랄리아', '산호 폴립'], ['th_boss_pelagia.jpg', '펠라기아', '홍해파리'], ['th_boss_aurel.jpg', '아우렐', '유리해면']]],
+    ['고래 (보스)', [['th_boss_orcanos.jpg', '오르카노스', '최종 보스']]],
+  ];
+  const band = (groups, y, boss) => {
+    let x = 240;
+    groups.forEach(([title, list]) => {
+      text(x, y, title, { f: 'M', s: 26, c: boss ? C.a3 : C.ink, w: Math.max(200, list.length * 212 - 12), lh: 130 });
+      list.forEach(([f, n, note], i) => {
+        const tx = x + i * 212;
+        tile(f, tx, y + 40, 200, 188);
+        if (boss) rect(tx, y + 40, 200, 188, null, { s: C.a3, sw: 4 });
+        text(tx, y + 236, n, { f: 'M', s: 26, w: 200, lh: 130 });
+        text(tx, y + 270, note, { s: 20, c: C.sub, w: 200, lh: 120 });
+      });
+      x += list.length * 212 - 12 + 48;
     });
-  });
-  scaleFoot('모두 심해 생물이다. 4 + 2 + 1 + 3 + 3 = 13');
+  };
+  band(ALLY, 250, false);
+  line(240, 566, 1824, 566, C.a3, 2);
+  band(BOSS, 582, true);
+  scaleFoot('위는 함께하는 6명, 아래 붉은 테두리는 맞서는 보스 7명. 모두 심해 생물이다');
 });
 
 // 내려가는 길 (전체 지도)
