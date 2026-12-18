@@ -69,6 +69,9 @@ function img(file, bx, by, bw, bh, align = 'c') {
   return { x, y, w, h };
 }
 
+// 상자를 꽉 채우고 넘치는 가장자리는 잘라 낸다
+function cover(file, x, y, w, h) { E.push({ k: 'i', file, x, y, w, h, cover: true }); }
+
 // ── 공통 틀 ──────────────────────────────────────────────────
 // 왼쪽 수심선. cur가 null이면 '전체 조망'(모두 같은 옅은 회색).
 // -420m는 -350m의 하위 눈금이라, 축 오른쪽에만 짧게 긋고 이름도 한 칸 들여 쓴다.
@@ -222,21 +225,151 @@ add('표지', () => {
   foot('0m · 등대 항구에서 출발');
 });
 
-// 1 한 줄 소개
+// 1~6 게임 규모: 숫자 하나에 장 하나
+function scaleHead(num, unit, ux, msg) {
+  gauge(null, C.a1);
+  text(240, 40, '여는 장 · 게임 규모', { f: 'M', s: 22, c: C.a1, w: 400, lh: 120 });
+  text(240, 68, num, { f: 'GB', s: 116, w: ux + 60, lh: 116 });
+  text(240 + ux + 30, 132, unit, { f: 'M', s: 40, w: 260, lh: 120 });
+  text(720, 132, msg, { s: 32, w: 1104, al: 'r', lh: 130 });
+  line(240, 210, 1824, 210, C.ink, 2);
+}
+function scaleFoot(t) {
+  line(240, 976, 1824, 976, C.faint, 1);
+  text(240, 992, t, { s: 26, w: 1240, lh: 130 });
+  foot('여는 장 · 1');
+}
+// 아직 없는 그림의 자리
+function slot(x, y, w, h, label) {
+  [[x, y, x + w, y], [x, y + h, x + w, y + h], [x, y, x, y + h], [x + w, y, x + w, y + h]].forEach(p => line(...p, C.gauge, 1.5, true));
+  text(x, y + h / 2 - 34, label + '\n(새로 필요)', { s: 22, c: C.sub, w, al: 'c', lh: 150 });
+}
+// 먹색 바탕 위에 그림 한 장 (누끼는 발끝을 아래에, 배경 있는 그림은 가운데)
+function tile(file, x, y, w, h) {
+  rect(x, y, w, h, C.stage);
+  if (file.includes('cut_')) stand(file, x + 4, y + 4, w - 8, h - 4); else img(file, x + 3, y + 3, w - 6, h - 6);
+}
+
+add('규모 방', () => {
+  scaleHead('32', '방', 130, '항구에서 해구까지 일곱 구간을 내려간다');
+  const R = [['0m', '등대 항구', 2, 'z00_harbor_far_band.jpg'], ['-150m', '유리 회랑', 6, 'z01_corridor_far_band.jpg'], ['-350m', '발광 안개 온실', 4, 'banner_350_greenhouse.jpg'], ['-420m', '해파리 협곡', 4, 'banner_420_canyon.jpg'], ['-580m', '단조소 · 대성당', 8, 'banner_580_forge_cathedral.jpg'], ['-850m', '고래 낙하 영묘', 4, 'banner_850_mausoleum.jpg'], ['-1,200m', '침묵의 잠수 해구', 4, 'banner_1200_trench.jpg']];
+  R.forEach(([d, n, c, f], i) => {
+    const y = 236 + i * 104;
+    text(240, y + 28, d, { f: 'M', s: 28, w: 130, lh: 130 });
+    cover(f, 372, y, 500, 94);
+    text(896, y + 28, n, { s: 28, w: 300, lh: 130 });
+    for (let k = 0; k < c; k++) rect(1214 + k * 62, y + 22, 48, 50, C.ink);
+    text(1724, y + 20, String(c), { f: 'GB', s: 40, w: 100, al: 'r', lh: 130 });
+  });
+  scaleFoot('네모 하나가 방 하나. 2 + 6 + 4 + 4 + 8 + 4 + 4 = 32방');
+});
+
+add('규모 보스', () => {
+  scaleHead('6+1', '보스', 196, '내려가며 차례로 만나고, 마지막은 오르카노스');
+  const B = [['-150m', '노틸라크', 'th_cut_nautilarch_f1.png', '조류 대시'], ['-350m', '코랄리아', 'th_cut_coralia.png', '산호 쌍단검'], ['-420m', '펠라기아', 'th_boss_pelagia.jpg', '해파리 활공'], ['-580m', '아우렐', 'th_boss_aurel.jpg', '부력 도약'], ['-580m', '제17호', 'th_emblem_17.png', '히든 보스'], ['-850m', '네레아', 'th_boss_nerea.jpg', '고래 음파\n심해종 망치']];
+  B.forEach(([d, n, f, r], i) => {
+    const x = 240 + i * 186, y = 232 + i * 46;
+    text(x, y, d, { f: 'M', s: 24, c: C.sub, w: 174, lh: 130 });
+    tile(f, x, y + 40, 174, 320);
+    if (n === '제17호') [[x, y + 40, x + 174, y + 40], [x, y + 360, x + 174, y + 360], [x, y + 40, x, y + 360], [x + 174, y + 40, x + 174, y + 360]].forEach(p => line(...p, C.a1, 3, true));
+    text(x, y + 372, n, { f: 'M', s: 29, w: 180, lh: 130 });
+    text(x, y + 416, r, { s: 22, c: C.sub, w: 180, lh: 135 });
+  });
+  text(1370, 232, '-1,200m · 마지막', { f: 'M', s: 26, c: C.a1, w: 454, lh: 130 });
+  cover('boss_orcanos.jpg', 1370, 276, 454, 560);
+  text(1370, 852, '오르카노스', { f: 'M', s: 36, w: 454, lh: 130 });
+  text(1370, 904, '앞에서 코랄리아와 두 번째 대결', { s: 22, c: C.sub, w: 454, lh: 135 });
+  scaleFoot('정식 보스 6 + 숨은 보스 1. 아래 글은 이겨서 얻는 것');
+});
+
+add('규모 이동', () => {
+  scaleHead('4', '이동 능력', 66, '보스를 이기면 막혀 있던 길이 열린다');
+  const A = [['조류 대시', 'th_cut_nautilarch_f1.png', '노틸라크', '-150m'], ['해파리 활공', 'th_boss_pelagia.jpg', '펠라기아', '-420m'], ['부력 도약', 'th_boss_aurel.jpg', '아우렐', '-580m'], ['고래 음파', 'th_boss_nerea.jpg', '네레아', '-850m']];
+  A.forEach(([n, f, bn, d], i) => {
+    const x = 240 + i * 406, w = 366;
+    text(x, 236, `${i + 1}번째 열쇠 · ${d}`, { f: 'M', s: 28, c: C.sub, w, lh: 130 });
+    slot(x, 288, w, 430, n + ' 동작 그림');
+    text(x, 736, n, { f: 'GB', s: 44, w, lh: 130 });
+    line(x, 814, x + w, 814, C.faint, 1.5);
+    tile(f, x, 836, 112, 120);
+    text(x + 132, 856, '이 보스에게서', { s: 22, c: C.sub, w: 230, lh: 130 });
+    text(x + 132, 894, bn, { f: 'M', s: 30, w: 230, lh: 130 });
+    if (i < 3) text(x + w - 6, 476, '→', { s: 36, c: C.sub, w: 52, al: 'c', lh: 130 });
+  });
+  scaleFoot('순서가 곧 진행 순서다');
+});
+
+add('규모 무기', () => {
+  scaleHead('5', '무기', 70, '가벼운 무기는 자리를 잡고, 무거운 무기는 한 방');
+  const P = [['작살 세검', '조류 끌기', 'th_cut_orphe.png', '오르페가 줌'], ['산호 쌍단검', '가시꽃', 'th_cut_coralia.png', '코랄리아 1차전'], ['수압 도끼', '열수 균열', 'th_cut_bron.png', '브론이 줌'], ['선박 닻 대검', '닻 소용돌이', null, '숨은 제단'], ['심해종 망치', '메아리 종', 'th_boss_nerea.jpg', '네레아 보상']];
+  text(240, 232, '핵심 3', { f: 'M', s: 28, w: 300, lh: 130 });
+  text(1206, 232, '히든 2', { f: 'M', s: 28, c: C.a1, w: 300, lh: 130 });
+  line(1188, 236, 1188, 962, C.a1, 2);
+  P.forEach(([n, m, f, src], i) => {
+    const x = 240 + i * 314 + (i > 2 ? 24 : 0), w = 278;
+    slot(x, 288, w, 500, n);
+    text(x, 804, n, { f: 'M', s: 34, w, lh: 130 });
+    text(x, 852, '모으기 · ' + m, { s: 24, c: C.sub, w, lh: 130 });
+    if (f) tile(f, x, 892, 72, 74);
+    else { rect(x, 892, 72, 74, C.stage); text(x, 908, '?', { f: 'GB', s: 32, c: C.ivory, w: 72, al: 'c', lh: 130 }); }
+    text(x + 86, 914, src, { s: 22, w: 192, lh: 130 });
+  });
+  scaleFoot('핵심 3개를 먼저, 히든 2개를 오른쪽에. 무기는 벤치에서만 바꾼다');
+});
+
+add('규모 엔딩', () => {
+  scaleHead('3', '엔딩', 68, '심장 앞에서 고른다');
+  cover('boss_orcanos.jpg', 240, 248, 560, 708);
+  rect(240, 892, 560, 64, C.win);
+  text(264, 904, '고래의 심장 앞', { f: 'M', s: 32, c: C.ivory, w: 512, lh: 130 });
+  line(800, 600, 850, 600, C.ink, 3);
+  line(850, 364, 850, 836, C.ink, 3);
+  const Z = [['A', '영원한 온실', '조건 없음', '4만 명은 살고\n고래의 고통은 영원하다'], ['B', '정직한 겨울', '조건 없음', '온실은 꺼지고\n바다가 100년에 걸쳐 살아난다'], ['C', '새벽의 첫 숨결', '진실 각성 + 공명 음차', '늙은 고래가\n어린 고래에게 노래를 물려준다']];
+  Z.forEach(([k, n, c, d], i) => {
+    const y = 250 + i * 236, col = k === 'C' ? C.a5 : C.ink;
+    line(850, y + 114, 896, y + 114, col, 3);
+    slot(900, y, 380, 224, '엔딩 ' + k + ' 장면');
+    text(1310, y + 16, k, { f: 'GB', s: 76, c: col, w: 80, lh: 120 });
+    text(1400, y + 36, n, { f: 'M', s: 40, w: 424, lh: 130 });
+    text(1400, y + 98, c, { s: 24, c: col, w: 424, lh: 130 });
+    text(1400, y + 140, d, { s: 24, c: C.sub, w: 424, lh: 145 });
+  });
+  scaleFoot('정답 대신 무엇을 잃을지를 고른다');
+});
+
+add('규모 인물', () => {
+  scaleHead('13', '등장인물', 126, '모두 심해 생물이다');
+  text(240, 236, '길에서 만나는 다섯', { f: 'M', s: 28, w: 560, lh: 130 });
+  [['cut_serena', '세레나'], ['cut_orphe', '오르페'], ['cut_cornel', '코넬'], ['cut_kyle', '카일'], ['cut_bron', '브론']].forEach(([f, n], i) => {
+    const x = 240 + (i % 2) * 292, y = 290 + Math.floor(i / 2) * 224;
+    tile('th_' + f + '.png', x, y, 276, 176);
+    text(x, y + 180, n, { f: 'M', s: 26, w: 276, lh: 130 });
+  });
+  text(836, 236, '주인공', { f: 'M', s: 28, c: C.a1, w: 392, al: 'c', lh: 130 });
+  tile('cut_pilgrim.png', 836, 290, 392, 620);
+  text(836, 920, '제0호', { f: 'M', s: 36, w: 392, al: 'c', lh: 130 });
+  text(1256, 236, '맞서 싸우는 일곱', { f: 'M', s: 28, w: 560, lh: 130 });
+  [['th_cut_nautilarch_f1.png', '노틸라크'], ['th_cut_coralia.png', '코랄리아'], ['th_boss_pelagia.jpg', '펠라기아'], ['th_boss_aurel.jpg', '아우렐'], ['th_emblem_17.png', '제17호'], ['th_boss_nerea.jpg', '네레아']].forEach(([f, n], i) => {
+    const x = 1256 + (i % 3) * 192, y = 290 + Math.floor(i / 3) * 224;
+    tile(f, x, y, 184, 176);
+    text(x, y + 180, n, { f: 'M', s: 26, w: 184, lh: 130 });
+  });
+  cover('boss_orcanos.jpg', 1256, 738, 568, 180);
+  text(1256, 924, '오르카노스', { f: 'M', s: 26, w: 568, lh: 130 });
+  scaleFoot('주인공 1 + 만나는 인물 5 + 싸우는 상대 7 = 13');
+});
+
+// 7 한 줄 소개 (여섯 장의 정리)
 add('한 줄 소개', () => {
   gauge(null, C.a1);
   head('여는 장', '식어 가는 고래의 체온으로 사는 도시.\n그 고래의 마지막을 한 잠수부가 정한다', C.a1);
-  const items = [['32', '방', '등대 항구 + 5구역'], ['6+1', '보스', '히든 1 포함'], ['4', '이동 능력', '보스에게서 얻는다'], ['5', '무기', '핵심 3 + 히든 2'], ['3', '엔딩', '심장 앞에서 고른다'], ['13', '등장인물', '모두 심해 생물']];
-  items.forEach(([n, k, d], i) => {
-    const x = 240 + i * 264;
-    if (i) line(x - 24, 360, x - 24, 640, C.faint, 1);
-    text(x, 350, n, { f: 'GB', s: 110, w: 240, lh: 110 });
-    text(x, 492, k, { f: 'M', s: 28, w: 240, lh: 130 });
-    text(x, 536, d, { s: 22, c: C.sub, w: 236, lh: 140 });
+  [['장르', '심해 메트로배니아 + 탄막 보스전'], ['엔진', 'Godot 4.3+'], ['출시 목표', 'Steam (Windows, macOS, Steam Deck)']].forEach(([k, v], i) => {
+    const y = 340 + i * 180;
+    line(240, y, 1180, y, i ? C.faint : C.ink, 1.5);
+    text(240, y + 40, k, { s: 24, c: C.sub, w: 200, lh: 130 });
+    text(240, y + 88, v, { f: 'GB', s: 42, w: 940, lh: 130 });
   });
-  line(240, 700, 1824, 700, C.ink, 1.5);
-  row(724, [[240, 200, '장르', { c: C.sub, s: 22 }], [440, 560, '심해 메트로배니아 + 탄막 보스전'], [1040, 160, '엔진', { c: C.sub, s: 22 }], [1200, 600, 'Godot 4.3+']]);
-  row(778, [[240, 200, '출시 목표', { c: C.sub, s: 22 }], [440, 900, 'Steam (Windows, macOS, Steam Deck)']]);
+  cover('boss_orcanos.jpg', 1264, 340, 560, 520);
   intent('처음 계획보다 구역과 보스를 절반 아래로 줄였다.\n넓히기보다 32방 안에 이야기를 촘촘히 넣는 쪽을 골랐다.', C.a1);
   foot('여는 장 · 1');
 });
@@ -1148,7 +1281,7 @@ function toSVG(els) {
     else if (e.k === 'o') o.push(`<circle cx="${e.cx}" cy="${e.cy}" r="${e.r}" fill="${e.f ? '#' + e.f : 'none'}"${e.s ? ` stroke="#${e.s}" stroke-width="${e.sw || 1}"` : ''}/>`);
     else if (e.k === 's4') { const q = e.r * 0.17, p = []; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, t = i % 2 ? q * 1.41 : e.r; p.push((e.cx + Math.cos(a) * t).toFixed(1) + ',' + (e.cy + Math.sin(a) * t).toFixed(1)); } o.push(`<polygon points="${p.join(' ')}" fill="#${e.f}"/>`); }
     else if (e.k === 'i' && e.round) o.push(`<clipPath id="r${e.x}_${e.y}"><ellipse cx="${e.x + e.w / 2}" cy="${e.y + e.h / 2}" rx="${e.w / 2}" ry="${e.h / 2}"/></clipPath><image x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" preserveAspectRatio="none" clip-path="url(#r${e.x}_${e.y})" href="${b64(e.file)}"/>`);
-    else if (e.k === 'i') o.push(`<image x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" preserveAspectRatio="none" href="${b64(e.file)}"/>`);
+    else if (e.k === 'i') o.push(`<image x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" preserveAspectRatio="${e.cover ? 'xMidYMid slice' : 'none'}" href="${b64(e.file)}"/>`);
     else if (e.k === 't') {
       const F = FONT[e.f], L = e.s * e.lh / 100;
       const ax = e.al === 'c' ? e.x + e.w / 2 : e.al === 'r' ? e.x + e.w : e.x;
@@ -1174,6 +1307,9 @@ function toPptx(pptx, els, name) {
       const x = Math.min(e.x1, e.x2), y = Math.min(e.y1, e.y2);
       const flipV = (e.x2 - e.x1) * (e.y2 - e.y1) < 0;
       s.addShape(pptx.ShapeType.line, { x: IN(x), y: IN(y), w: IN(Math.abs(e.x2 - e.x1)), h: IN(Math.abs(e.y2 - e.y1)), flipV, line: { color: e.c, width: e.w * 0.5, dashType: e.dash ? 'dash' : 'solid' } });
+    } else if (e.k === 'i' && e.cover) {
+      const d = dims(e.file), k = Math.max(e.w / d.w, e.h / d.h), w = d.w * k, h = d.h * k;
+      s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(w), h: IN(h), sizing: { type: 'crop', x: IN((w - e.w) / 2), y: IN((h - e.h) / 2), w: IN(e.w), h: IN(e.h) } });
     } else if (e.k === 'i') s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(e.h), rounding: !!e.round });
     else if (e.k === 't') {
       const n = e.t.split('\n').length;
