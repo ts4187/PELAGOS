@@ -351,11 +351,6 @@ function scaleFoot(t) {
   text(240, 992, t, { s: 26, w: 1240, lh: 130 });
   foot('여는 장 · 1');
 }
-// 아직 없는 그림의 자리
-function slot(x, y, w, h, label) {
-  [[x, y, x + w, y], [x, y + h, x + w, y + h], [x, y, x, y + h], [x + w, y, x + w, y + h]].forEach(p => line(...p, C.gauge, 1.5, true));
-  text(x, y + h / 2 - 34, label + '\n(새로 필요)', { s: 22, c: C.sub, w, al: 'c', lh: 150 });
-}
 // 먹색 바탕 위에 그림 한 장 (누끼는 발끝을 아래에, 배경 있는 그림은 가운데)
 function tile(file, x, y, w, h) {
   rect(x, y, w, h, C.stage);
@@ -400,7 +395,7 @@ add('규모 이동', () => {
   A.forEach(([n, f, bn, d], i) => {
     const x = 240 + i * 406, w = 366;
     text(x, 236, `${i + 1}번째 열쇠 · ${d}`, { f: 'M', s: 28, c: C.sub, w, lh: 130 });
-    slot(x, 288, w, 430, n + ' 동작 그림');
+    img(['ability_current_dash', 'ability_jelly_glide', 'ability_buoyancy_jump', 'ability_whale_sonar'][i] + '.png', x, 288, w, 430);
     text(x, 736, n, { f: 'GB', s: 44, w, lh: 130 });
     line(x, 814, x + w, 814, C.faint, 1.5);
     tile(f, x, 836, 112, 120);
@@ -419,7 +414,7 @@ add('규모 무기', () => {
   line(1188, 236, 1188, 962, C.a1, 2);
   P.forEach(([n, m, f, src], i) => {
     const x = 240 + i * 314 + (i > 2 ? 24 : 0), w = 278;
-    slot(x, 288, w, 500, n);
+    img('weapon_' + ['harpoon_rapier', 'coral_daggers', 'pressure_axe', 'anchor_greatsword', 'bell_hammer'][i] + '.png', x, 288, w, 500);
     text(x, 804, n, { f: 'M', s: 34, w, lh: 130 });
     text(x, 852, '모으기 · ' + m, { s: 24, c: C.sub, w, lh: 130 });
     if (f) tile(f, x, 892, 72, 74);
@@ -440,7 +435,7 @@ add('규모 엔딩', () => {
   Z.forEach(([k, n, c, d], i) => {
     const y = 250 + i * 236, col = k === 'C' ? C.a5 : C.ink;
     line(850, y + 114, 896, y + 114, col, 3);
-    slot(900, y, 380, 224, '엔딩 ' + k + ' 장면');
+    img('ending_' + k.toLowerCase() + '.png', 900, y, 380, 224);
     text(1310, y + 16, k, { f: 'GB', s: 76, c: col, w: 80, lh: 120 });
     text(1400, y + 36, n, { f: 'M', s: 40, w: 424, lh: 130 });
     text(1400, y + 98, c, { s: 24, c: col, w: 424, lh: 130 });
