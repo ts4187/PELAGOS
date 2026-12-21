@@ -34,6 +34,8 @@ const INKCEL_ZONE_BG := {
 # === 방 하나에만 따로 그린 3층 잉크 배경 (7-7 Maaot 시험: z04_01 발광 안개 온실) ===
 # 원경(far)·중경(mid)·근경(near)을 Parallax2D 3장으로 깐다. 중경 그림에 바닥·덩굴 발판·우물 구멍이 이미 그려져 있다.
 # flower_foot: 꽃 한 칸(128x128) 안에서 줄기 밑동이 닿는 점. 이 점을 바닥 윗면(y=585)에 맞춘다.
+# z04_01은 이제 씬 파일(Z04Room01Gate.tscn)에 InkFar·InkMid·InkNear·EditableProps를 직접 배치해 에디터에서 옮긴다.
+# 아래 값은 씬에서 InkFar 노드를 지웠을 때만 쓰는 예비 경로다.
 const INKCEL_ROOM_LAYERS := {
 	"z04_01": {
 		"far": "res://assets/inkcel/backgrounds/maaot_pilot/z04_01_far.png",
@@ -138,6 +140,8 @@ var _npc_talk_open: bool = false
 
 
 func _ready() -> void:
+	# 비석은 super._ready() 안에서 만들어지므로, 에디터에서 옮긴 기준점 위치를 그보다 먼저 읽어 둔다.
+	_sync_editor_anchors()
 	super._ready()
 	if show_chapter_intro:
 		var zinfo: Dictionary = GameState.get_pelagos_zone_by_id(pelagos_zone_key)
@@ -185,7 +189,32 @@ func _is_inkcel_zone() -> bool:
 
 ## 이 방만 따로 그린 3층 잉크 배경(INKCEL_ROOM_LAYERS)을 쓰는지 여부. 쓰면 구 픽셀 배경·바닥·발판 그림·물 반사·도트 소품을 모두 만들지 않는다.
 func _has_inkcel_room_layers() -> bool:
-	return INKCEL_ROOM_LAYERS.has(room_id)
+	return INKCEL_ROOM_LAYERS.has(room_id) or _has_scene_ink_layers()
+
+
+## 씬 파일 안에 3층 잉크 배경(InkFar 등)을 에디터로 직접 배치해 두었는지 여부. 그렇다면 코드는 배경·꽃을 새로 만들지 않는다.
+func _has_scene_ink_layers() -> bool:
+	return get_node_or_null("InkFar") is Parallax2D
+
+
+## 에디터 배치용 기준점(EditableProps/TabletAnchor·DashGateAnchor)의 x 위치를 실제 비석·대시문 위치로 옮기고,
+## 에디터에서만 보이던 미리보기 그림(EditorPreview)은 숨겨 실제 물체와 두 번 겹쳐 보이지 않게 한다.
+## y는 쓰지 않는다: 비석·대시문은 언제나 바닥 윗면(y=585)에 선다.
+func _sync_editor_anchors() -> void:
+	var tablet_anchor := get_node_or_null("EditableProps/TabletAnchor") as Node2D
+	if tablet_anchor != null:
+		tablet_x = tablet_anchor.position.x
+		_hide_editor_preview(tablet_anchor)
+	var gate_anchor := get_node_or_null("EditableProps/DashGateAnchor") as Node2D
+	if gate_anchor != null:
+		dash_gate_x = gate_anchor.position.x
+		_hide_editor_preview(gate_anchor)
+
+
+func _hide_editor_preview(anchor: Node2D) -> void:
+	var preview := anchor.get_node_or_null("EditorPreview") as CanvasItem
+	if preview != null:
+		preview.visible = false
 
 
 func _add_inkcel_sprite(parent: Node, node_name: String, path: String, pos: Vector2, z: int) -> Sprite2D:
@@ -384,6 +413,10 @@ func _setup_inkcel_zone_layers() -> void:
 ## 방 전용 3층 잉크 배경. 세 그림 모두 왼쪽 위를 월드 (0,0)에 맞추고, 카메라가 움직인 거리의 scroll_scale배만큼 따라 움직인다.
 ## 방 폭 1440·화면 폭 1280이면 카메라는 160px 움직이므로, 원경은 1280+0.2x160=1312, 근경은 1280+1.35x160=1496 폭이면 끝까지 빈틈이 없다.
 func _setup_inkcel_room_layers() -> void:
+	if _has_scene_ink_layers():
+		# 배경·꽃은 씬 파일에 이미 있다(에디터에서 직접 옮기는 방식). 중복 생성하지 않고 꽃만 재생시킨다.
+		_play_scene_flowers()
+		return
 	var spec: Dictionary = INKCEL_ROOM_LAYERS[room_id]
 	var layers := [
 		# 원경: 화면 뒤쪽 온실 유리·안개. 플레이어·프롭보다 훨씬 뒤.
@@ -440,6 +473,28 @@ func _setup_inkcel_room_flowers(spec: Dictionary) -> void:
 		root_node.add_child(fl)
 		fl.play(&"default")
 		fl.set_frame_and_progress((idx * 3) % count, 0.0)
+		idx += 1
+
+
+## 씬의 EditableProps 아래에 놓인 모든 움직이는 그림(AnimatedSprite2D, 예: 발광 꽃)을 루프 재생한다.
+## 에디터에서 Cmd+D로 복제한 꽃도 여기서 함께 잡힌다. 송이마다 시작 칸을 3칸씩 밀어 똑같이 흔들리지 않게 한다.
+func _play_scene_flowers() -> void:
+	var props := get_node_or_null("EditableProps")
+	if props == null:
+		return
+	var idx := 0
+	for n in props.find_children("*", "AnimatedSprite2D", true, false):
+		var spr := n as AnimatedSprite2D
+		if spr.sprite_frames == null:
+			continue
+		var anim := spr.autoplay if spr.autoplay != "" else str(spr.animation)
+		if not spr.sprite_frames.has_animation(anim):
+			continue
+		spr.sprite_frames.set_animation_loop(anim, true)
+		spr.play(anim)
+		var count := spr.sprite_frames.get_frame_count(anim)
+		if count > 0:
+			spr.set_frame_and_progress((idx * 3) % count, 0.0)
 		idx += 1
 
 
