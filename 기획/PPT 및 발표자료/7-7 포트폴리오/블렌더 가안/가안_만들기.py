@@ -160,10 +160,12 @@ def bubbles(pts, r, mat, y=-1.4):
 
 
 # ── 장면 바탕 ─────────────────────────────────────────
-def reset(scale=10.0, bg=BG, floor=True, floor_col=BG_FLOOR, camx=0.0, h=None):
-    """h를 주면 가로로 긴 그림(보스 패턴 칸은 1200×462, 비율 2.6)을 그린다."""
-    global H
+def reset(scale=10.0, bg=BG, floor=True, floor_col=BG_FLOOR, camx=0.0, h=None, w=None):
+    """h를 주면 가로로 긴 그림(보스 패턴 칸은 1200×462, 비율 2.6)을 그린다.
+    w를 주면 폭을 바꾼다(세로로 긴 그림). scale은 언제나 가로 폭이다."""
+    global H, W
     H = h or 675
+    W = w or 1200
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _mats.clear()
     sc = bpy.context.scene
@@ -179,7 +181,7 @@ def reset(scale=10.0, bg=BG, floor=True, floor_col=BG_FLOOR, camx=0.0, h=None):
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs[0].default_value = lin(bg)
     w.node_tree.nodes['Background'].inputs[1].default_value = 0.0
-    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = scale
+    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = scale; cam.sensor_fit = 'HORIZONTAL'
     co = bpy.data.objects.new('cam', cam); sc.collection.objects.link(co)
     hh = scale * H / W / 2; co.location = (camx, -30, FLOOR + 0.64 * hh); co.rotation_euler = (math.pi / 2, 0, 0); sc.camera = co
     sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 3.0; sun.use_shadow = False
@@ -1442,6 +1444,62 @@ def bl_pel_big_3():
     hit((QX - 1.2, FLOOR + 2.4), 0.9)
     render('bl_pel_big_3')
 
+
+
+# ── 밸런스 기준표 장 (세로로 긴 그림) ─────────────────────
+def gauge_bar(x0, x1, z, h, frac, col, ticks=()):
+    """막대 게이지: 어두운 바탕 + 채운 만큼 색 + 잉크 테두리 + 눈금."""
+    box(((x0 + x1) / 2, -1.0, z), (x1 - x0, 0.1, h), flat('0E171D'), outline=0)
+    fx = x0 + (x1 - x0) * frac
+    box(((x0 + fx) / 2, -1.1, z), (fx - x0, 0.1, h * 0.8), flat(col, 1.2), outline=0)
+    for a, b in (((x0, z - h / 2), (x1, z - h / 2)), ((x0, z + h / 2), (x1, z + h / 2)), ((x0, z - h / 2), (x0, z + h / 2)), ((x1, z - h / 2), (x1, z + h / 2))):
+        seg(a, b, 0.05, flat(INK), y=-1.2)
+    for t, c, k in ticks:
+        tx = x0 + (x1 - x0) * t
+        seg((tx, z - h / 2 - 0.12 * k), (tx, z + h / 2 + 0.12 * k), 0.05 * k, flat(c), y=-1.25)
+
+
+@scene
+def bl_bal_pilgrim():
+    """주인공 밸런스: 체력 5칸 중 1칸이 비었고, 여력 막대 1/3(33)을 써서 그 칸을 채운다."""
+    reset(scale=5.0, w=600, h=1130)
+    top = FLOOR + 6.8
+    for i in range(5):
+        c = (-1.8 + i * 0.9, top)
+        if i < 4: sphere((c[0], -1.0, c[1]), (0.32, 0.12, 0.36), toon(WHITE), outline=0.03)
+        else: ring(c, 0.3, 0.05, flat(WHITE), y=-1.0, sz=1.12)
+    gz = FLOOR + 5.5
+    gauge_bar(-2.1, 2.1, gz, 0.42, 0.74, TEAL, ticks=((1 / 3, INK, 1), (2 / 3, INK, 1)))
+    trail((-2.1 + 4.2 * 0.6, gz + 0.35), (1.8, top - 0.45), n=6, r=0.08, col=TEAL)
+    tri((1.8, top - 0.42), 0.3, math.pi / 2, flat(TEAL, 1.3), y=-1.3)
+    p = pilgrim(0.3, s=1.4, glow=True)
+    c = (p['body'][0], p['body'][1] + 0.6)
+    for r in (1.75, 2.3):
+        ring(c, r, 0.045, flat(TEAL, 1.2))
+    bubbles([(c[0] + math.cos(a) * 2.0, c[1] + math.sin(a) * 1.7) for a in [i * math.pi / 3 + 0.4 for i in range(6)]], 0.11, flat('E8FFF9'))
+    render('bl_bal_pilgrim')
+
+
+@scene
+def bl_bal_boss():
+    """보스 밸런스: 체력 막대(가운데 금 눈금 = 2페이즈 시작), 처치 시간 시계, 빈틈에 때리는 제0호."""
+    reset(scale=6.4, w=600, h=1090)
+    bz = FLOOR + 7.9
+    gauge_bar(-2.8, 2.8, bz, 0.4, 0.62, CORAL, ticks=((0.5, GOLD, 2),))
+    tc = (0.0, FLOOR + 6.0)
+    ring(tc, 0.78, 0.06, flat(WHITE), y=-1.0)
+    n = 24
+    for k in range(n):
+        if k > n * 0.62: break
+        a = math.pi / 2 - k * 2 * math.pi / n
+        seg((tc[0] + math.cos(a) * 0.15, tc[1] + math.sin(a) * 0.15), (tc[0] + math.cos(a) * 0.62, tc[1] + math.sin(a) * 0.62), 0.07, flat(GOLD, 1.1), y=-0.9)
+    seg(tc, (tc[0], tc[1] + 0.68), 0.08, flat(INK), y=-1.2)
+    seg((tc[0] - 0.2, tc[1] + 0.98), (tc[0] + 0.2, tc[1] + 0.98), 0.12, flat(WHITE), y=-1.0)
+    diver_boss(1.15, s=0.72, pose='stuck')
+    p, hand = pil(-1.9, ang=0.0)
+    hit((0.55, FLOOR + 1.4), 0.75)
+    bubbles([(0.2, FLOOR + 0.4), (0.5, FLOOR + 0.7), (0.0, FLOOR + 0.9)], 0.1, flat(TEAL, 1.2))
+    render('bl_bal_boss')
 
 
 def run(names):
