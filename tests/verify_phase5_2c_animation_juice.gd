@@ -104,10 +104,11 @@ func _test_player_juice_and_vfx_alignment() -> void:
 	_check(anim_sp != null and cloak != null and weapon != null and mirror != null and juice != null, "Player has AnimatedSprite2D, CloakSprite, WeaponSprite, MirrorSprite, and AnimationJuice")
 	_check(lantern != null and not lantern.visible, "Player keeps left-hand LanternSprite hidden")
 
-	# 1) Jump takeoff squash & stretch + mirror sync
+	# 1) Jump takeoff squash & stretch + mirror sync (7-11: 384x384 시트는 texel_scale=0.5 기준)
 	juice.trigger_squash(0.84, 1.18, 12.0)
 	player._update_visuals(0.016)
-	_check(anim_sp.scale.x < 1.0 and anim_sp.scale.y > 1.0 and cloak.scale.x < 1.0, "Player jump triggers vertical stretch on AnimatedSprite2D & CloakSprite")
+	var base_ts_jump := float(player.call("_get_inkcel_spec", String(anim_sp.animation))["texel_scale"])
+	_check(anim_sp.scale.x < base_ts_jump and anim_sp.scale.y > base_ts_jump and cloak.scale.x < 1.0, "Player jump triggers vertical stretch on AnimatedSprite2D & CloakSprite (base texel_scale=%.2f)" % base_ts_jump)
 	_check(weapon.scale == cloak.scale, "Player WeaponSprite matches CloakSprite AnimationJuice scale")
 	_check(is_equal_approx(mirror.scale.x, cloak.scale.x) and mirror.scale.y < 0.0, "Player MirrorSprite syncs squash/stretch")
 
@@ -116,7 +117,8 @@ func _test_player_juice_and_vfx_alignment() -> void:
 	player.call("_spawn_water_land_splash", player.global_position + Vector2(0.0, 18.0))
 	juice.trigger_squash(1.22, 0.80, 14.0)
 	player._update_visuals(0.016)
-	_check(anim_sp.scale.x > 1.0 and anim_sp.scale.y < 1.0, "Player land triggers horizontal squash on AnimatedSprite2D")
+	var base_ts_land := float(player.call("_get_inkcel_spec", String(anim_sp.animation))["texel_scale"])
+	_check(anim_sp.scale.x > base_ts_land and anim_sp.scale.y < base_ts_land, "Player land triggers horizontal squash on AnimatedSprite2D (base texel_scale=%.2f)" % base_ts_land)
 	_check(room.get_child_count() > children_before, "Player landing spawns WaterLandSplash node cleanly")
 
 	# 3) Melee 3-stage elasticity + Jump-Attack Hand_R VFX vertical alignment
@@ -126,7 +128,8 @@ func _test_player_juice_and_vfx_alignment() -> void:
 	_check(anim_sp.rotation < 0.0, "Player melee startup applies -8 deg anticipation tilt")
 	player.call("_tick_timers", 0.04)
 	player._update_visuals(0.008)
-	_check(anim_sp.rotation > 0.0 and anim_sp.scale.x > 1.0, "Player melee active applies +10 deg impact tilt & stretch")
+	var base_ts_melee := float(player.call("_get_inkcel_spec", String(anim_sp.animation))["texel_scale"])
+	_check(anim_sp.rotation > 0.0 and anim_sp.scale.x > base_ts_melee, "Player melee active applies +10 deg impact tilt & stretch (base texel_scale=%.2f)" % base_ts_melee)
 
 	var slash := player._active_slash as Node2D
 	var expected_off: Vector2 = player.call("get_hand_r_slash_offset", Vector2.RIGHT, player.call("get_melee_reach_multiplier"))
@@ -137,14 +140,16 @@ func _test_player_juice_and_vfx_alignment() -> void:
 		slash._process(0.016)
 		_check(slash.global_position.y < old_y - 20.0, "Airborne SlashEffect tracks player vertically during jump rise")
 
-	# 4) Settle to rest -> exact Vector2.ONE & rotation == 0.0
+	# 4) Settle to rest -> exact Vector2(texel_scale, texel_scale) & rotation == 0.0
 	player.velocity = Vector2.ZERO
 	player._melee_startup_timer = 0.0
 	player._melee_active_timer = 0.0
 	for _i in range(45):
 		juice.step(1.0 / 60.0)
 		player._update_visuals(1.0 / 60.0)
-	_check(anim_sp.scale == Vector2.ONE and anim_sp.rotation == 0.0, "Player AnimatedSprite2D snaps back to exact scale=(1,1) & rot=0.0 at rest")
+	var base_ts_rest := float(player.call("_get_inkcel_spec", String(anim_sp.animation))["texel_scale"])
+	var rest_scale := Vector2(base_ts_rest, base_ts_rest)
+	_check(anim_sp.scale == rest_scale and anim_sp.rotation == 0.0, "Player AnimatedSprite2D snaps back to exact scale=(%.2f,%.2f) & rot=0.0 at rest" % [base_ts_rest, base_ts_rest])
 	_check(cloak.scale == Vector2.ONE and weapon.scale == Vector2.ONE, "Player hidden legacy nodes snap back to exact scale=(1,1) at rest")
 
 	room.queue_free()
