@@ -4,11 +4,13 @@ import json, os, sys
 from PIL import ImageFont
 
 rows, fonts = json.load(open(sys.argv[1], encoding='utf-8')), sys.argv[2]
+GT = os.path.expanduser('~/Library/Fonts')
 MAL = '/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts/'
 SETS = {
-    '기본': {k: (os.path.join(fonts, f), 0) for k, f in {'GB': 'GowunBatang-Regular.ttf', 'R': 'Pretendard-Regular.otf', 'M': 'Pretendard-SemiBold.otf'}.items()},
-    '맑은 고딕': {'GB': (MAL + 'malgun.ttf', 0), 'R': (MAL + 'malgun.ttf', 0), 'M': (MAL + 'malgun.ttf', 0)},
-    '애플 고딕': {k: ('/System/Library/Fonts/AppleSDGothicNeo.ttc', 0) for k in ('GB', 'R', 'M')},
+    # 12/22부터 본문 글꼴은 경기천년제목(사용자 글꼴 폴더에 설치된 것). B=Bold, Md=Medium
+    '기본': {'B': (os.path.join(GT, '경기천년제목_Bold.ttf'), 0), 'Md': (os.path.join(GT, '경기천년제목_Medium.ttf'), 0)},
+    '맑은 고딕': {k: (MAL + 'malgun.ttf', 0) for k in ('B', 'Md')},
+    '애플 고딕': {k: ('/System/Library/Fonts/AppleSDGothicNeo.ttc', 0) for k in ('B', 'Md')},
 }
 cache, bad = {}, 0
 for label, fs in SETS.items():

@@ -25,7 +25,11 @@ const FONT = {
   GB: { pptx: 'Gowun Batang', svg: 'Gowun Batang', w: 400 },
   R: { pptx: 'Pretendard', svg: 'Noto Sans KR', w: 400 },
   M: { pptx: 'Pretendard SemiBold', svg: 'Noto Sans KR', w: 500 },
+  // 12/22 디렉터 지시: 글꼴은 경기천년제목. 큰 글씨(30px 이상)는 Bold, 작은 글씨는 Medium
+  B: { pptx: 'GyeonggiTitle Bold', svg: 'GyeonggiTitle', w: 700 },
+  Md: { pptx: 'GyeonggiTitle Medium', svg: 'GyeonggiTitle', w: 500 },
 };
+const BIG = 30; // 이 크기(px) 이상이면 Bold
 if (process.env.FONT_TEST) Object.values(FONT).forEach(f => { f.pptx = process.env.FONT_TEST; });
 const DEPTHS = ['0m', '-150m', '-350m', '-580m', '-850m', '-1,200m'];
 
@@ -1794,7 +1798,7 @@ add('크레딧', () => {
   text(240, 200, '크레딧', { f: 'GB', s: 60, w: 600, lh: 120 });
   // 이름·연락처는 디렉터가 정해 준 뒤에만 채운다. 비어 있으면 줄 자체를 그리지 않는다
   const CREDIT = { name: '김택승', contact: '' };
-  const R = [['기획 · 디렉션', CREDIT.name], ['연락처', CREDIT.contact], ['프로젝트 저장소', 'github.com/ts4187/PELAGOS'], ['웹 플레이', 'ts4187.github.io/PELAGOS/'], ['개발 상태', '개발 중. 실제 게임 화면은 이 문서에 아직 넣지 않았다'], ['제작 도구', 'Godot 4, Claude, Antigravity'], ['글꼴', '고운바탕 (SIL OFL), Pretendard (SIL OFL)'], ['그림', '프로젝트에서 만든 2D 잉크·셀 그림. 블렌더 가안은 쓴 장마다 밝혔다']].filter(r => r[1]);
+  const R = [['기획 · 디렉션', CREDIT.name], ['연락처', CREDIT.contact], ['프로젝트 저장소', 'github.com/ts4187/PELAGOS'], ['웹 플레이', 'ts4187.github.io/PELAGOS/'], ['개발 상태', '개발 중. 실제 게임 화면은 이 문서에 아직 넣지 않았다'], ['제작 도구', 'Godot 4, Claude, Antigravity'], ['글꼴', '경기천년제목 Bold·Medium (경기도 배포 글꼴)'], ['그림', '프로젝트에서 만든 2D 잉크·셀 그림. 블렌더 가안은 쓴 장마다 밝혔다']].filter(r => r[1]);
   line(240, 330, 1520, 330, C.ink, 1.5);
   R.forEach(([k, v], i) => {
     const y = 352 + i * 70;
@@ -1885,6 +1889,7 @@ SLIDES.forEach((sl, i) => {
   // 장을 끼워 넣어도 번호가 어긋나지 않게, 꼬리말 끝 숫자와 '도판 N'을 실제 장 번호로 바꾼다
   E.forEach(e => {
     if (e.k !== 't') return;
+    e.f = e.s >= BIG ? 'B' : 'Md';
     if (e.foot) e.t = e.t.replace(/\d+$/, String(i + 1));
     e.t = e.t.replace(/도판 \d+(?!-)/, '도판 ' + (i + 1)).replace(/도판 \d+-/, '도판 ' + (i + 1) + '-');
   });

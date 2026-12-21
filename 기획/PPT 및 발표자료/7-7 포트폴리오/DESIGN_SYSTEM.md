@@ -36,16 +36,17 @@
 
 ## 3. 글꼴과 글자 크기
 
-| 역할 | .pptx | Figma | 크기 (1920×1080 기준 px) |
-| --- | --- | --- | --- |
-| 제목 | 고운바탕 | 고운바탕 | 50 (인물 이름 80, 막 전환 80, 수심 120) |
-| 부제·인용 | 고운바탕 | 고운바탕 | 28~46 |
-| 본문 | Pretendard | Noto Sans KR | 22~27 |
-| 라벨·강조 | Pretendard SemiBold | Noto Sans KR Medium | 22~26 |
-| 쪽 표시·도판 설명 | Pretendard | Noto Sans KR | 20 |
+2026-12-22 디렉터 지시로 모든 글을 **경기천년제목** 한 가족으로 바꿨다. 큰 글씨는 Bold, 작은 글씨는 Medium이다.
 
-- Figma 서버에는 Pretendard가 없어 Noto Sans KR로 바꿔 쓴다. 두 글꼴 모두 SIL OFL.
-- 글꼴 파일: `assets/fonts/GowunBatang-Regular.ttf`, `Pretendard-Regular.otf`, `Pretendard-SemiBold.otf`
+| 구분 | .pptx 글꼴 이름 | 기준 | 쓰는 곳 |
+| --- | --- | --- | --- |
+| 큰 글씨 | GyeonggiTitle Bold (경기천년제목 Bold) | 30px 이상 | 장 제목, 인물 이름, 부 표지, 수심 숫자 |
+| 작은 글씨 | GyeonggiTitle Medium (경기천년제목 Medium) | 30px 미만 | 본문, 표, 라벨, 설계 의도, 쪽 표시 |
+
+- 나누는 기준은 `빌드/덱_생성.cjs`의 `BIG = 30` 한 곳에서 정한다. 각 글 상자의 글꼴은 크기로 자동으로 정해진다.
+- 글꼴 파일은 저장소에 없다. 빌드하는 컴퓨터의 사용자 글꼴 폴더(`~/Library/Fonts`)에 `경기천년제목_Bold.ttf`, `경기천년제목_Medium.ttf`가 설치되어 있어야 한다. `폭_검사.py`도 그 폴더의 파일로 폭을 잰다.
+- PDF에는 글꼴이 들어가므로 어디서 열어도 같다. .pptx는 이 글꼴이 없는 컴퓨터에서 열면 다른 글꼴로 바뀐다.
+- 이 글꼴에 없는 글자는 줄표 '–'와 '—' 두 개뿐이다. 그 글자만 다른 글꼴로 찍힌다.
 - 한글은 줄바꿈 위치를 직접 정한다(`\n`). 자동 줄바꿈에 맡기면 Figma가 글자 단위로 끊는다.
 
 ## 4. 배치
