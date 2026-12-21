@@ -1,0 +1,41 @@
+====================================================================
+PELAGOS — Maaot 무료 2D 에셋 파일럿 (z04_01 발광 안개 온실) 출처 및 라이선스 기록
+작성일: 2026-12-21
+대상 폴더: assets/inkcel/backgrounds/maaot_pilot/
+====================================================================
+
+1. Mossy Cavern V0.1 (Mossy Assets.zip) & Plant Animations.zip
+   - 제작자: Maaot (https://maaot.itch.io/)
+   - 배포 페이지: https://maaot.itch.io/mossy-cavern
+   - 원본 파일:
+     * ~/Downloads/Mossy Assets.zip
+       (Mossy - BackgroundDecoration / Decorations&Hazards / FloatingPlatforms /
+        Hanging Plants / MossyHills / TileSet PNG 6장)
+     * ~/Downloads/Plant Animations.zip
+       (BlueFlower1 등 13종 식물 애니메이션)
+   - 라이선스 요약 (itch.io 배포 페이지 표기 기준, V0.1):
+     * 비상업적(무료) 프로젝트 및 상업적 프로젝트(Steam, Epic, 모바일 등)에 자유롭게 사용 가능.
+     * 프로젝트 필요에 맞게 자유롭게 수정·색조 보정·재구성 가능.
+     * 출처 표기(Credit)는 의무 사항이 아니나 권장됨 (권장 표기: "Environment art adapted from Mossy Cavern by Maaot").
+     * 금지 사항: 원본 또는 수정본을 에셋 팩 형태로 재패키징·재배포·재판매하는 행위 금지.
+
+2. 2D DarkCave Assets (CaveAssetsMaaot.zip)
+   - 제작자: Maaot (https://maaot.itch.io/)
+   - 배포 페이지: https://maaot.itch.io/2d-cave-assets
+   - 원본 파일:
+     * ~/Downloads/CaveAssetsMaaot.zip
+       (Cave - BigRocks1 / Floor / Platforms / RockCombinations1 / SmallRocks PNG 5장)
+   - 라이선스 메모:
+     * 배포 페이지 상 무료/상업 프로젝트 사용 및 수정 허용, 재배포·재판매 금지 조건으로 안내됨.
+     * 단, 본 파일럿 ZIP 내부에는 별도 LICENSE 텍스트 파일이 동봉되어 있지 않으므로,
+       본편(Steam/상용 빌드) 최종 출시 전 Maaot itch.io 원문 페이지의 최신 라이선스 문구와
+       재배포 제한 조건(게임 빌드 패킹 허용 여부)을 반드시 디렉터/PM이 1회 재확인할 것.
+
+3. 본 폴더 내 가공 산출물 (z04_01 발광 안개 온실 1방 시험 배치용)
+   - z04_01_far.png          (1312x720 RGB, scroll_scale=0.2)
+   - z04_01_mid.png          (1440x720 RGBA, 바닥 y=585 / 발판 5곳 / 출구 3곳 정합)
+   - z04_01_near.png         (1496x720 RGBA, 근경 가림 비율 6.51% / 출구 3곳 개방)
+   - z04_blue_flower_8f.png  (1024x128 RGBA, BlueFlower1 8프레임 등간격 루프 스트립)
+   * 가공 내역: 수중 발광 안개 온실 화풍에 맞춘 남청 슬레이트·청록/비취 색조 보정,
+     수몰 온실 아치·빛줄기·포자 합성, #040A10 외곽 톤 통일.
+   * 주의: 위 산출물을 별도 에셋 팩으로 외부 재배포·재판매하지 말 것.
