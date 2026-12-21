@@ -361,7 +361,7 @@ add('한 줄 소개', () => {
 // 핵심 재미 셋
 add('핵심 재미', () => {
   gauge(null, C.a1);
-  head('게임 소개 · 핵심 재미', '길을 찾고, 노래를 받아치고, 고래의 마지막을 고른다', C.a1);
+  head('게임 소개 · 핵심 재미', '', C.a1);
   const cols = [
     ['길을 찾는다', '내려가는 순서는 정해져 있다.\n이동 능력이 막힌 길을 열고,\n돌아가면 히든 보스·무기가 있다.'],
     ['노래를 받아친다', '버튼은 점프·무기·공명·대시 넷.\n보스의 둥근 음표탄을 때맞춰\n무기로 치면 보스에게 돌아간다.\n이 받아치기가 \'공명 조율\'이다.'],
@@ -736,6 +736,7 @@ add('인물 관계도', () => {
     // 상자 테두리 위의 점 (선이 나가는 자리. 그리지 않는다)
     gTop: [null, '', 820, GB[1], 'p'], gNer: [null, '', 1060, GB[1], 'p'], gR: [null, '', GB[2], 880, 'p'], gL: [null, '', GB[0], 880, 'p'],
   };
+  const BOSS = new Set(['O', 'nau', 's17', 'cho', 'aur', 'ner', 'cor', 'pel']); // 맞서는 인물: 붉은 테두리
   const tagW = n => n.length * 23 + 24;
   // 인물이 차지하는 네모 (그림 + 이름표 + 덧말)
   const box = k => { const [, n, x, y, t, sub] = N[k]; if (t === 'p') return [x, y, x, y]; if (t === 'c') return [x - CR, y - CR, x + CR, y + CR]; const hw = Math.max(NS / 2, tagW(n) / 2, sub ? sub.length * 10 : 0); return [x - hw, y - NS / 2, x + hw, y + NS / 2 + 34 + (sub ? 28 : 0)]; };
@@ -809,12 +810,13 @@ add('인물 관계도', () => {
     if (t === 'p') return;
     const g = 'th_' + f;
     if (t === 'c') {
-      oval(x, y, CR, C.stage, { s: C.ink, sw: 3 });
+      oval(x, y, CR, C.stage, { s: BOSS.has(k) ? C.a3 : C.ink, sw: BOSS.has(k) ? 6 : 3 });
       stand(g, x - 62, y - 92, 124, 116);
       text(x - 110, y + 34, n, { f: 'M', s: 32, c: C.ivory, w: 220, al: 'c', lh: 130 });
       return;
     }
     if (f.startsWith('cut_')) figure(g, x - NS / 2, y - NS / 2, NS, NS); else framed(g, x - NS / 2, y - NS / 2, NS);
+    if (BOSS.has(k)) rect(x - NS / 2 - 2, y - NS / 2 - 2, NS + 4, NS + 4, null, { s: C.a3, sw: 4 });
     const w = tagW(n);
     rect(x - w / 2, y + NS / 2 + 4, w, 30, C.ink);
     text(x - w / 2, y + NS / 2 + 6, n, { f: 'M', s: 22, c: C.ivory, w, al: 'c', lh: 120 });
