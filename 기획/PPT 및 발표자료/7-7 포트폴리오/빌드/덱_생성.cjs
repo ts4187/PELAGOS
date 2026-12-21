@@ -1717,7 +1717,7 @@ add('크레딧', () => {
   text(240, 200, '크레딧', { f: 'GB', s: 60, w: 600, lh: 120 });
   // 이름·연락처는 디렉터가 정해 준 뒤에만 채운다. 비어 있으면 줄 자체를 그리지 않는다
   const CREDIT = { name: '김택승', contact: '' };
-  const R = [['기획 · 디렉션', CREDIT.name], ['연락처', CREDIT.contact], ['프로젝트 저장소', 'github.com/ts4187/PELAGOS'], ['웹 플레이', 'ts4187.github.io/PELAGOS/'], ['개발 상태', '개발 중. 실제 게임 화면은 이 문서에 아직 넣지 않았다'], ['제작 도구', 'Godot 4, Claude, Antigravity'], ['글꼴', '경기천년제목 Bold·Medium (경기도 배포 글꼴)'], ['그림', '프로젝트에서 만든 2D 잉크·셀 그림. 블렌더 가안은 쓴 장마다 밝혔다']].filter(r => r[1]);
+  const R = [['기획 · 디렉션', CREDIT.name], ['연락처', CREDIT.contact], ['프로젝트 저장소', 'github.com/ts4187/PELAGOS'], ['웹 플레이', 'ts4187.github.io/PELAGOS/'], ['개발 상태', '개발 중. 실제 게임 화면은 이 문서에 아직 넣지 않았다'], ['글꼴', '경기천년제목 Bold·Medium (경기도 배포 글꼴)'], ['그림', '프로젝트에서 만든 2D 잉크·셀 그림. 블렌더 가안은 쓴 장마다 밝혔다']].filter(r => r[1]);
   line(240, 330, 1520, 330, C.ink, 1.5);
   R.forEach(([k, v], i) => {
     const y = 352 + i * 70;
