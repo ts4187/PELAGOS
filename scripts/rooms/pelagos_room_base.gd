@@ -16,13 +16,13 @@ const BENCH_MENU_SCENE := preload("res://scenes/ui/BenchMenu.tscn")
 const WELL_HALF_WIDTH := 56.0
 
 # "ink"는 2D 잉크·셀 시트 경로. "ink"가 있는 NPC는 잉크셀만 쓰고 도트로 돌아가지 않는다 (7-6 D-1).
-# "base"는 아직 잉크셀이 없는 NPC(브론, 7-4 교체 전)만 쓰는 구 픽셀 시트 이름이다.
+# 7-4 3단계부터 브론도 잉크셀이라 지금은 모든 NPC가 "ink"만 쓴다. 아래 _setup_pelagos_npc의 구 픽셀 경로("base")를 타는 NPC는 없다.
 const NPC_ASSET_MAP := {
 	"orphe": {"ink": "res://assets/inkcel/npcs/npc_orphe_idle_4f.png"},
 	"kyle_hub": {"ink": "res://assets/inkcel/npcs/npc_kyle_idle_4f.png"},
 	"kyle_canyon": {"ink": "res://assets/inkcel/npcs/npc_kyle_idle_4f.png"},
 	"cornel": {"ink": "res://assets/inkcel/npcs/npc_cornel_idle_4f.png"},
-	"bron": {"base": "npc_bron", "action": "forge_loop"},
+	"bron": {"ink": "res://assets/inkcel/npcs/npc_bron_idle_4f.png"},
 	"serena": {"ink": "res://assets/inkcel/npcs/npc_serena_idle_4f.png"},
 }
 
