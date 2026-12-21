@@ -1,12 +1,28 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://bqrbgyueabeql" path="res://assets/inkcel/player/player_idle_4f.png" id="3"]
 
 [sub_resource type="RectangleShape2D" id="1"]
 size = Vector2(22, 42)
 
 [sub_resource type="CircleShape2D" id="2"]
 radius = 34.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_idle0"]
+atlas = ExtResource("3")
+region = Rect2(0, 0, 192, 192)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_preview"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_idle0")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 6.0
+}]
 
 [node name="Player" type="CharacterBody2D"]
 collision_layer = 2
@@ -26,8 +42,10 @@ collision_mask = 5
 shape = SubResource("2")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
-z_index = 4
-position = Vector2(0, -8)
+z_index = 5
+position = Vector2(0, -62)
+sprite_frames = SubResource("SpriteFrames_preview")
+animation = &"idle"
 
 [node name="MirrorSprite" type="Sprite2D" parent="."]
 z_index = -2
