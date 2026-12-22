@@ -16,13 +16,13 @@ const BENCH_MENU_SCENE := preload("res://scenes/ui/BenchMenu.tscn")
 const WELL_HALF_WIDTH := 56.0
 
 # "ink"는 2D 잉크·셀 시트 경로. "ink"가 있는 NPC는 잉크셀만 쓰고 도트로 돌아가지 않는다 (7-6 D-1).
-# "base"는 아직 잉크셀이 없는 NPC(브론, 7-4 교체 전)만 쓰는 구 픽셀 시트 이름이다.
+# 7-4 3단계부터 브론도 잉크셀이라 지금은 모든 NPC가 "ink"만 쓴다. 아래 _setup_pelagos_npc의 구 픽셀 경로("base")를 타는 NPC는 없다.
 const NPC_ASSET_MAP := {
 	"orphe": {"ink": "res://assets/inkcel/npcs/npc_orphe_idle_4f.png"},
 	"kyle_hub": {"ink": "res://assets/inkcel/npcs/npc_kyle_idle_4f.png"},
 	"kyle_canyon": {"ink": "res://assets/inkcel/npcs/npc_kyle_idle_4f.png"},
 	"cornel": {"ink": "res://assets/inkcel/npcs/npc_cornel_idle_4f.png"},
-	"bron": {"base": "npc_bron", "action": "forge_loop"},
+	"bron": {"ink": "res://assets/inkcel/npcs/npc_bron_idle_4f.png"},
 	"serena": {"ink": "res://assets/inkcel/npcs/npc_serena_idle_4f.png"},
 }
 
@@ -30,6 +30,23 @@ const NPC_ASSET_MAP := {
 const INKCEL_ZONE_BG := {
 	"z00": ["res://assets/inkcel/backgrounds/z00_harbor_far.png", "res://assets/inkcel/backgrounds/z00_harbor_mid.png"],
 	"z01": ["res://assets/inkcel/backgrounds/z01_corridor_far.png", "res://assets/inkcel/backgrounds/z01_corridor_mid.png"],
+}
+# === 방 하나에만 따로 그린 3층 잉크 배경 (7-7 Maaot 시험: z04_01 발광 안개 온실) ===
+# 원경(far)·중경(mid)·근경(near)을 Parallax2D 3장으로 깐다. 중경 그림에 바닥·덩굴 발판·우물 구멍이 이미 그려져 있다.
+# flower_foot: 꽃 한 칸(128x128) 안에서 줄기 밑동이 닿는 점. 이 점을 바닥 윗면(y=585)에 맞춘다.
+# z04_01은 이제 씬 파일(Z04Room01Gate.tscn)에 InkFar·InkMid·InkNear·EditableProps를 직접 배치해 에디터에서 옮긴다.
+# 아래 값은 씬에서 InkFar 노드를 지웠을 때만 쓰는 예비 경로다.
+const INKCEL_ROOM_LAYERS := {
+	"z04_01": {
+		"far": "res://assets/inkcel/backgrounds/maaot_pilot/z04_01_far.png",
+		"mid": "res://assets/inkcel/backgrounds/maaot_pilot/z04_01_mid.png",
+		"near": "res://assets/inkcel/backgrounds/maaot_pilot/z04_01_near.png",
+		"flower": "res://assets/inkcel/backgrounds/maaot_pilot/z04_blue_flower_8f.png",
+		"flower_frames": 8,
+		"flower_fps": 7.0,
+		"flower_foot": Vector2(120.0, 126.0),
+		"flower_xs": [240.0, 820.0, 1180.0],
+	},
 }
 # 아직 구 픽셀 배경을 쓰는 구역의 위쪽에 더해 줄 은은한 심해 빛 색
 const LEGACY_ZONE_GLOW := {
@@ -123,6 +140,8 @@ var _npc_talk_open: bool = false
 
 
 func _ready() -> void:
+	# 비석은 super._ready() 안에서 만들어지므로, 에디터에서 옮긴 기준점 위치를 그보다 먼저 읽어 둔다.
+	_sync_editor_anchors()
 	super._ready()
 	if show_chapter_intro:
 		var zinfo: Dictionary = GameState.get_pelagos_zone_by_id(pelagos_zone_key)
@@ -166,6 +185,36 @@ func _exit_tree() -> void:
 ## 이 구역을 2D 잉크·셀 에셋으로 그릴지 여부. INKCEL_ZONE_BG에 등록된 구역(z00·z01)은 잉크셀만 쓰고 도트로 돌아가지 않는다 (7-6 D-1).
 func _is_inkcel_zone() -> bool:
 	return INKCEL_ZONE_BG.has(pelagos_zone_key)
+
+
+## 이 방만 따로 그린 3층 잉크 배경(INKCEL_ROOM_LAYERS)을 쓰는지 여부. 쓰면 구 픽셀 배경·바닥·발판 그림·물 반사·도트 소품을 모두 만들지 않는다.
+func _has_inkcel_room_layers() -> bool:
+	return INKCEL_ROOM_LAYERS.has(room_id) or _has_scene_ink_layers()
+
+
+## 씬 파일 안에 3층 잉크 배경(InkFar 등)을 에디터로 직접 배치해 두었는지 여부. 그렇다면 코드는 배경·꽃을 새로 만들지 않는다.
+func _has_scene_ink_layers() -> bool:
+	return get_node_or_null("InkFar") is Parallax2D
+
+
+## 에디터 배치용 기준점(EditableProps/TabletAnchor·DashGateAnchor)의 x 위치를 실제 비석·대시문 위치로 옮기고,
+## 에디터에서만 보이던 미리보기 그림(EditorPreview)은 숨겨 실제 물체와 두 번 겹쳐 보이지 않게 한다.
+## y는 쓰지 않는다: 비석·대시문은 언제나 바닥 윗면(y=585)에 선다.
+func _sync_editor_anchors() -> void:
+	var tablet_anchor := get_node_or_null("EditableProps/TabletAnchor") as Node2D
+	if tablet_anchor != null:
+		tablet_x = tablet_anchor.position.x
+		_hide_editor_preview(tablet_anchor)
+	var gate_anchor := get_node_or_null("EditableProps/DashGateAnchor") as Node2D
+	if gate_anchor != null:
+		dash_gate_x = gate_anchor.position.x
+		_hide_editor_preview(gate_anchor)
+
+
+func _hide_editor_preview(anchor: Node2D) -> void:
+	var preview := anchor.get_node_or_null("EditorPreview") as CanvasItem
+	if preview != null:
+		preview.visible = false
 
 
 func _add_inkcel_sprite(parent: Node, node_name: String, path: String, pos: Vector2, z: int) -> Sprite2D:
@@ -239,6 +288,10 @@ func _setup_parallax_layers() -> void:
 	sky_rect.color = _get_zone_abyss_color()
 	sky_layer.add_child(sky_rect)
 	add_child(sky_layer)
+
+	if _has_inkcel_room_layers():
+		_setup_inkcel_room_layers()
+		return  # 구 픽셀 배경(ParallaxBackground)·위쪽 구역색 빛(LEGACY_ZONE_GLOW)·물안개는 만들지 않는다
 
 	_parallax_bg = ParallaxBackground.new()
 	_parallax_bg.name = "ParallaxBackground"
@@ -357,7 +410,101 @@ func _setup_inkcel_zone_layers() -> void:
 		spr.centered = false
 
 
+## 방 전용 3층 잉크 배경. 세 그림 모두 왼쪽 위를 월드 (0,0)에 맞추고, 카메라가 움직인 거리의 scroll_scale배만큼 따라 움직인다.
+## 방 폭 1440·화면 폭 1280이면 카메라는 160px 움직이므로, 원경은 1280+0.2x160=1312, 근경은 1280+1.35x160=1496 폭이면 끝까지 빈틈이 없다.
+func _setup_inkcel_room_layers() -> void:
+	if _has_scene_ink_layers():
+		# 배경·꽃은 씬 파일에 이미 있다(에디터에서 직접 옮기는 방식). 중복 생성하지 않고 꽃만 재생시킨다.
+		_play_scene_flowers()
+		return
+	var spec: Dictionary = INKCEL_ROOM_LAYERS[room_id]
+	var layers := [
+		# 원경: 화면 뒤쪽 온실 유리·안개. 플레이어·프롭보다 훨씬 뒤.
+		{"name": "InkFar", "path": spec["far"], "scroll": Vector2(0.2, 1.0), "z": -30},
+		# 중경: 바닥·덩굴 발판·우물 구멍이 그려진 판. 월드와 똑같이(1.0) 움직이고, 비석(z=2)·대시문(z=0)·플레이어(z=5) 뒤.
+		{"name": "InkMid", "path": spec["mid"], "scroll": Vector2(1.0, 1.0), "z": -5},
+		# 근경: 화면 가장자리의 잎·덩굴. 플레이어 앞(z=10)에서 조금 더 빨리(1.35) 지나간다.
+		{"name": "InkNear", "path": spec["near"], "scroll": Vector2(1.35, 1.0), "z": 10},
+	]
+	for l in layers:
+		var px := Parallax2D.new()
+		px.name = str(l["name"])
+		px.scroll_scale = l["scroll"]
+		px.repeat_size = Vector2.ZERO  # 반복하지 않는다 (그림 폭이 카메라 이동 범위를 이미 덮음)
+		px.z_index = int(l["z"])
+		add_child(px)
+		var spr := _add_inkcel_sprite(px, "Art", str(l["path"]), Vector2.ZERO, 0)
+		spr.centered = false
+	_setup_inkcel_room_flowers(spec)
+
+
+## 바닥 위에 은은하게 흔들리는 발광 꽃(8칸 루프). 칸마다 시작 그림을 달리해 세 송이가 똑같이 움직이지 않게 한다.
+func _setup_inkcel_room_flowers(spec: Dictionary) -> void:
+	var tex := load(str(spec["flower"])) as Texture2D
+	if tex == null:
+		push_error("PELAGOS: 발광 꽃 그림이 없습니다: %s" % spec["flower"])
+		return
+	var count := int(spec["flower_frames"])
+	var cell := Vector2(tex.get_width() / float(count), float(tex.get_height()))
+	var frames := SpriteFrames.new()
+	frames.set_animation_loop(&"default", true)
+	frames.set_animation_speed(&"default", float(spec["flower_fps"]))
+	for i in count:
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = Rect2(Vector2(cell.x * i, 0.0), cell)
+		frames.add_frame(&"default", at)
+	var root_node := Node2D.new()
+	root_node.name = "InkGlowFlowers"
+	root_node.z_index = -4  # 중경(-5) 바로 앞, 대시문(0)·비석(2)·플레이어(5) 뒤
+	add_child(root_node)
+	var floor_y := _get_floor_y()
+	var foot: Vector2 = spec["flower_foot"]
+	var idx := 0
+	for fx in spec["flower_xs"]:
+		var fl := AnimatedSprite2D.new()
+		fl.name = "GlowFlower%d" % idx
+		fl.sprite_frames = frames
+		fl.centered = false
+		fl.offset = -foot  # 노드 위치 = 줄기 밑동
+		fl.position = Vector2(float(fx), floor_y)
+		fl.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		fl.modulate = Color(1.0, 1.0, 1.0, 0.9)
+		root_node.add_child(fl)
+		fl.play(&"default")
+		fl.set_frame_and_progress((idx * 3) % count, 0.0)
+		idx += 1
+
+
+## 씬의 EditableProps 아래에 놓인 모든 움직이는 그림(AnimatedSprite2D, 예: 발광 꽃)을 루프 재생한다.
+## 에디터에서 Cmd+D로 복제한 꽃도 여기서 함께 잡힌다. 송이마다 시작 칸을 3칸씩 밀어 똑같이 흔들리지 않게 한다.
+func _play_scene_flowers() -> void:
+	var props := get_node_or_null("EditableProps")
+	if props == null:
+		return
+	var idx := 0
+	for n in props.find_children("*", "AnimatedSprite2D", true, false):
+		var spr := n as AnimatedSprite2D
+		if spr.sprite_frames == null:
+			continue
+		var anim := spr.autoplay if spr.autoplay != "" else str(spr.animation)
+		if not spr.sprite_frames.has_animation(anim):
+			continue
+		spr.sprite_frames.set_animation_loop(anim, true)
+		spr.play(anim)
+		var count := spr.sprite_frames.get_frame_count(anim)
+		if count > 0:
+			spr.set_frame_and_progress((idx * 3) % count, 0.0)
+		idx += 1
+
+
 func _setup_gothic_tiles() -> void:
+	if _has_inkcel_room_layers():
+		# 바닥·덩굴 발판은 중경 그림에 이미 있다. 코드가 그리던 임시 발판 돌·쇠사슬·구 픽셀 바닥은 만들지 않는다 (충돌 모양은 씬 그대로).
+		_gothic_tiles_root = Node2D.new()
+		_gothic_tiles_root.name = "GothicTiles"
+		add_child(_gothic_tiles_root)
+		return
 	if _is_inkcel_zone():
 		# 구 픽셀 바닥·앞쪽 아치는 만들지 않는다. 발판은 중경 그림의 돌로, 승강 우물은 구멍으로 그린다
 		_gothic_tiles_root = Node2D.new()
@@ -533,8 +680,8 @@ func _draw_well_shaft_visual(node: Node2D, well_x: float, floor_y: float) -> voi
 
 
 func _setup_water_reflection() -> void:
-	if _is_inkcel_zone():
-		return  # 잉크 구역은 화면 아래까지 돌바닥이 그려져 있어 구 픽셀 물 반사면이 필요 없다
+	if _is_inkcel_zone() or _has_inkcel_room_layers():
+		return  # 잉크 구역·잉크 전용 방은 화면 아래까지 돌바닥이 그려져 있어 구 픽셀 물 반사면이 필요 없다
 	super._setup_water_reflection()
 	var well_x := _get_bottom_well_x()
 	if well_x < 0.0:
@@ -580,7 +727,7 @@ func _setup_gothic_props() -> void:
 	var w := float(room_width)
 	var prop_specs: Array[Dictionary] = []
 
-	var prop_zone := "" if _is_inkcel_zone() else pelagos_zone_key  # 잉크 구역에는 구 픽셀 소품을 놓지 않는다
+	var prop_zone := "" if (_is_inkcel_zone() or _has_inkcel_room_layers()) else pelagos_zone_key  # 잉크 구역·잉크 전용 방에는 구 픽셀 소품을 놓지 않는다
 	match prop_zone:
 		"z04":
 			prop_specs = [

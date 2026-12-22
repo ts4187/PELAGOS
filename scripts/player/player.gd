@@ -108,8 +108,12 @@ const INKCEL_JUMP_FALL := "res://assets/inkcel/player/player_jump_fall_6f.png"
 const INKCEL_ATTACK := "res://assets/inkcel/player/player_attack_side_5f.png"
 const INKCEL_ATTACK_VFX := "res://assets/inkcel/player/player_attack_vfx_5f.png"
 const INKCEL_HURT := "res://assets/inkcel/player/player_hurt_4f.png"
+const INKCEL_META := "res://assets/inkcel/player/player_inkcel_meta.json"
+# 7-11: 칸 크기·발바닥 줄·축소 배율은 메타 파일에서 동작별로 읽습니다.
+# 아래 세 값은 메타에 값이 없거나 메타를 못 읽었을 때만 쓰는 옛 규격입니다.
 const INKCEL_CELL := Vector2(192.0, 192.0)
 const INKCEL_FEET_Y := 176.0
+const INKCEL_TEXEL_SCALE := 1.0
 const INKCEL_SLASH_OFFSET := Vector2(48.0, -20.0)   # 옆 공격 참격 위치 (보이는 위치만, 판정과 무관)
 const INKCEL_STRIKE_FRAME := 2                      # 공격 시트에서 칼을 끝까지 뻗는 프레임
 const INKCEL_CUE_CENTER := Vector2(0.0, -38.0)      # 키 112px 몸의 한가운데
@@ -165,6 +169,8 @@ var _ripple_tex: Texture2D = null
 var _spark_tex: Texture2D = null
 
 var _inkcel_ground_y: float = 18.0
+## 애니메이션 이름 → {"cell": Vector2, "feet_y": float, "texel_scale": float, "hand_r": Array}
+var _inkcel_anim_spec: Dictionary = {}
 var _inkcel_attack_playing: bool = false
 
 var _lantern_aura: Node2D = null
@@ -295,9 +301,9 @@ func _setup_inkcel_visuals() -> void:
 	animated_sprite.visible = true
 	# 예전에 몸을 그리던 CloakSprite와 같은 층에 그립니다.
 	animated_sprite.z_index = cloak_sprite.z_index if cloak_sprite else 5
-	_place_inkcel_sprite(Vector2.ONE, 0.0, 0.0)
 	animated_sprite.play("idle")
 	_current_anim = "idle"
+	_place_inkcel_sprite(Vector2.ONE, 0.0, 0.0)
 	_hide_pixel_layers()
 
 
@@ -309,9 +315,13 @@ func _hide_pixel_layers() -> void:
 
 
 ## 늘어나거나 기울어도 발바닥이 늘 땅 높이에 붙어 있도록 스프라이트 위치를 거꾸로 계산합니다.
+## 7-11: 큰 칸(384) 시트는 texel_scale(0.5)만큼 줄여 그려서 게임 속 크기·발 위치가 옛 시트와 같게 됩니다.
 func _place_inkcel_sprite(body_scale: Vector2, rot: float, recoil_x: float) -> void:
-	var feet_from_center := (INKCEL_FEET_Y - INKCEL_CELL.y * 0.5) * body_scale.y
-	animated_sprite.scale = body_scale
+	var spec := _get_inkcel_spec(String(animated_sprite.animation))
+	var cell: Vector2 = spec["cell"]
+	var texel_scale := float(spec["texel_scale"])
+	var feet_from_center := (float(spec["feet_y"]) - cell.y * 0.5) * body_scale.y * texel_scale
+	animated_sprite.scale = body_scale * texel_scale
 	animated_sprite.rotation = rot
 	animated_sprite.position = Vector2(recoil_x, _inkcel_ground_y) - Vector2(0.0, feet_from_center).rotated(rot)
 
@@ -332,20 +342,64 @@ func _build_inkcel_sprite_frames() -> SpriteFrames:
 		{"names": ["focus", "focus_heal"], "path": INKCEL_IDLE, "frames": [0, 1, 2, 3], "fps": 6.0, "loop": true},
 		{"names": ["wall_slide"], "path": INKCEL_JUMP_FALL, "frames": [3], "fps": 8.0, "loop": true},
 	]
+	# 7-11: 시트 경로로 규격을 찾으므로, 다른 동작의 시트를 빌려 쓰는 임시 연결도 자동으로 맞습니다.
+	var sheet_specs := _load_inkcel_sheet_specs()
+	_inkcel_anim_spec.clear()
 	var sf := SpriteFrames.new()
 	for spec in specs:
-		var sheet := load(str(spec["path"])) as Texture2D
+		var path := str(spec["path"])
+		var sheet := load(path) as Texture2D
+		var sheet_spec: Dictionary = sheet_specs.get(path, _default_inkcel_spec())
+		var cell: Vector2 = sheet_spec["cell"]
 		for anim_name: String in spec["names"]:
+			_inkcel_anim_spec[anim_name] = sheet_spec
 			sf.add_animation(anim_name)
 			sf.set_animation_speed(anim_name, float(spec["fps"]))
 			sf.set_animation_loop(anim_name, bool(spec["loop"]))
 			for col: int in spec["frames"]:
 				var atlas := AtlasTexture.new()
 				atlas.atlas = sheet
-				atlas.region = Rect2(Vector2(float(col) * INKCEL_CELL.x, 0.0), INKCEL_CELL)
+				atlas.region = Rect2(Vector2(float(col) * cell.x, 0.0), cell)
+				if sheet and atlas.region.end.x > float(sheet.get_width()):
+					push_warning("잉크셀 시트 %s 의 %d번 칸이 그림 너비(%d)를 넘습니다. 메타의 칸 크기를 확인하세요." % [path, col, sheet.get_width()])
 				sf.add_frame(anim_name, atlas)
 	sf.remove_animation("default")
 	return sf
+
+
+## 메타에 값이 없을 때 쓰는 옛 규격 (칸 192x192 · 발바닥 176 · 축소 1.0)
+func _default_inkcel_spec() -> Dictionary:
+	return {"cell": INKCEL_CELL, "feet_y": INKCEL_FEET_Y, "texel_scale": INKCEL_TEXEL_SCALE, "hand_r": []}
+
+
+func _get_inkcel_spec(anim_name: String) -> Dictionary:
+	return _inkcel_anim_spec.get(anim_name, _default_inkcel_spec())
+
+
+## player_inkcel_meta.json을 한 번 읽어 "시트 경로 → 규격" 표를 만듭니다.
+## 동작 줄에 feet_y·texel_scale이 없으면 메타 맨 위 feet_y(없으면 176)와 1.0을 씁니다.
+## hand_r(칸별 오른손 좌표)은 읽어 두기만 하고 아직 쓰지 않습니다.
+func _load_inkcel_sheet_specs() -> Dictionary:
+	var result: Dictionary = {}
+	var parsed: Variant = null
+	if FileAccess.file_exists(INKCEL_META):
+		parsed = JSON.parse_string(FileAccess.get_file_as_string(INKCEL_META))
+	if not (parsed is Dictionary) or not (parsed.get("animations") is Dictionary):
+		push_warning("잉크셀 메타(%s)를 읽지 못해 옛 규격(칸 192 · 발바닥 176 · 축소 1.0)으로 그립니다." % INKCEL_META)
+		return result
+	var default_feet := float(parsed.get("feet_y", INKCEL_FEET_Y))
+	var anims: Dictionary = parsed["animations"]
+	for key in anims:
+		var row = anims[key]
+		if not (row is Dictionary) or not row.has("path"):
+			continue
+		result[str(row["path"])] = {
+			"cell": Vector2(float(row.get("cell_w", INKCEL_CELL.x)), float(row.get("cell_h", INKCEL_CELL.y))),
+			"feet_y": float(row.get("feet_y", default_feet)),
+			"texel_scale": float(row.get("texel_scale", INKCEL_TEXEL_SCALE)),
+			"hand_r": row.get("hand_r", []),
+		}
+	return result
 
 
 ## 지금 상태에 맞는 그림을 재생합니다. 공격 상태(약 0.12초)가 5프레임 재생보다 짧으므로,

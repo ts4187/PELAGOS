@@ -7,34 +7,134 @@
     "idle": {
       "path": "res://assets/inkcel/player/player_idle_4f.png",
       "frames": 4,
-      "cell_w": 192,
-      "cell_h": 192,
+      "cell_w": 384,
+      "cell_h": 384,
       "fps": 6,
-      "loop": true
+      "loop": true,
+      "feet_y": 352,
+      "texel_scale": 0.5,
+      "hand_r": [
+        [
+          240,
+          278
+        ],
+        [
+          239,
+          284
+        ],
+        [
+          239,
+          290
+        ],
+        [
+          240,
+          282
+        ]
+      ]
     },
     "run": {
       "path": "res://assets/inkcel/player/player_run_6f.png",
       "frames": 6,
-      "cell_w": 192,
-      "cell_h": 192,
+      "cell_w": 384,
+      "cell_h": 384,
       "fps": 11,
-      "loop": true
+      "loop": true,
+      "feet_y": 352,
+      "texel_scale": 0.5,
+      "hand_r": [
+        [
+          242,
+          288
+        ],
+        [
+          237,
+          296
+        ],
+        [
+          233,
+          306
+        ],
+        [
+          235,
+          305
+        ],
+        [
+          241,
+          285
+        ],
+        [
+          243,
+          280
+        ]
+      ]
     },
     "jump_fall": {
       "path": "res://assets/inkcel/player/player_jump_fall_6f.png",
       "frames": 6,
-      "cell_w": 192,
-      "cell_h": 192,
+      "cell_w": 384,
+      "cell_h": 384,
       "fps": 10,
-      "loop": false
+      "loop": false,
+      "feet_y": 352,
+      "texel_scale": 0.5,
+      "hand_r": [
+        [
+          228,
+          315
+        ],
+        [
+          239,
+          253
+        ],
+        [
+          240,
+          268
+        ],
+        [
+          234,
+          294
+        ],
+        [
+          230,
+          301
+        ],
+        [
+          225,
+          320
+        ]
+      ]
     },
     "attack_side": {
       "path": "res://assets/inkcel/player/player_attack_side_5f.png",
       "frames": 5,
-      "cell_w": 192,
-      "cell_h": 192,
+      "cell_w": 384,
+      "cell_h": 384,
       "fps": 18,
-      "loop": false
+      "loop": false,
+      "feet_y": 352,
+      "texel_scale": 0.5,
+      "hand_r": [
+        [
+          232,
+          282
+        ],
+        [
+          217,
+          301
+        ],
+        [
+          243,
+          254
+        ],
+        [
+          240,
+          303
+        ],
+        [
+          240,
+          288
+        ]
+      ]
     },
     "attack_vfx": {
       "path": "res://assets/inkcel/player/player_attack_vfx_5f.png",
@@ -47,10 +147,30 @@
     "hurt": {
       "path": "res://assets/inkcel/player/player_hurt_4f.png",
       "frames": 4,
-      "cell_w": 192,
-      "cell_h": 192,
+      "cell_w": 384,
+      "cell_h": 384,
       "fps": 10,
-      "loop": false
+      "loop": false,
+      "feet_y": 352,
+      "texel_scale": 0.5,
+      "hand_r": [
+        [
+          216,
+          213
+        ],
+        [
+          230,
+          233
+        ],
+        [
+          238,
+          261
+        ],
+        [
+          239,
+          276
+        ]
+      ]
     }
   }
 }
