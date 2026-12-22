@@ -3,7 +3,7 @@ class_name BossCinematic
 
 ## Unified 3-stage boss cinematic controller for Ch1 WaveBoss, Ch2 ClockBoss, Ch3 SignalBoss.
 ## - Intro: 2.8s first encounter (0.8s retry when GameState.boss_intro_seen[boss_id] == true),
-##   56px letterbox bars, 1.12x camera zoom/pan to boss, 36px GowunBatang boss name splash, skippable.
+##   56px letterbox bars, camera pan to boss, 36px GowunBatang boss name splash, skippable.
 ## - Phase 2: 1.2s transition with 0.4s slow-motion + zoom pulse + reactive background trigger.
 ## - Defeat: 3.5s climax with 0.35x slow-motion, 5 crack light rays, pure-white purification flash,
 ##   and handoff to ch0X_clear CinematicStoryOverlay.
@@ -37,7 +37,8 @@ var _seal_quote: String = "\"우리는 빛을 원했고, 고래는 심장을 내
 var _boss_node: Node2D = null
 var _player_node: CharacterBody2D = null
 var _camera: Camera2D = null
-var _base_zoom: Vector2 = Vector2(1.75, 1.75)
+# Phase 7-12: 방의 BASE_CAMERA_ZOOM을 읽기 전 예비값 (놀이 화면 1.3배)
+var _base_zoom: Vector2 = Vector2(1.3, 1.3)
 var _defeat_screen_pos: Vector2 = Vector2(920.0, 420.0)
 var _just_started: bool = false
 
