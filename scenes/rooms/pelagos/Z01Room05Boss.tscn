@@ -121,7 +121,7 @@ collision_mask = 2
 shape = SubResource("7")
 
 [node name="WaveBoss" parent="." instance=ExtResource("4")]
-position = Vector2(980, 465)
+position = Vector2(900, 465)
 player_path = NodePath("../Player")
 
 [node name="FloorRight" type="StaticBody2D" parent="."]

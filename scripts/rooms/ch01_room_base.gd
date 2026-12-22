@@ -16,9 +16,12 @@ const FRAGMENT_SCENE := preload("res://scenes/objects/MemoryFragment.tscn")
 const WATER_SHADER := preload("res://scripts/rooms/water_reflection.gdshader")
 const DEATH_MONO_SHADER := preload("res://scripts/vfx/death_monochrome.gdshader")
 const PELAGOS_CAMERA_SCRIPT := preload("res://scripts/core/pelagos_camera.gd")
-# PelagosCamera.FIXED_ZOOM과 같은 1280x720 네이티브 배율 (Phase 7-1 2D 잉크·셀 전환)
-const EXPLORE_CAMERA_ZOOM := Vector2(1.0, 1.0)
-const BOSS_CAMERA_ZOOM := Vector2(1.0, 1.0)
+# PelagosCamera.FIXED_ZOOM과 같은 값이어야 한다 (Phase 7-12: 놀이 화면 1.3배, 보이는 넓이 약 985x554)
+const EXPLORE_CAMERA_ZOOM := Vector2(1.3, 1.3)
+const BOSS_CAMERA_ZOOM := Vector2(1.3, 1.3)
+# Phase 7-12: 보스방에서 카메라 목표를 주인공과 보스의 가운데 쪽으로 당긴다
+const BOSS_FRAME_PULL := 0.5          # 0 = 주인공만, 0.5 = 둘의 가운데
+const BOSS_FRAME_PLAYER_KEEP := 280.0 # 목표가 주인공에게서 가로로 이만큼까지만 멀어진다
 var BASE_CAMERA_ZOOM: Vector2 = EXPLORE_CAMERA_ZOOM
 
 @export var room_id: String = "ch01_01"
@@ -797,7 +800,7 @@ func _setup_camera() -> void:
 	if camera is PelagosCamera:
 		var pcam := camera as PelagosCamera
 		pcam.configure_room(room_width, room_height, bottom_lim)
-		pcam.snap_to_target(player.global_position, float(player.facing))
+		pcam.snap_to_target(_get_camera_follow_target(), float(player.facing))
 	else:
 		var half_w := 640.0 / BASE_CAMERA_ZOOM.x
 		var half_h := 360.0 / BASE_CAMERA_ZOOM.y
@@ -858,6 +861,21 @@ func _connect_room_triggers() -> void:
 						player.global_position = safe_spawn.global_position
 						player.velocity = Vector2.ZERO
 		)
+
+
+# Phase 7-12: 카메라가 따라갈 목표. 탐험 방은 주인공 위치 그대로, 보스방은 보스 쪽으로 가로만 당긴다.
+# 보스가 없거나 쓰러졌으면(is_defeated == true) 주인공 위치로 돌아간다.
+# is_defeated가 없는 옛 보스는 get()이 null을 돌려주므로 bool()로 바꾸지 않고 == true로 비교한다.
+func _get_camera_follow_target() -> Vector2:
+	var p := player.global_position
+	if not is_boss_room:
+		return p
+	var boss := _find_boss_node() as Node2D
+	if boss == null or not is_instance_valid(boss) or boss.get("is_defeated") == true:
+		return p
+	var mid_x := lerpf(p.x, boss.global_position.x, BOSS_FRAME_PULL)
+	var x := clampf(mid_x, p.x - BOSS_FRAME_PLAYER_KEEP, p.x + BOSS_FRAME_PLAYER_KEEP)
+	return Vector2(x, p.y)
 
 
 func _find_boss_node() -> Node:
@@ -1082,7 +1100,7 @@ func reset_death_visuals() -> void:
 	if is_instance_valid(camera):
 		camera.zoom = BASE_CAMERA_ZOOM
 		if camera is PelagosCamera and is_instance_valid(player):
-			(camera as PelagosCamera).snap_to_target(player.global_position, float(player.facing))
+			(camera as PelagosCamera).snap_to_target(_get_camera_follow_target(), float(player.facing))
 	if _post_fx_mat:
 		_post_fx_mat.set_shader_parameter("saturation", 1.0)
 		_post_fx_mat.set_shader_parameter("vignette_strength", 0.0)
@@ -1120,7 +1138,7 @@ func _process(delta: float) -> void:
 
 	if is_instance_valid(player) and is_instance_valid(camera) and (_boss_cinematic == null or not _boss_cinematic.is_playing()):
 		if camera is PelagosCamera:
-			(camera as PelagosCamera).follow_target(player.global_position, float(player.facing), delta, player.velocity.x)
+			(camera as PelagosCamera).follow_target(_get_camera_follow_target(), float(player.facing), delta, player.velocity.x)
 		else:
 			var half_w := 640.0 / maxf(1.0, camera.zoom.x)
 			var half_h := 360.0 / maxf(1.0, camera.zoom.y)
