@@ -8,6 +8,8 @@ extends SceneTree
 ## 5) Coralia (z04_04) & Pelagia (z05_04 -> Seal #1 + Jellyfish Glide) bosses + weighted FSM + 0% hitstun + 0.09s white_flash
 ## 6) GameState progression flags save/load + MapOverlay 16-room render + pelagos_lore_ko.json + season1_ko.json intact
 
+const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
+
 const ALL_16_ROOMS := [
 	"z00_01", "z00_02",
 	"z01_01", "z01_02", "z01_03", "z01_04", "z01_05", "z01_06",
@@ -93,8 +95,8 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 		await process_frame
 
 		var cam := room.get_node_or_null("Camera2D") as Camera2D
-		# Phase 7-1: 1280x720 네이티브 2D 잉크·셀 기본 줌 1.0x 검증
-		var zoom_ok := cam != null and cam.zoom == Vector2(1.0, 1.0)
+		# Phase 7-12: 1280x720 화면에 놀이 화면 기본 줌 1.3x 검증
+		var zoom_ok := cam != null and cam.zoom.is_equal_approx(PLAY_ZOOM)
 		var props_root := room.get_node_or_null("GothicProps")
 		var forbidden_found := ""
 		if props_root:
@@ -102,7 +104,7 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 				if c.name in FORBIDDEN_PROPS:
 					forbidden_found = c.name
 					break
-		_check(zoom_ok and forbidden_found == "", "Room %s loads with zoom=(1,1) and 0 legacy hospital/pool props" % rid)
+		_check(zoom_ok and forbidden_found == "", "Room %s loads with zoom=(1.3,1.3) and 0 legacy hospital/pool props" % rid)
 
 		if rid == "z00_01":
 			# Phase 7-1 Day 2: z00 등대 항구 2D 잉크·셀 배경(1280x720 풀커버)·심해 벤치·유리 기록관 검증
@@ -142,9 +144,9 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 			_check(ped != null and ped.texture != null and ped.scale == Vector2.ONE, "z01_02 grounds MemoryFragmentHub on memory_shrine_pedestal.png")
 			if cam != null and door != null:
 				var door_top := (door as Node2D).position.y - 96.0
-				# Phase 7-1: zoom=1.0 (1280x720) 뷰포트 상단 = cam.global_position.y - 360.0
-				var cam_top := cam.global_position.y - 360.0
-				_check(door_top >= cam_top, "z01_02 FinalSealDoor top (%.0f) fits unclipped inside zoom=1.0 viewport (cam_top=%.0f)" % [door_top, cam_top])
+				# Phase 7-12: zoom=1.3 (1280x720) 뷰포트 상단 = cam.global_position.y - 360.0 / cam.zoom.y
+				var cam_top := cam.global_position.y - 360.0 / cam.zoom.y
+				_check(door_top >= cam_top, "z01_02 FinalSealDoor top (%.0f) fits unclipped inside zoom=1.3 viewport (cam_top=%.0f)" % [door_top, cam_top])
 
 		var bp := root.get_node_or_null("BulletPool")
 		if bp:
@@ -343,9 +345,9 @@ func _test_coralia_and_pelagia_bosses() -> void:
 	var pel_cam := pel_room.get_node_or_null("Camera2D") as Camera2D
 	if pel != null and pel_cam != null:
 		var pel_top := (pel as Node2D).global_position.y - 112.0
-		# Phase 7-1: zoom=1.0 (1280x720) 뷰포트 상단 = pel_cam.global_position.y - 360.0
-		var pel_cam_top := pel_cam.global_position.y - 360.0
-		_check(pel_top >= pel_cam_top + 26.0, "PelagiaBoss top (%.0f) fits below top HUD inside zoom=1.0 viewport (cam_top=%.0f)" % [pel_top, pel_cam_top])
+		# Phase 7-12: zoom=1.3 (1280x720) 뷰포트 상단 = pel_cam.global_position.y - 360.0 / pel_cam.zoom.y
+		var pel_cam_top := pel_cam.global_position.y - 360.0 / pel_cam.zoom.y
+		_check(pel_top >= pel_cam_top + 26.0, "PelagiaBoss top (%.0f) fits below top HUD inside zoom=1.3 viewport (cam_top=%.0f)" % [pel_top, pel_cam_top])
 	pel._telegraph_timer = 0.50
 	var p_tg_before: float = pel._telegraph_timer
 	pel.apply_damage(10.0, false)
@@ -638,7 +640,7 @@ func _test_npc_sprites_boss_name_and_hud_polish() -> void:
 		r.queue_free()
 		await process_frame
 
-	# 2. Nautilarch boss name branch (z01_05 vs legacy ch01_05) + zoom=1.0 framing
+	# 2. Nautilarch boss name branch (z01_05 vs legacy ch01_05) + zoom=1.3 framing
 	var z01_boss := (load("res://scenes/rooms/pelagos/Z01Room05Boss.tscn") as PackedScene).instantiate()
 	root.add_child(z01_boss)
 	await physics_frame
@@ -647,9 +649,9 @@ func _test_npc_sprites_boss_name_and_hud_polish() -> void:
 	_check(wb_pelagos != null and str(wb_pelagos.get("boss_name")) == "수문의 나선거수, 노틸라크", "z01_05 WaveBoss displays PELAGOS boss name '수문의 나선거수, 노틸라크'")
 	if wb_pelagos != null and wb_cam != null:
 		var wb_top := (wb_pelagos as Node2D).global_position.y - 10.0 - 128.0
-		# Phase 7-1: zoom=1.0 (1280x720) 뷰포트 상단 = wb_cam.global_position.y - 360.0
-		var wb_cam_top := wb_cam.global_position.y - 360.0
-		_check(wb_top >= wb_cam_top + 26.0, "z01_05 Nautilarch top (%.0f) fits unclipped below HUD inside zoom=1.0 viewport (cam_top=%.0f)" % [wb_top, wb_cam_top])
+		# Phase 7-12: zoom=1.3 (1280x720) 뷰포트 상단 = wb_cam.global_position.y - 360.0 / wb_cam.zoom.y
+		var wb_cam_top := wb_cam.global_position.y - 360.0 / wb_cam.zoom.y
+		_check(wb_top >= wb_cam_top + 26.0, "z01_05 Nautilarch top (%.0f) fits unclipped below HUD inside zoom=1.3 viewport (cam_top=%.0f)" % [wb_top, wb_cam_top])
 	z01_boss.queue_free()
 	await process_frame
 

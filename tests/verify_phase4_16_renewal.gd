@@ -3,6 +3,7 @@ extends SceneTree
 ## Headless verification for Phase 4-1.6 (Gothic Pixel Renewal, 1.75x Close-Up Camera,
 ## 3-Layer Paperdoll, 5 Weapons, Gothic Enemies/Bosses, 4-Bus AudioManager & 25 SFX, 4-1.5C QA fixes).
 
+const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
 var _failures: Array[String] = []
 
 
@@ -38,7 +39,7 @@ func _run_suite() -> void:
 	am.call("set_bgm_layer", "combat", 0.75)
 	_check(is_equal_approx(float(am.call("get_bgm_layer", "combat")), 0.75), "AudioManager.set_bgm_layer() hook works")
 
-	# 2. 본편 방(z01_01, z05_01) 2D 잉크·셀 1.0x 기본 줌, 조명 톤 및 프롭/타일 배치 검증 (시즌1 방 제거)
+	# 2. 본편 방(z01_01, z05_01) 2D 잉크·셀 1.3x 기본 줌, 조명 톤 및 프롭/타일 배치 검증 (시즌1 방 제거)
 	gs.call("start_new_journey", 3)
 	var z01_r1_scene := load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene
 	var z01_r1 := z01_r1_scene.instantiate()
@@ -46,7 +47,7 @@ func _run_suite() -> void:
 	await process_frame
 	var cam1 := z01_r1.get_node("Camera2D") as Camera2D
 	var base_z1: Vector2 = z01_r1.get("BASE_CAMERA_ZOOM")
-	_check(cam1.zoom == base_z1 and cam1.zoom == Vector2(1.0, 1.0), "2D ink-cel Camera2D.zoom matches BASE_CAMERA_ZOOM == Vector2(1.0, 1.0) (actual=%s)" % str(cam1.zoom))
+	_check(cam1.zoom.is_equal_approx(base_z1) and cam1.zoom.is_equal_approx(PLAY_ZOOM), "2D ink-cel Camera2D.zoom matches BASE_CAMERA_ZOOM ~= Vector2(1.3, 1.3) (actual=%s)" % str(cam1.zoom))
 	var we1 := z01_r1.get("_world_env") as WorldEnvironment
 	_check(we1 != null and we1.environment.glow_intensity <= 0.35, "Deep-sea exploration glow_intensity <= 0.35 (actual=%.2f)" % (we1.environment.glow_intensity if we1 else -1.0))
 	var tiles1 := z01_r1.get_node_or_null("GothicTiles")
@@ -60,7 +61,7 @@ func _run_suite() -> void:
 	await process_frame
 	var cam5 := z05_r1.get_node("Camera2D") as Camera2D
 	var base_z5: Vector2 = z05_r1.get("BASE_CAMERA_ZOOM")
-	_check(cam5.zoom == base_z5 and cam5.zoom == Vector2(1.0, 1.0), "Z05Room01Descent Camera2D.zoom == Vector2(1.0, 1.0) (actual=%s)" % str(cam5.zoom))
+	_check(cam5.zoom.is_equal_approx(base_z5) and cam5.zoom.is_equal_approx(PLAY_ZOOM), "Z05Room01Descent Camera2D.zoom ~= Vector2(1.3, 1.3) (actual=%s)" % str(cam5.zoom))
 	var props5 := z05_r1.get_node_or_null("GothicProps")
 	_check(props5 != null and props5.get_child_count() >= 2, "GothicProps placed in Z05Room01Descent")
 	z05_r1.queue_free()
