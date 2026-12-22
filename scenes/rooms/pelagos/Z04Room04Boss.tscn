@@ -131,7 +131,7 @@ collision_mask = 2
 shape = SubResource("4")
 
 [node name="CoraliaBoss" parent="." instance=ExtResource("4")]
-position = Vector2(940, 560)
+position = Vector2(900, 560)
 player_path = NodePath("../Player")
 
 [node name="PlatformClimb1" type="StaticBody2D" parent="."]
