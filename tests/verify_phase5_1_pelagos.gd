@@ -4,10 +4,11 @@ extends SceneTree
 ## - data/story/pelagos_lore_ko.json 로드 및 1~3구역/석판/봉인 대사 확인
 ## - WeaponData 심해 유물 무기 5종·등불 3종·망토 3종 확인
 ## - TitleScreen 2D 잉크셀 title_pelagos_bg.png, Linear, scale=1.0, snap OFF 확인
-## - z01_01 (Z01Room01Plaza) GlassTablet, BASE_CAMERA_ZOOM == (1,1), AreaBanner, PogoSpikeSprite 확인
+## - z01_01 (Z01Room01Plaza) GlassTablet, BASE_CAMERA_ZOOM ~= (1.3,1.3), AreaBanner, PogoSpikeSprite 확인
 ## - Z04Room04Boss CoraliaBoss & Z08Room02Belfry NPC(마리나/코넬 호환) 대화 확인
 ## - BossCinematic.play_seal_vision() & shake_scale == 0.0 접근성 가드 확인
 
+const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
 var _failed: int = 0
 
 
@@ -91,7 +92,7 @@ func _run() -> void:
 	title.queue_free()
 	await process_frame
 
-	# 4. 본편 z01_01 (Z01Room01Plaza): GlassTablet, BASE_CAMERA_ZOOM == (1,1), AreaBanner, 플랫폼·포고가시, 등불 숨김
+	# 4. 본편 z01_01 (Z01Room01Plaza): GlassTablet, BASE_CAMERA_ZOOM ~= (1.3,1.3), AreaBanner, 플랫폼·포고가시, 등불 숨김
 	var death_shader := FileAccess.get_file_as_string("res://scripts/vfx/death_monochrome.gdshader")
 	_check(death_shader != "" and not death_shader.contains("filter_linear_mipmap"), "death_monochrome.gdshader omits filter_linear_mipmap (WebGL warnings == 0)")
 
@@ -102,7 +103,7 @@ func _run() -> void:
 	await physics_frame
 
 	var zoom_v: Vector2 = z01.get("BASE_CAMERA_ZOOM")
-	_check(zoom_v == Vector2(1.0, 1.0), "z01_01 BASE_CAMERA_ZOOM == Vector2(1.0, 1.0)")
+	_check(zoom_v.is_equal_approx(PLAY_ZOOM), "z01_01 BASE_CAMERA_ZOOM ~= Vector2(1.3, 1.3) (actual=%s)" % str(zoom_v))
 
 	var tablet := z01.get_node_or_null("GlassTablet") as Node2D
 	var tablet_spr := tablet.get_node_or_null("Sprite2D") as Sprite2D if tablet else null
