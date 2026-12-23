@@ -318,6 +318,8 @@ func _on_body_entered(body: Node) -> void:
 	if not is_active:
 		return
 	if is_player_bullet:
+		if body.is_in_group("melee_only"):
+			return   # 노틸라크의 박힌 닻: 근접으로만 반응하고 탄은 지나감
 		if body.has_method("apply_ranged_damage"):
 			body.apply_ranged_damage(damage)
 		elif body.has_method("apply_damage"):

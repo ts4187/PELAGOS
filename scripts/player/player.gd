@@ -1403,8 +1403,9 @@ func _start_melee(forced_dir: Vector2 = Vector2.ZERO, is_charged: bool = false) 
 		melee_area.position = _melee_dir * (get_melee_offset() * reach_scale)
 
 
-func _apply_pogo_rebound() -> void:
-	velocity.y = POGO_VELOCITY
+## rebound_velocity는 튀어 오르는 속도입니다. 노틸라크의 박힌 닻처럼 더 높이 튀는 물체는 "pogo_velocity" 값을 가집니다.
+func _apply_pogo_rebound(rebound_velocity: float = POGO_VELOCITY) -> void:
+	velocity.y = rebound_velocity
 	_dash_cd_timer = 0.0
 	_air_leaps_left = 1
 	_coyote_timer = 0.0
@@ -1475,7 +1476,7 @@ func _check_melee_hits() -> void:
 		elif _melee_dir == Vector2.DOWN and body.is_in_group("pogoable"):
 			_melee_hit_targets.append(body)
 			_spawn_melee_impact(melee_area.global_position)
-			_apply_pogo_rebound()
+			_apply_pogo_rebound(float(body.get_meta("pogo_velocity", POGO_VELOCITY)))
 			HitFeel.trigger_shake(2.0, 0.06, Vector2(0.0, -2.5))
 			HitFeel.trigger_hitstop(POGO_HITSTOP_MS, 80)
 
