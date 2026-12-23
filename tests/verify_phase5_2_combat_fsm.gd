@@ -132,10 +132,10 @@ func _test_nautilarch_boss_sheet_and_fsm() -> void:
 	var atk_row := int(spr.region_rect.position.y)
 	_check(not fired.is_empty() and fired[0] == kind and atk_row != tg_row and atk_row != idle_row, "WaveBoss attack (%s) fires after the hit and shows its own sheet row (y=%d)" % [str(fired), atk_row])
 
-	# 2페이즈: 체력 260 아래로 내려가면 바뀌고, 대기 그림도 1페이즈와 다름
+	# 2페이즈: 체력 675 아래로 내려가면 바뀌고, 대기 그림도 1페이즈와 다름
 	for _i in range(60):
 		boss._physics_process(1.0 / 60.0)
-	boss.apply_damage(270.0, false)
+	boss.apply_damage(676.0, false)
 	for _i in range(30):
 		boss._physics_process(1.0 / 60.0)
 	_check(boss.phase == 2 and int(spr.region_rect.position.y) != idle_row, "WaveBoss Phase 2 idle shows a different sheet row from Phase 1 idle (y=%d)" % int(spr.region_rect.position.y))

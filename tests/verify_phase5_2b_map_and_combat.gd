@@ -175,7 +175,7 @@ func _test_progression_route_and_shortcuts() -> void:
 	await process_frame
 	var naut := boss1_room.get_node_or_null("WaveBoss")
 	if naut:
-		naut.apply_damage(999.0, true)
+		naut.apply_damage(float(naut.max_hp) + 1.0, true)
 	_check(bool(gs.get("has_tide_dash")) and bool(gs.call("is_boss_defeated", "z01_nautilarch")), "Defeating Nautilarch in z01_05 sets has_tide_dash=true")
 	gate_room.call("_refresh_pelagos_gates")
 	_check(gate_body != null and gate_body.collision_layer == 0, "z04_01 TideDashGate opens immediately after has_tide_dash=true")

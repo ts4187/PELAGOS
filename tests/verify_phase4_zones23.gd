@@ -272,11 +272,11 @@ func _test_nautilarch_and_pelagia_bosses(hit_feel: Node, game_state: Node, bulle
 	var barrier := r1.get_node_or_null("LeftBarrier") as StaticBody2D
 	_assert_true(wb != null and barrier != null, "Z01Room05Boss has WaveBoss and LeftBarrier")
 	_assert_true(barrier.collision_layer == 1, "LeftBarrier is locked during boss fight")
-	_assert_approx(wb.hp, 520.0, 0.01, "WaveBoss starts at 520 HP")
-	wb.apply_damage(260.0, false)
-	_assert_true(wb.phase == 2, "WaveBoss enters Phase 2 at HP <= 260")
+	_assert_approx(wb.hp, 1350.0, 0.01, "WaveBoss starts at 1350 HP")
+	wb.apply_damage(675.0, false)
+	_assert_true(wb.phase == 2, "WaveBoss enters Phase 2 at HP <= 675")
 	wb.set("_phase_shield_timer", 0.0)
-	wb.apply_damage(260.0, true)
+	wb.apply_damage(675.0, true)
 	await process_frame
 	_assert_true(wb.is_defeated and game_state.is_boss_defeated("z01_nautilarch"), "WaveBoss defeated and recorded as z01_nautilarch")
 	_assert_true(barrier.collision_layer == 0, "LeftBarrier unlocks after WaveBoss defeat")

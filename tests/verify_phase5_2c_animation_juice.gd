@@ -231,7 +231,8 @@ func _test_shake_scale_zero_accessibility() -> void:
 	if boss:
 		# 7-14: 2페이즈로 바꾼 뒤 12초 동안 나오는 모든 공격에서 카메라가 움직이지 않는지 매 프레임 본다
 		Z1.skip_boss_intro(room)
-		boss.apply_damage(270.0, true)
+		boss.apply_damage(float(boss.max_hp) * 0.5 + 1.0, true)
+		_check(int(boss.phase) == 2, "WaveBoss is in Phase 2 before the shake check (hp=%.0f)" % float(boss.hp))
 		var fired: Array[String] = []
 		boss.connect("boss_attack_fired", func(k: String) -> void: fired.append(k))
 		var worst := 0.0

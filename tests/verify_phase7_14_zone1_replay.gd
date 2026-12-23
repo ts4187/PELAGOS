@@ -109,7 +109,7 @@ const BOSS_ATTACKS := {
 }
 const BOSS_HALF_W := 90.0
 const MASH_FAST := 17  # 작살 세검 재사용 0.26초(16프레임)가 끝나자마자 다시 누름
-const MASH_SLOW := 48  # 고치기 전 보스를 20.1초에 잡는 간격 (기획서 기준 측정 20.2초와 같은 빠르기)
+const MASH_SLOW := 48  # 0.8초. 고치기 전 보스를 약 20초에 잡던 간격. 참고 값으로만 적는다
 
 var _passed: int = 0
 var _failed: int = 0
@@ -1065,7 +1065,7 @@ func _section_boss_move() -> void:
 	var player := ctx["player"] as CharacterBody2D
 	for ph in [1, 2]:
 		if ph == 2:
-			boss.call("apply_damage", 261.0, false)
+			boss.call("apply_damage", 676.0, false)
 			for _i in 90:
 				await _boss_tick(ctx)
 		var lo := INF
@@ -1102,7 +1102,7 @@ func _section_boss_move() -> void:
 
 
 ## 보스 앞에 붙어 서서 근접 공격만 계속 누르는 봇.
-## 합격 판정은 쉬지 않고 누르는 봇(MASH_FAST)으로 한다. 느린 봇은 기획서의 기준 측정(20.2초)과 견주는 참고 값이다.
+## 합격 판정은 쉬지 않고 누르는 봇(MASH_FAST)으로 한다. 느린 봇은 고치기 전 보스(약 20초·4~5번 맞음)와 견주는 참고 값이다.
 func _section_boss_mash() -> void:
 	if not await _boss_is_new("제자리 연타 봇"):
 		return
@@ -1158,7 +1158,7 @@ func _section_boss_dodge() -> void:
 		var boss := ctx["boss"] as Node2D
 		var player := ctx["player"] as CharacterBody2D
 		if ph == 2:
-			boss.call("apply_damage", 261.0, false)
+			boss.call("apply_damage", 676.0, false)
 			for _i in 90:
 				await _boss_tick(ctx)
 		var id := ""
