@@ -49,9 +49,9 @@ function pic(file, P, o = {}) {
   T.raw({ k: 'pic', file, x, y, w, h, W, H, cx: (W - w) * (o.px ?? 0.5), cy: (H - h) * (o.py ?? 0.5), alt: `모양:${rel}|${o.alt || ''}` });
 }
 // 누끼 인물: 높이 H로 (x, y)에 놓고 칸 아래(bottom)에서 자른다
-function figure(file, x, y, H, bottom, alt = '') {
+function figure(file, x, y, H, bottom, alt = '', right = 1e9) { // right를 주면 칸 오른쪽에서도 자른다
   const d = T.dims(file), W = H * d.w / d.h, h = Math.min(H, bottom - y);
-  T.raw({ k: 'pic', file, x, y, w: W, h, W, H, cx: 0, cy: 0, alt: '|' + alt });
+  T.raw({ k: 'pic', file, x, y, w: Math.min(W, right - x), h, W, H, cx: 0, cy: 0, alt: '|' + alt });
 }
 const panel = (file, P, o = {}) => { pic(file, P, o); if (o.on) o.on(); frame(P, o.w || 7); };
 // 먹색 바탕 위의 무기: 세로 그림을 눕혀 넣는다

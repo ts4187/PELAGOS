@@ -1,6 +1,6 @@
 // 이야기 장면 그림 모음. S.이름(x, y, w, h)로 먹색 칸 하나를 그린다. 기준 크기 324×230
 'use strict';
-const D = require('./도구.cjs');
+const { T: D, edge } = require('../../기록책 디자인/책_틀.cjs');
 const { C, K, rect, line, oval, poly, text, stand, elderMark, curve, arc, whale, chain, drop, note, bell, dome, valve, book, sheet, stele, kid, ribs, fork, tag, cold, gate, arrow, pipe, cover, img } = D;
 const S = {};
 // 칸을 깔고, 가운데 기준 좌표를 돌려준다. q(dx, dy) = 칸 안의 점, u = 배율
@@ -10,15 +10,15 @@ const who = (f, x, y, w, h) => stand('' + f, x, y, w, h);
 const floor = (b, u, c = '323C45') => rect(b.x, b.y + b.h - 26 * u, b.w, 26 * u, c);
 
 // ── 300년 전 ──
-def('여러고래', (u, q, b) => { whale(...q(-70, -58), 150 * u, { c: '3E5563' }); whale(...q(70, -20), 170 * u, { c: '46606E' }); whale(...q(-52, 32), 130 * u, { c: '3E5563' }); [[-110, 5], [-10, -62], [128, 30], [30, 38]].forEach(p => drop(...q(...p), 12 * u)); floor(b, u); dome(...q(96, 90), 110 * u, 44 * u, K.G, true); });
+def('여러고래', (u, q, b) => { whale(...q(-70, -58), 150 * u, { c: '4B7081' }); whale(...q(70, -20), 170 * u, { c: '5A8294' }); whale(...q(-52, 32), 130 * u, { c: '4B7081' }); [[-110, 5], [-10, -62], [128, 30], [30, 38]].forEach(p => drop(...q(...p), 12 * u)); floor(b, u); dome(...q(96, 90), 110 * u, 44 * u, K.G, true); });
 def('온기관', (u, q, b) => { dome(...q(0, -40), 190 * u, 62 * u, K.G, true); [-46, 0, 46].forEach(d => { pipe([q(d, -38), q(d, 42)], K.R, 9 * u); drop(...q(d, 2), 9 * u); }); whale(...q(0, 56), 226 * u, { eye: 'shut' }); });
 def('버려진고래', (u, q, b) => { floor(b, u, '2F2A45'); ribs(...q(0, 88), 250 * u, 130 * u, true); }, '241F38');
-def('마지막고래', (u, q, b) => { whale(...q(0, 0), 270 * u, { eye: 'shut', c: '33414C' }); [[-60, -72], [10, -80], [80, -66]].forEach(p => cold(...q(...p), 11 * u)); drop(...q(-10, 72), 14 * u); });
-def('장부72', (u, q, b) => { book(...q(0, 14), 190 * u, 130 * u); text(b.x, b.y + 14 * u, '72시간', { s: Math.round(34 * u), c: K.G, w: b.w, al: 'c' }); });
+def('마지막고래', (u, q, b) => { whale(...q(0, 0), 270 * u, { eye: 'shut', c: '41606F' }); [[-60, -72], [10, -80], [80, -66]].forEach(p => cold(...q(...p), 11 * u)); drop(...q(-10, 72), 14 * u); });
+def('장부72', (u, q, b) => { const big = u > 0.7; book(...q(0, big ? 18 : 0), 190 * u, 130 * u); if (big) text(b.x, b.y + 12 * u, '72시간', { s: Math.round(34 * u), c: K.G, w: b.w, al: 'c' }); });
 def('사슬', (u, q, b) => { whale(...q(0, 0), 270 * u, { eye: 'shut' }); chain(...q(-90, -98), ...q(-60, 98), K.G, 10 * u); chain(...q(6, -98), ...q(-6, 98), K.G, 10 * u); chain(...q(96, -98), ...q(66, 98), K.G, 10 * u); });
 def('세봉인', (u, q, b) => { whale(...q(0, 62), 170 * u, {}); [[-96, K.B], [0, K.G], [96, K.V]].forEach(([d, col]) => note(...q(d, -44), 74 * u, col)); });
 def('찢긴노래', (u, q, b) => { whale(...q(0, 66), 190 * u, { eye: 'shut' }); [[-96, -44, K.B], [0, -62, K.G], [96, -44, K.V]].forEach(([a, c, col]) => { rect(q(a - 32, c - 38)[0], q(a - 32, c - 38)[1], 64 * u, 76 * u, null, { s: K.L, sw: 2 }); note(...q(a, c), 48 * u, col); line(...q(a, c + 42), ...q(a * 0.45, 34), col, 2, true); }); });
-def('폭주', (u, q, b) => { [118, 100, 82].forEach((r, i) => { const P = []; for (let k = 0; k <= 36; k++) { const a = k * Math.PI / 18, rr = r * (k % 2 ? 0.9 : 1); P.push(q(rr * 1.25 * Math.cos(a), rr * 0.92 * Math.sin(a))); } poly(P, null, { s: K.R, sw: 2 + i, open: true }); }); whale(...q(0, 0), 170 * u, { eyec: K.R, c: '4A2F35' }); });
+def('폭주', (u, q, b) => { [118, 100, 82].forEach((r, i) => { const P = []; for (let k = 0; k <= 36; k++) { const a = k * Math.PI / 18, rr = r * (k % 2 ? 0.9 : 1); P.push(q(rr * 1.25 * Math.cos(a), rr * 0.92 * Math.sin(a))); } poly(P, null, { s: K.R, sw: 2 + i, open: true }); }); whale(...q(0, 0), 170 * u, { eyec: K.R, c: '7A3E42' }); });
 def('잠수부대', (u, q, b) => { [-110, -55, 0, 55, 110].forEach((d, i) => { kid(...q(d, -8 + (i % 2) * 26), 58 * u); note(...q(d + 4, -72 + (i % 2) * 22), 24 * u, K.T); }); arrow(...q(-146, -60), ...q(-146, 80), K.L, 3, 14 * u); });
 def('닫힌문', (u, q, b) => { floor(b, u); gate(...q(-20, 88), 150 * u, 170 * u); line(...q(-95, 4), ...q(55, 4), K.G, 9 * u); sheet(...q(106, -46), 74 * u, 60 * u, '기록', K.T); kid(...q(108, 44), 56 * u); });
 def('온실과항구', (u, q, b) => { rect(b.x, b.y, b.w / 2, b.h, '4A3A22'); dome(...q(-81, 62), 128 * u, 74 * u, K.G, true); drop(...q(-81, -58), 16 * u); dome(...q(81, 62), 128 * u, 74 * u, '5C7480'); cold(...q(56, -54), 16 * u); cold(...q(104, -34), 11 * u); });
@@ -44,7 +44,7 @@ S['대시'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('abil
 S['활공'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('ability_jelly_glide.png', x, y, w, h); };
 S['도약'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('ability_buoyancy_jump.png', x, y, w, h); };
 S['음파'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('ability_whale_sonar.png', x, y, w, h); };
-def('떼어냄', (u, q, b) => { whale(...q(-50, -10), 200 * u, { eyec: K.R, c: '4A2F35' }); chain(...q(-90, -100), ...q(-70, 100), K.G, 8 * u); arrow(...q(52, 6), ...q(84, 16), K.R, 4, 14 * u); oval(...q(118, 30), 26 * u, K.W); curve([q(108, 8), q(100, -14), q(110, -28)], K.R, 6 * u); curve([q(128, 8), q(136, -14), q(126, -28)], K.R, 6 * u); });
+def('떼어냄', (u, q, b) => { whale(...q(-50, -10), 200 * u, { eyec: K.R, c: '7A3E42' }); chain(...q(-90, -100), ...q(-70, 100), K.G, 8 * u); arrow(...q(52, 6), ...q(84, 16), K.R, 4, 14 * u); oval(...q(118, 30), 26 * u, K.W); curve([q(108, 8), q(100, -14), q(110, -28)], K.R, 6 * u); curve([q(128, 8), q(136, -14), q(126, -28)], K.R, 6 * u); });
 def('감시', (u, q, b) => { dome(...q(76, 78), 150 * u, 100 * u, K.G, true); elderMark('share', ...q(48, -96), 54 * u, 54 * u); who('cut_coralia.png', ...q(-150, -100), 130 * u, 210 * u); line(...q(-30, -40), ...q(34, -50), K.R, 3, true); });
 def('뿔음차', (u, q, b) => { who('cut_coralia.png', ...q(-150, -100), 130 * u, 210 * u); arrow(...q(-10, 0), ...q(30, 0), K.R, 4, 16 * u); fork(...q(92, 0), 130 * u, K.R); arc(...q(92, -40), 66 * u, 60 * u, -2.4, -0.7, K.T, 3); });
 def('봉인받음', (u, q, b) => { cover('boss_pelagia.jpg', b.x, b.y, b.w * 0.52, b.h); valve(...q(92, -34), 38 * u); note(...q(92, 52), 60 * u, K.B); });
@@ -56,9 +56,9 @@ def('사슬끊김', (u, q, b) => { chain(...q(-140, -46), ...q(-50, -8), K.G, 14
 def('장부믿음', (u, q, b) => { cover('boss_aurel.jpg', b.x, b.y, b.w * 0.5, b.h); book(...q(84, 0), 124 * u, 92 * u); text(q(24, 0)[0], q(0, -98)[1], '72시간', { s: Math.round(26 * u), c: K.G, w: 122 * u, al: 'c' }); });
 def('홀로죄', (u, q, b) => { cover('boss_aurel.jpg', b.x, b.y, b.w, b.h); });
 def('질문', (u, q, b) => { [-104, -52, 0, 52, 104].forEach((d, i) => oval(...q(d, 58), 19 * u, ['5F6D76', '6F7F8A'][i % 2])); [-78, -26, 26, 78].forEach(d => oval(...q(d, 30), 17 * u, '4A5862')); text(b.x, q(0, -98)[1], '4만의 내일', { s: Math.round(34 * u), c: K.G, w: b.w, al: 'c' }); text(b.x, q(0, -50)[1], '?', { s: Math.round(50 * u), c: K.W, w: b.w, al: 'c' }); });
-def('귀닫음', (u, q, b) => { whale(...q(-66, -30), 170 * u, { eyec: K.R, c: '4A2F35' }); [0, 1, 2].forEach(i => arc(...q(20, 14), (20 + i * 16) * u, (20 + i * 16) * u, -0.6, 0.8, K.R, 3)); rect(...q(76, -50), 9 * u, 130 * u, K.L); kid(...q(120, 20), 66 * u, '9AA6AD'); });
-S['십칠'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('emblem_17.png', x, y, w, h); };
-S['합창문양'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('emblem_chorus.png', x, y, w, h); };
+def('귀닫음', (u, q, b) => { whale(...q(-66, -30), 170 * u, { eyec: K.R, c: '7A3E42' }); [0, 1, 2].forEach(i => arc(...q(20, 14), (20 + i * 16) * u, (20 + i * 16) * u, -0.6, 0.8, K.R, 3)); rect(...q(76, -50), 9 * u, 130 * u, K.L); kid(...q(120, 20), 66 * u, '9AA6AD'); });
+S['십칠'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); cover('emblem_17.png', x, y, w, h); };
+S['합창문양'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); cover('emblem_chorus.png', x, y, w, h); };
 def('인식표', (u, q, b) => { tag(...q(-66, 16), 104 * u, '17'); tag(...q(78, 16), 104 * u, '0', K.G); line(...q(-8, 14), ...q(18, 14), K.L, 4); });
 def('뼈의구멍', (u, q, b) => { ribs(...q(-10, 88), 250 * u, 150 * u, true); }, '241F38');
 def('영묘잠금', (u, q, b) => { cover('boss_nerea.jpg', b.x, b.y, b.w, b.h); });
@@ -67,8 +67,8 @@ def('실측', (u, q, b) => { whale(...q(-50, 40), 200 * u, { eye: 'shut' }); kid
 def('무덤', (u, q, b) => { floor(b, u); [-116, -58, 0, 58, 116].forEach((d, i) => tag(...q(d, 38 - (i % 2) * 20), 46 * u, [' ', ' ', '0', ' ', ' '][i], i === 2 ? K.G : K.L)); sheet(...q(0, -64), 150 * u, 60 * u, '실측 기록', K.T); });
 def('쉼', (u, q, b) => { fork(...q(-96, 0), 120 * u, K.R); [44, 66, 88].forEach(r => arc(...q(-96, -30), r * u, r * u, -0.8, 0.8, K.T, 3)); [40, 86, 130].forEach(d => kid(...q(d, 20), 54 * u, K.W, { b: '2C6A72' })); });
 def('앓는고래', (u, q, b) => { cover('banner_1200_trench.jpg', b.x, b.y, b.w, b.h); });
-def('품은새끼', (u, q, b) => { whale(...q(0, 0), 290 * u, { eye: 'shut', c: '33414C' }); oval(...q(-18, 8), 40 * u, '1B2228', { s: K.G, sw: 2 }); whale(...q(-18, 8), 60 * u, { c: K.W, belly: 'D8D2C2', eye: 'shut', eyec: '15191E', s: K.G }); });
-def('고래쉼', (u, q, b) => { whale(...q(-50, 30), 210 * u, { eye: 'shut' }); whale(...q(96, -50), 100 * u, { c: K.W, belly: 'D8D2C2', eyec: '1B4A52' }); [[-6, -16], [24, -34]].forEach(p => note(...q(...p), 28 * u, K.G)); });
+def('품은새끼', (u, q, b) => { whale(...q(0, 0), 290 * u, { eye: 'shut', c: '41606F' }); oval(...q(-18, 8), 40 * u, '1B2228', { s: K.G, sw: 2 }); whale(...q(-18, 8), 60 * u, { c: K.W, belly: 'C9D6D3', eye: 'shut', eyec: '15191E', s: K.G }); });
+def('고래쉼', (u, q, b) => { whale(...q(-50, 30), 210 * u, { eye: 'shut' }); whale(...q(96, -50), 100 * u, { c: K.W, belly: 'C9D6D3', eyec: '1B4A52' }); [[-6, -16], [24, -34]].forEach(p => note(...q(...p), 28 * u, K.G)); });
 // ── 단계별 사건 ──
 def('제4화음', (u, q, b) => { who('cut_serena.png', ...q(-150, -96), 120 * u, 200 * u); who('cut_pilgrim.png', ...q(24, -84), 130 * u, 190 * u); [30, 46].forEach(r => oval(...q(84, 40), r * u, null, { s: K.W, sw: 2 })); });
 def('두사람', (u, q, b) => { who('cut_cornel.png', ...q(-150, -86), 136 * u, 194 * u); who('cut_kyle.png', ...q(14, -86), 130 * u, 194 * u); });
@@ -79,18 +79,20 @@ def('자장가', (u, q, b) => { note(...q(0, 0), 120 * u, K.B); [62, 84].forEach
 def('밸브거꾸로', (u, q, b) => { valve(...q(66, 6), 56 * u, K.T); arc(...q(66, 6), 84 * u, 84 * u, Math.PI * 1.75, Math.PI * 0.95, K.G, 5); D.tri(...q(66 + 84 * Math.cos(Math.PI * 0.95), 6 + 84 * Math.sin(Math.PI * 0.95)), Math.PI * 1.45, 24 * u, K.G); who('cut_kyle.png', ...q(-156, -88), 126 * u, 200 * u); });
 def('주문', (u, q, b) => { ['share', 'ledger', 'pipe'].forEach((m, i) => elderMark(m, q(-150, 0)[0], q(0, -100 + i * 68)[1], 60 * u, 60 * u)); arrow(...q(-78, 0), ...q(-24, 0), K.R, 5, 18 * u); chain(...q(6, -56), ...q(140, 56), K.G, 15 * u); });
 S['도끼'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('weapon_pressure_axe.png', x, y + 6, w, h - 12); };
-def('작은박동', (u, q, b) => { stele(...q(-70, 92), 110 * u, 160 * u, '8E86B8'); oval(...q(82, 0), 54 * u, null, { s: K.G, sw: 2 }); oval(...q(82, 0), 74 * u, null, { s: K.G, sw: 1.5 }); whale(...q(82, 0), 78 * u, { c: K.W, belly: 'D8D2C2', eye: 'shut', eyec: '15191E' }); }, '241F38');
+def('작은박동', (u, q, b) => { stele(...q(-70, 92), 110 * u, 160 * u, '8E86B8'); oval(...q(82, 0), 54 * u, null, { s: K.G, sw: 2 }); oval(...q(82, 0), 74 * u, null, { s: K.G, sw: 1.5 }); whale(...q(82, 0), 78 * u, { c: K.W, belly: 'C9D6D3', eye: 'shut', eyec: '15191E' }); }, '241F38');
 pic('거짓벽', 'bl_move_sonar_after.jpg');
 def('결전', (u, q, b) => { gate(...q(0, 114), 150 * u, 200 * u, K.G); who('cut_pilgrim.png', ...q(-156, -70), 116 * u, 178 * u); who('cut_coralia.png', ...q(44, -92), 120 * u, 200 * u); });
 def('원로장', (u, q, b) => { elderMark('share', ...q(-56, -110), 112 * u, 112 * u); text(b.x, q(0, 14)[1], '"이제 네 노래만\n남겨 주면 된다."', { s: Math.round(28 * u), c: K.W, w: b.w, al: 'c' }); });
 def('세갈래', (u, q, b) => { ['A', 'B', 'C'].forEach((t, i) => { const [px, py] = q(70, -70 + i * 70); curve([q(-120, 0), q(-40, (-70 + i * 70) * 0.5), q(36, -70 + i * 70)], i === 2 ? K.G : K.L, 5); oval(px, py, 30 * u, i === 2 ? K.G : '4A5560'); text(px - 40 * u, py - 22 * u, t, { s: Math.round(34 * u), c: i === 2 ? '15191E' : K.W, w: 80 * u, al: 'c' }); }); oval(...q(-126, 0), 14 * u, K.R); });
 def('새사슬', (u, q, b) => { note(...q(-90, -6), 90 * u, K.W); arrow(...q(-40, 0), ...q(-4, 0), K.G, 4, 16 * u); chain(...q(24, -70), ...q(140, 70), K.W, 15 * u); });
-def('당겨옴', (u, q, b) => { whale(...q(60, 40), 150 * u, { c: K.W, belly: 'D8D2C2', eye: 'shut', eyec: '15191E' }); pipe([q(40, 24), q(40, -56), q(-40, -56)], K.R, 9 * u); dome(...q(-86, -20), 110 * u, 66 * u, K.G, true); [0, -26, -50].forEach(d => drop(...q(40, d), 9 * u)); });
+def('당겨옴', (u, q, b) => { whale(...q(60, 40), 150 * u, { c: K.W, belly: 'C9D6D3', eye: 'shut', eyec: '15191E' }); pipe([q(40, 24), q(40, -56), q(-40, -56)], K.R, 9 * u); dome(...q(-86, -20), 110 * u, 66 * u, K.G, true); [0, -26, -50].forEach(d => drop(...q(40, d), 9 * u)); });
 def('꺼진온실', (u, q, b) => { dome(...q(0, 60), 230 * u, 130 * u, '5C7480'); cold(...q(-120, -70), 15 * u); cold(...q(0, -92), 13 * u); cold(...q(118, -66), 16 * u); });
 def('백년바다', (u, q, b) => { floor(b, u); ribs(...q(0, 88), 220 * u, 96 * u); [-120, -84, 90, 124].forEach((d, i) => curve([q(d, 90), q(d + 12, 40), q(d - 8, 0), q(d + 8, -40 - i * 8)], '4E9A7A', 7 * u)); [[-60, -60], [10, -80], [70, -50]].forEach(p => oval(...q(...p), 6 * u, K.T)); });
 def('깨지못함', (u, q, b) => { whale(...q(0, 0), 170 * u, { c: '7C858C', belly: '5F6A72', eye: 'shut', eyec: '15191E', s: '5F6A72' }); cold(...q(-90, -70), 14 * u); cold(...q(96, -64), 14 * u); });
-def('나눠짐', (u, q, b) => { [['고래', K.W, -106], ['열수', K.R, 0], ['발광', K.T, 106]].forEach(([t, c, d], i) => { const p = q(d, -44); oval(...p, 40 * u, K.DD, { s: c, sw: 4 }); if (i === 0) whale(...p, 60 * u, { c: K.W, belly: 'D8D2C2', eyec: '1B4A52' }); else if (i === 1) { pipe([q(d - 22, -34), q(d - 4, -34), q(d - 4, -58), q(d + 22, -58)], K.R, 8 * u); } else [[-14, -8], [12, -14], [2, 12], [-10, 16], [18, 8]].forEach(([a, e]) => oval(...q(d + a, -44 + e), 5 * u, K.T)); line(...q(d, 0), ...q(d * 0.35, 40), c, 4); }); dome(...q(0, 100), 170 * u, 58 * u, K.G, true); });
-def('말못함', (u, q, b) => { elderMark('share', ...q(-150, -56), 110 * u, 110 * u); whale(...q(80, 4), 140 * u, { c: K.W, belly: 'D8D2C2', eye: 'shut', eyec: '15191E' }); arrow(...q(-30, 0), ...q(0, 0), K.L, 3, 14 * u); });
+def('나눠짐', (u, q, b) => { [['고래', K.W, -106], ['열수', K.R, 0], ['발광', K.T, 106]].forEach(([t, c, d], i) => { const p = q(d, -44); oval(...p, 40 * u, K.DD, { s: c, sw: 4 }); if (i === 0) whale(...p, 60 * u, { c: K.W, belly: 'C9D6D3', eyec: '1B4A52' }); else if (i === 1) { pipe([q(d - 22, -34), q(d - 4, -34), q(d - 4, -58), q(d + 22, -58)], K.R, 8 * u); } else [[-14, -8], [12, -14], [2, 12], [-10, 16], [18, 8]].forEach(([a, e]) => oval(...q(d + a, -44 + e), 5 * u, K.T)); line(...q(d, 0), ...q(d * 0.35, 40), c, 4); }); dome(...q(0, 100), 170 * u, 58 * u, K.G, true); });
+def('말못함', (u, q, b) => { elderMark('share', ...q(-150, -56), 110 * u, 110 * u); whale(...q(80, 4), 140 * u, { c: K.W, belly: 'C9D6D3', eye: 'shut', eyec: '15191E' }); arrow(...q(-30, 0), ...q(0, 0), K.L, 3, 14 * u); });
 def('방울울림', (u, q, b) => { bell(...q(0, 0), 120 * u, K.G, true); });
 def('사슬달랜고래', (u, q, b) => { whale(...q(0, 10), 250 * u, { eye: 'open' }); chain(...q(-110, -100), ...q(-80, -50), K.G, 9 * u); chain(...q(90, 100), ...q(76, 66), K.G, 9 * u); });
+// 칸마다 먹선 액자를 두른다
+Object.keys(S).forEach(k => { const f = S[k]; S[k] = (x, y, w = 324, h = 230) => { f(x, y, w, h); edge(x, y, w, h); }; });
 module.exports = S;

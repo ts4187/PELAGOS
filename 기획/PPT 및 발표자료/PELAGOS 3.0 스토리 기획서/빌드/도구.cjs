@@ -9,12 +9,11 @@ const ROOT = path.resolve(__dirname, '..');
 const IMG = path.resolve(ROOT, '..', '7-7 포트폴리오', '그림'); // 그림은 복사하지 않고 포트폴리오 폴더 것을 같이 쓴다
 const PPTX_OUT = process.env.PPTX_OUT || path.join(ROOT, 'PELAGOS_3.0_스토리_기획서.pptx');
 
-const C = {
-  paper: 'F2EEE5', ink: '15191E', sub: '4F565D', faint: 'CEC6B6', win: '1C2024', stage: '20262C', // stage: 누끼 인물 뒤 먹색 바탕
-  ivory: 'EEEAE0', ivorySub: 'B9B3A6', hi: 'E7E2D6',
-  why: 'E4DED1', whyLine: 'BDB4A3', // '왜' 장(보충 설명) 바탕과 선
-  a1: '9A6A0E', a2: '137A6E', a3: 'B8392C', a4: 'A8501E', a5: '5E4FA0',
-  gauge: '8B8A83', // '전체 조망' 수심선
+const C = { // 12/23 기록책 디자인 색 (기록책 디자인/디자인_기준.md와 같다)
+  paper: 'FBFBF8', ink: '10202A', sub: '46565E', faint: 'C3CDCB', win: '1A2A33', stage: '20262C', // stage: 누끼 인물 뒤 먹색 바탕
+  ivory: 'F6F6F0', ivorySub: 'B7C2C2', hi: 'E4ECEA',
+  a1: '7A5600', a2: '0F6A66', a3: 'A93432', a4: '83400F', a5: '4E4088', a6: '27528A', a7: '1B3540', // 종이 위 글자에 쓰는 층 색 (a6: -420m, a7: -1,200m)
+  gauge: '8B9795',
 };
 const FONT = {
   GB: { pptx: 'Gowun Batang', svg: 'Gowun Batang', w: 400 },
@@ -27,7 +26,6 @@ const FONT = {
 const BIG = 30; // 이 크기(px) 이상이면 Bold
 const LH_BIG = 120, LH_SMALL = 140; // 줄 간격(%): 큰 글씨 1.2배, 작은 글씨 1.4배
 if (process.env.FONT_TEST) Object.values(FONT).forEach(f => { f.pptx = process.env.FONT_TEST; });
-const DEPTHS = ['0m', '-150m', '-350m', '-580m', '-850m', '-1,200m'];
 
 // ── 그림 크기 읽기 (PNG·JPEG 머리말) ──────────────────────────────
 const dimCache = {};
@@ -58,9 +56,10 @@ const poly = (p, f, o = {}) => E.push({ k: 'p', p, f, ...o });
 const tri = (x, y, ang, s = 18, f = C.ink) => E.push({ k: 'tri', x, y, ang, s, f });
 // 글: o = {f:'GB'|'R'|'M', s:px, c, lh:%, ls:px, al:'l'|'c'|'r', w}
 function text(x, y, t, o = {}) {
-  const e = { k: 't', x, y, t, f: o.f || 'R', s: o.s || 24, c: o.c || C.ink, lh: o.lh || 150, ls: o.ls || 0, al: o.al || 'l', w: o.w || 900 };
+  const s = Math.max(24, o.s || 24), e = { k: 't', x, y, t, f: 'Md', s, c: o.c || C.ink, lh: s >= BIG ? LH_BIG : LH_SMALL, ls: o.ls || 0, al: o.al || 'l', w: o.w || 900 };
+  if (o.fix) e.fix = true;
   E.push(e);
-  return y + t.split('\n').length * e.s * e.lh / 100; // 다음 줄 y
+  return y + t.split('\n').length * s * e.lh / 100; // 다음 줄 y
 }
 // 그림을 상자 안에 비율 유지로 넣는다(가운데 정렬)
 function img(file, bx, by, bw, bh, align = 'c') {
@@ -76,31 +75,6 @@ function img(file, bx, by, bw, bh, align = 'c') {
 // 상자를 꽉 채우고 넘치는 가장자리는 잘라 낸다
 function cover(file, x, y, w, h) { E.push({ k: 'i', file, x, y, w, h, cover: true }); }
 
-function gauge(cur, ac) {
-  const top = 150, h = 780, all = cur === null, base = all ? C.gauge : C.ink;
-  rect(84, top, 1.5, h, base);
-  DEPTHS.forEach((d, i) => {
-    const y = top + h * i / 5, on = d === cur;
-    rect(on ? 70 : 78, y - (on ? 2 : 0.75), on ? 30 : 14, on ? 4 : 1.5, on ? ac : base);
-    text(108, y - (on ? 17 : 14), d, { f: on ? 'M' : 'R', s: on ? 22 : 18, c: on ? ac : all ? C.gauge : C.sub, w: 120, lh: 120 });
-  });
-  if (all) text(78, top + h + 34, '전체 조망', { s: 18, c: C.gauge, w: 140, lh: 120 });
-  if (cur === '-420m') {
-    const y = top + h * (2 + 0.45) / 5;
-    rect(84, y - 2, 34, 4, ac);
-    text(126, y - 17, '-420m', { f: 'M', s: 22, c: ac, w: 104, lh: 120 });
-  }
-}
-function head(label, title, ac, x = 240, w = 1584) {
-  text(x, 90, label, { s: 26, c: ac, w });
-  return text(x, 132, title, { s: 50, w });
-}
-function intent(body, ac, top = 900, label = '설계 의도') {
-  line(240, top, 1824, top, C.faint, 1.5);
-  text(240, top + 24, label, { s: 24, c: ac, w: 160 });
-  text(430, top + 24, body, { s: 25, w: 1394 });
-}
-function foot(t) { text(1524, 1014, t, { s: 20, c: C.sub, w: 300, al: 'r', lh: 120 }); E[E.length - 1].foot = true; }
 function pg(name) { const i = SLIDES.findIndex(q => q.name === name); if (i < 0) throw new Error('없는 장: ' + name); return i + 1; }
 const span = (a, b) => pg(a) + '–' + pg(b);
 // 누끼 인물 뒤에 먹색 바탕을 깔고, 보스 그림과 같은 얇은 액자를 두른다 (가로 가운데, 발끝은 아래에 맞춘다)
@@ -150,54 +124,72 @@ function smooth(P, open, n = 6) {
   if (open) o.push(P[N - 1]);
   return o;
 }
-const K = { L: 'B9B3A6', W: 'EEEAE0', G: 'F2BD54', T: '54E8D0', R: 'FF6B5A', V: 'A898E8', B: '7FD6E8', D: '3E4A55', DD: '2C363F' };
+const K = { L: 'C3CDCB', W: 'F1F4EF', G: 'F2BD54', T: '54E8D0', R: 'FF6B5A', V: 'A898E8', B: '7FD6E8', D: '3E4A55', DD: '2C363F' };
+// 2D 잉크·셀: 모든 조각에 먹선(INK)을 두르고, 빛이 왼쪽 위에서 오므로 오른쪽과 아래에 한 단 어두운 면을 둔다
+const INK = '0B161D', dk = (c, k = 0.32) => [0, 2, 4].map((i, j) => Math.round(parseInt(c.substr(i, 2), 16) * (1 - k) + [6, 18, 26][j] * k).toString(16).padStart(2, '0')).join('').toUpperCase();
 const curve = (P, c, w = 3) => poly(smooth(P, true), null, { s: c, sw: w, open: true });
+const inked = (P, c, w) => { curve(P, INK, w + Math.max(4, w * 0.7)); curve(P, c, w); }; // 먹선을 두른 굵은 선
 const arc = (cx, cy, rx, ry, a0, a1, c, w = 3) => { const P = []; for (let i = 0; i <= 24; i++) { const a = a0 + (a1 - a0) * i / 24; P.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } poly(P, null, { s: c, sw: w, open: true }); };
 // 고래: w = 길이, f = 1이면 오른쪽을 본다. eye: 'open' | 'shut'
 function whale(cx, cy, w, o = {}) {
-  const f = o.f || 1, q = P => P.map(([a, b]) => [cx + a * w * f, cy + b * w]);
-  poly(smooth(q([[0.5, 0.02], [0.44, -0.1], [0.28, -0.17], [0.05, -0.17], [-0.18, -0.1], [-0.34, -0.03], [-0.42, -0.05], [-0.52, -0.14], [-0.47, -0.01], [-0.53, 0.09], [-0.41, 0.04], [-0.3, 0.06], [-0.1, 0.13], [0.15, 0.17], [0.36, 0.14], [0.47, 0.09]])), o.c || K.D, { s: o.s || K.L, sw: o.sw || 2 });
-  poly(smooth(q([[0.48, 0.06], [0.3, 0.07], [0.08, 0.08], [-0.1, 0.115], [0.15, 0.162], [0.36, 0.132], [0.46, 0.088]])), o.belly || K.L);
-  poly(smooth(q([[0.2, 0.08], [0.08, 0.22], [0.02, 0.23], [0.08, 0.09]])), o.c || K.D, { s: o.s || K.L, sw: o.sw || 2 });
+  const f = o.f || 1, q = P => P.map(([a, b]) => [cx + a * w * f, cy + b * w]), c = o.c || '4F7688', sw = Math.max(3, w * 0.02);
+  const body = [[0.5, 0.02], [0.44, -0.1], [0.28, -0.17], [0.05, -0.17], [-0.18, -0.1], [-0.34, -0.03], [-0.42, -0.05], [-0.52, -0.14], [-0.47, -0.01], [-0.53, 0.09], [-0.41, 0.04], [-0.3, 0.06], [-0.1, 0.13], [0.15, 0.17], [0.36, 0.14], [0.47, 0.09]];
+  poly(smooth(q(body)), c, { s: INK, sw: sw * 1.6 });
+  poly(smooth(q([[0.48, 0.03], [0.3, 0.035], [0.08, 0.045], [-0.12, 0.04], [-0.34, 0.01], [-0.44, 0.0], [-0.5, 0.075], [-0.41, 0.035], [-0.3, 0.055], [-0.1, 0.125], [0.15, 0.162], [0.36, 0.134], [0.46, 0.086]])), dk(c));
+  poly(smooth(q([[0.48, 0.06], [0.3, 0.07], [0.08, 0.08], [-0.1, 0.115], [0.15, 0.162], [0.36, 0.132], [0.46, 0.088]])), o.belly || 'D5E0DD');
+  if (w >= 90) [[0.42, 0.075, 0.06, 0.092], [0.41, 0.1, 0.05, 0.12], [0.36, 0.122, 0.1, 0.144]].forEach(([a, b, d, e]) => { const [A, D] = q([[a, b], [d, e]]); line(A[0], A[1], D[0], D[1], dk(o.belly || 'D5E0DD', 0.4), Math.max(1.5, w * 0.006)); });
+  poly(smooth(q([[0.2, 0.08], [0.08, 0.22], [0.02, 0.23], [0.08, 0.09]])), c, { s: INK, sw });
+  curve(q([[0.3, -0.145], [0.1, -0.148], [-0.1, -0.1]]), lt(c), Math.max(2, w * 0.012));
   const [[ex, ey]] = q([[0.37, 0.0]]);
-  if (o.eye === 'shut') arc(ex, ey, w * 0.028, w * 0.02, 0, Math.PI, o.eyec || K.W, Math.max(2, w * 0.008)); else oval(ex, ey, w * 0.017, o.eyec || K.T);
+  if (o.eye === 'shut') arc(ex, ey, w * 0.028, w * 0.02, 0, Math.PI, o.eyec || K.W, Math.max(2.5, w * 0.011)); else { oval(ex, ey, w * 0.026, INK); oval(ex, ey, w * 0.017, o.eyec || K.T); }
 }
-function chain(x1, y1, x2, y2, c = K.G, r = 9) { const L = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.round(L / (r * 1.5))); for (let i = 0; i <= n; i++) oval(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, r, null, { s: c, sw: Math.max(2, r * 0.36) }); }
-function drop(x, y, s, c = K.G) { poly(smooth([[x, y - s], [x + s * 0.55, y + s * 0.1], [x + s * 0.42, y + s * 0.65], [x, y + s * 0.85], [x - s * 0.42, y + s * 0.65], [x - s * 0.55, y + s * 0.1]]), c); }
-function note(x, y, s, c) { oval(x - s * 0.2, y + s * 0.32, s * 0.2, c); line(x - s * 0.02, y + s * 0.3, x - s * 0.02, y - s * 0.5, c, Math.max(2, s * 0.09)); poly([[x - s * 0.02, y - s * 0.52], [x + s * 0.34, y - s * 0.26], [x + s * 0.3, y - s * 0.02], [x - s * 0.02, y - s * 0.24]], c); }
+const lt = (c, k = 0.32) => [0, 2, 4].map(i => Math.round(parseInt(c.substr(i, 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('').toUpperCase();
+// 사슬: 앞으로 보이는 고리와 옆으로 보이는 고리가 번갈아 이어진다
+function chain(x1, y1, x2, y2, c = K.G, r = 9) {
+  const L = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.round(L / (r * 1.75))), ux = (x2 - x1) / (L || 1), uy = (y2 - y1) / (L || 1), at = i => [x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n];
+  const ring = (i, col, sw) => { const [x, y] = at(i), P = []; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, p = Math.cos(a) * r * 1.2, v = Math.sin(a) * r * 0.78; P.push([x + p * ux - v * uy, y + p * uy + v * ux]); } poly(P, null, { s: col, sw }); };
+  const bar = (i, col, sw) => { const [x, y] = at(i); line(x - ux * r * 1.05, y - uy * r * 1.05, x + ux * r * 1.05, y + uy * r * 1.05, col, sw); };
+  const b = Math.max(3, r * 0.5);
+  for (let i = 0; i <= n; i += 2) { ring(i, INK, b + Math.max(3, r * 0.42)); ring(i, c, b); }
+  for (let i = 1; i <= n; i += 2) { bar(i, INK, b * 1.3 + Math.max(3, r * 0.42)); bar(i, dk(c, 0.16), b * 1.3); }
+}
+function drop(x, y, s, c = K.G) { poly(smooth([[x, y - s], [x + s * 0.55, y + s * 0.1], [x + s * 0.42, y + s * 0.65], [x, y + s * 0.85], [x - s * 0.42, y + s * 0.65], [x - s * 0.55, y + s * 0.1]]), c, { s: INK, sw: Math.max(2, s * 0.2) }); }
+function note(x, y, s, c) { const w = Math.max(2, s * 0.1), g = Math.max(3, s * 0.07); [[INK, g], [c, 0]].forEach(([q, k]) => { oval(x - s * 0.2, y + s * 0.32, s * 0.2 + k, q); line(x - s * 0.02, y + s * 0.3, x - s * 0.02, y - s * 0.5, q, w + k * 2); poly([[x - s * 0.02, y - s * 0.52], [x + s * 0.34, y - s * 0.26], [x + s * 0.3, y - s * 0.02], [x - s * 0.02, y - s * 0.24]], q, k ? { s: q, sw: k * 2 } : {}); }); }
 function bell(x, y, s, c = K.G, ring) {
-  oval(x, y - s * 0.52, s * 0.1, null, { s: c, sw: Math.max(2, s * 0.06) });
-  poly(smooth([[x, y - s * 0.44], [x + s * 0.24, y - s * 0.32], [x + s * 0.3, y + s * 0.08], [x + s * 0.44, y + s * 0.28], [x, y + s * 0.3], [x - s * 0.44, y + s * 0.28], [x - s * 0.3, y + s * 0.08], [x - s * 0.24, y - s * 0.32]]), c); oval(x, y + s * 0.38, s * 0.1, c);
+  const w = Math.max(3, s * 0.05); oval(x, y - s * 0.52, s * 0.1, null, { s: INK, sw: w * 2.6 }); oval(x, y - s * 0.52, s * 0.1, null, { s: c, sw: w * 1.1 }); oval(x, y + s * 0.38, s * 0.1, dk(c), { s: INK, sw: w });
+  poly(smooth([[x, y - s * 0.44], [x + s * 0.24, y - s * 0.32], [x + s * 0.3, y + s * 0.08], [x + s * 0.44, y + s * 0.28], [x, y + s * 0.3], [x - s * 0.44, y + s * 0.28], [x - s * 0.3, y + s * 0.08], [x - s * 0.24, y - s * 0.32]]), c, { s: INK, sw: w * 1.3 });
+  poly(smooth([[x + s * 0.08, y - s * 0.38], [x + s * 0.21, y - s * 0.28], [x + s * 0.27, y + s * 0.08], [x + s * 0.38, y + s * 0.25], [x + s * 0.12, y + s * 0.27], [x + s * 0.12, y]]), dk(c)); line(x - s * 0.3, y + s * 0.13, x + s * 0.3, y + s * 0.13, INK, Math.max(2, s * 0.025));
   if (ring) [0.75, 1].forEach(k => { arc(x, y, s * k, s * k, -0.6, 0.6, c, 3); arc(x, y, s * k, s * k, Math.PI - 0.6, Math.PI + 0.6, c, 3); });
 }
 function dome(x, y, w, h, c, lit) { // (x, y)는 바닥 가운데
-  const P = []; for (let i = 0; i <= 20; i++) { const a = Math.PI + Math.PI * i / 20; P.push([x + w / 2 * Math.cos(a), y + h * Math.sin(a)]); }
-  poly(P, lit ? '5A4A22' : K.DD, { s: c, sw: 3 });
-  [-0.28, 0, 0.28].forEach(k => { const t = Math.sqrt(1 - 4 * k * k); line(x + w * k, y, x + w * k, y - h * t, c, 1.5); });
-  if (lit) [-0.36, -0.14, 0.14, 0.36].forEach(k => rect(x + w * k - w * 0.03, y - h * 0.36, w * 0.06, h * 0.2, K.G));
+  const arcP = (a, b, k) => { const P = []; for (let i = 0; i <= 20; i++) { const t = a + (b - a) * i / 20; P.push([x + w / 2 * k * Math.cos(t), y + h * k * Math.sin(t)]); } return P; }, base = lit ? '7A6228' : '3A5560', m = Math.max(2, w * 0.014);
+  poly(arcP(Math.PI, 2 * Math.PI, 1), base, { s: INK, sw: m * 4 }); poly([...arcP(1.62 * Math.PI, 2 * Math.PI, 1), [x + w * 0.24, y]], dk(base)); poly(arcP(Math.PI, 2 * Math.PI, 1), null, { s: c, sw: m * 1.7 });
+  [-0.28, 0, 0.28].forEach(k => { const t = Math.sqrt(1 - 4 * k * k); line(x + w * k, y, x + w * k, y - h * t, c, m * 0.9); });
+  if (lit) [-0.36, -0.14, 0.14, 0.36].forEach(k => rect(x + w * k - w * 0.03, y - h * 0.36, w * 0.06, h * 0.2, 'FFE3A0', { s: INK, sw: Math.max(1.5, m * 0.6) }));
 }
-function valve(x, y, r, c = K.R) { oval(x, y, r, null, { s: c, sw: r * 0.2 }); [0.4, 1.45, 2.5].forEach(a => line(x - r * Math.cos(a), y - r * Math.sin(a), x + r * Math.cos(a), y + r * Math.sin(a), c, r * 0.14)); oval(x, y, r * 0.24, c); }
+function valve(x, y, r, c = K.R) { [[INK, 1], [c, 0]].forEach(([q, k]) => { const e = k * Math.max(5, r * 0.14); oval(x, y, r, null, { s: q, sw: r * 0.2 + e }); [0.4, 1.45, 2.5].forEach(a => line(x - r * Math.cos(a), y - r * Math.sin(a), x + r * Math.cos(a), y + r * Math.sin(a), q, r * 0.14 + e)); }); oval(x, y, r * 0.24, dk(c), { s: INK, sw: 3 }); }
 function book(x, y, w, h, c = K.L, hot = K.G) { // 장부. 가운데 줄 하나가 부풀려져 있다
-  rect(x - w / 2, y - h / 2, w, h, K.DD, { s: c, sw: 3 }); line(x, y - h / 2, x, y + h / 2, c, 3);
-  [-0.26, 0, 0.26].forEach((d, i) => { line(x - w * 0.4, y + d * h, x - w * 0.1, y + d * h, c, 3); if (i === 1) rect(x + w * 0.08, y - h * 0.09, w * 0.36, h * 0.18, hot); else line(x + w * 0.1, y + d * h, x + w * 0.3, y + d * h, c, 3); });
+  const g = 'EEF1EC', l = '5C6B70', m = Math.max(3, w * 0.022); rect(x - w / 2 - m * 1.6, y - h / 2 + m, w + m * 3.2, h + m, '6E2B2A', { s: INK, sw: m }); rect(x - w / 2, y - h / 2, w, h, g, { s: INK, sw: m }); rect(x, y - h / 2 + m / 2, w * 0.07, h - m, 'CBD4D1'); line(x, y - h / 2, x, y + h / 2, INK, m);
+  [-0.26, 0, 0.26].forEach((d, i) => { line(x - w * 0.4, y + d * h, x - w * 0.1, y + d * h, l, 3); if (i === 1) rect(x + w * 0.1, y - h * 0.1, w * 0.34, h * 0.2, hot, { s: INK, sw: Math.max(2, m * 0.6) }); else line(x + w * 0.13, y + d * h, x + w * 0.34, y + d * h, l, 3); });
 }
-function sheet(x, y, w, h, t, c = K.T) { rect(x - w / 2, y - h / 2, w, h, K.W); text(x - w / 2, y - h * 0.4, t, { s: Math.round(h * 0.25), c: '15191E', w, al: 'c' }); rect(x - w / 2, y - h / 2, w, 5, c); } // 실측 기록
-function stele(x, y, w, h, c = 'B9B3A6') { poly([[x - w / 2, y], [x - w / 2, y - h * 0.86], [x, y - h], [x + w / 2, y - h * 0.86], [x + w / 2, y]], c); [0.72, 0.58, 0.44, 0.3].forEach((k, i) => line(x - w * 0.3, y - h * k, x + w * (i % 2 ? 0.14 : 0.3), y - h * k, '4F565D', 3)); }
+function sheet(x, y, w, h, t, c = K.T) { rect(x - w / 2, y - h / 2, w, h, K.W, { s: INK, sw: 4 }); rect(x - w / 2 + 2, y - h / 2 + 2, w - 4, Math.max(6, h * 0.1), c); const s = Math.max(24, Math.min(Math.round(h * 0.42), fit(t, 60, w - 4))); if (wide(t, s) < w) text(x - w / 2, y + h * 0.05 - s * (s >= BIG ? 0.6 : 0.7), t, { s, c: '15191E', w, al: 'c' }); } // 실측 기록
+function stele(x, y, w, h, c = 'B7C2C2') { poly([[x - w / 2, y], [x - w / 2, y - h * 0.86], [x, y - h], [x + w / 2, y - h * 0.86], [x + w / 2, y]], c, { s: INK, sw: 5 }); poly([[x + w * 0.32, y], [x + w * 0.32, y - h * 0.9], [x + w / 2 - 2, y - h * 0.85], [x + w / 2 - 2, y]], dk(c)); [0.72, 0.58, 0.44, 0.3].forEach((k, i) => line(x - w * 0.34, y - h * k, x + w * (i % 2 ? 0.08 : 0.22), y - h * k, '3E4A55', 3)); }
 function kid(x, y, s, c = K.W, o = {}) { // 골각족 유생 잠수부의 실루엣 (상징)
-  poly(smooth([[x - s * 0.2, y + s * 0.1], [x + s * 0.2, y + s * 0.1], [x + s * 0.24, y + s * 0.5], [x, y + s * 0.66], [x - s * 0.24, y + s * 0.5]]), o.b || '3A8590'); oval(x, y - s * 0.14, s * 0.3, c);
-  if (!o.blank) { oval(x - s * 0.11, y - s * 0.12, s * 0.045, '15191E'); oval(x + s * 0.11, y - s * 0.12, s * 0.045, '15191E'); }
-  curve([[x + s * 0.18, y + s * 0.46], [x + s * 0.42, y + s * 0.5], [x + s * 0.52, y + s * 0.3]], o.b || '3A8590', s * 0.1);
+  const b = o.b || '3A8590', m = Math.max(2.5, s * 0.05); inked([[x + s * 0.18, y + s * 0.46], [x + s * 0.42, y + s * 0.5], [x + s * 0.52, y + s * 0.3]], b, s * 0.1);
+  poly(smooth([[x - s * 0.2, y + s * 0.1], [x + s * 0.2, y + s * 0.1], [x + s * 0.24, y + s * 0.5], [x, y + s * 0.66], [x - s * 0.24, y + s * 0.5]]), b, { s: INK, sw: m }); poly(smooth([[x + s * 0.06, y + s * 0.12], [x + s * 0.18, y + s * 0.12], [x + s * 0.21, y + s * 0.48], [x + s * 0.04, y + s * 0.6]]), dk(b));
+  oval(x, y - s * 0.14, s * 0.3, c, { s: INK, sw: m });
+  if (!o.blank) [-0.11, 0.11].forEach(k => oval(x + s * k, y - s * 0.12, s * 0.055, '1B8F99', { s: INK, sw: Math.max(1.5, s * 0.02) }));
 }
 function ribs(x, y, w, h, holes) { // 고래 뼈. 구멍은 온기관 자국
-  curve([[x - w / 2, y], [x - w * 0.2, y - h * 0.08], [x + w * 0.2, y - h * 0.06], [x + w / 2, y]], K.W, 9);
-  for (let i = 0; i < 5; i++) { const a = x - w * 0.34 + i * w * 0.16, k = 1 - Math.abs(i - 2) * 0.14; curve([[a, y - h * 0.05], [a - w * 0.05, y - h * 0.5 * k], [a + w * 0.03, y - h * k]], K.W, 9); if (holes) oval(a - w * 0.045, y - h * 0.5 * k, 7, 'B8392C', { s: K.R, sw: 3 }); }
+  const m = Math.max(7, h * 0.07); inked([[x - w / 2, y], [x - w * 0.2, y - h * 0.08], [x + w * 0.2, y - h * 0.06], [x + w / 2, y]], K.W, m);
+  for (let i = 0; i < 5; i++) { const a = x - w * 0.34 + i * w * 0.16, k = 1 - Math.abs(i - 2) * 0.14; inked([[a, y - h * 0.05], [a - w * 0.05, y - h * 0.5 * k], [a + w * 0.03, y - h * k]], K.W, m); if (holes) oval(a - w * 0.045, y - h * 0.5 * k, m * 0.72, 'B8392C', { s: INK, sw: 3 }); }
 }
-function fork(x, y, s, c = K.R) { curve([[x - s * 0.22, y - s * 0.5], [x - s * 0.22, y - s * 0.02], [x, y + s * 0.12], [x + s * 0.22, y - s * 0.02], [x + s * 0.22, y - s * 0.5]], c, s * 0.09); line(x, y + s * 0.12, x, y + s * 0.5, c, s * 0.09); } // 공명 음차
-function tag(x, y, s, t, c = K.L) { chain(x - s * 0.2, y - s * 0.75, x, y - s * 0.42, c, s * 0.06); rect(x - s * 0.5, y - s * 0.36, s, s * 0.72, '56606A', { s: c, sw: 3 }); text(x - s * 0.5, y - s * 0.3, t, { s: Math.round(s * 0.42), c: K.W, w: s, al: 'c' }); }
+function fork(x, y, s, c = K.R) { [[INK, Math.max(5, s * 0.06)], [c, 0]].forEach(([q, e]) => { curve([[x - s * 0.22, y - s * 0.5], [x - s * 0.22, y - s * 0.02], [x, y + s * 0.12], [x + s * 0.22, y - s * 0.02], [x + s * 0.22, y - s * 0.5]], q, s * 0.09 + e); line(x, y + s * 0.12, x, y + s * 0.5, q, s * 0.09 + e); }); } // 공명 음차
+function tag(x, y, s, t, c = K.L) { chain(x - s * 0.2, y - s * 0.75, x, y - s * 0.42, c, Math.max(4, s * 0.06)); rect(x - s * 0.5, y - s * 0.36, s, s * 0.72, '8C999F', { s: INK, sw: Math.max(3, s * 0.05) }); rect(x + s * 0.36, y - s * 0.33, s * 0.11, s * 0.66, '66747B'); if (t.trim()) { const z = Math.max(24, Math.round(s * 0.5)); text(x - s * 0.5, y - z * (z >= BIG ? 0.6 : 0.84), t, { s: z, c: '15191E', w: s, al: 'c' }); } }
 function cold(x, y, s, c = K.B) { [0, 1, 2].forEach(i => { const a = i * Math.PI / 3; line(x - s * Math.cos(a), y - s * Math.sin(a), x + s * Math.cos(a), y + s * Math.sin(a), c, Math.max(2, s * 0.16)); }); }
-function gate(x, y, w, h, c = K.L) { rect(x - w / 2, y - h, w, h, '39434C', { s: c, sw: 3 }); line(x, y - h, x, y, c, 3); oval(x - w * 0.1, y - h * 0.45, 4, K.G); oval(x + w * 0.1, y - h * 0.45, 4, K.G); }
+function gate(x, y, w, h, c = K.L) { const m = Math.max(4, w * 0.04); rect(x - w / 2, y - h, w, h, '56656D', { s: INK, sw: m * 2 }); rect(x + w * 0.38, y - h + m, w * 0.12 - m, h - m, '3C4A52'); rect(x - w / 2 + m * 1.4, y - h + m * 1.4, w - m * 2.8, h - m * 1.4, null, { s: c, sw: 3 }); line(x, y - h, x, y, INK, m); [-0.1, 0.1].forEach(k => oval(x + w * k, y - h * 0.45, Math.max(5, w * 0.04), K.G, { s: INK, sw: 2 })); }
 function arrow(x1, y1, x2, y2, c = C.ink, w = 3, s = 18) { const a = Math.atan2(y2 - y1, x2 - x1); line(x1, y1, x2 - Math.cos(a) * s * 0.8, y2 - Math.sin(a) * s * 0.8, c, w); tri(x2, y2, a, s, c); }
-function pipe(P, c, w) { P.slice(1).forEach((q, i) => line(P[i][0], P[i][1], q[0], q[1], c, w)); }
+function pipe(P, c, w) { [[INK, w + Math.max(5, w * 0.35)], [c, w]].forEach(([k, m]) => poly(P, null, { s: k, sw: m, open: true })); }
 // 얼굴 칸: 누끼는 먹색 바탕, 보스 그림은 꽉 채운다. boss면 붉은 테두리
 function face(f, x, y, s, boss) {
   if (['share', 'ledger', 'pipe'].includes(f)) elderMark(f, x, y, s, s);
@@ -239,6 +231,9 @@ function toSVG(els) {
 
 // ── 출력: PPTX ───────────────────────────────────────────────
 const IN = v => v / 144;
+// 그림 설명(화면 낭독용). 비워 두면 컴퓨터의 파일 경로가 그대로 적히므로 반드시 채운다
+const NAMES = { pilgrim: '제0호', kyle: '카일', orphe: '오르페', cornel: '코넬', bron: '브론', serena: '세레나', nautilarch: '노틸라크', coralia: '코랄리아', pelagia: '펠라기아', aurel: '아우렐', nerea: '네레아', orcanos: '오르카노스', emblem_17: '제17호 상징 문양', emblem_chorus: '침묵의 합창 상징 문양', ending_: '엔딩 그림', ability_: '이동 능력', weapon_: '무기', bl_: '블렌더 가안', title_v2: '제0호와 오르카노스', banner_: '구역 배경', z0: '구역 배경' };
+const altOf = e => e.alt || (Object.entries(NAMES).find(([k]) => e.file.includes(k)) || [0, '그림'])[1];
 function toPptx(pptx, els, name) {
   const s = pptx.addSlide();
   s.background = { color: C.paper };
@@ -246,7 +241,7 @@ function toPptx(pptx, els, name) {
     // 기록책 디자인: 틀 그림을 장 바탕으로 깔고, 그림을 정한 자리만 잘라 넣는다 (자른 모양은 그림_모양_자르기.py가 입힌다)
     if (e.k === 'bg') { s.background = { path: e.path }; continue; }
     if (e.k === 'pic') {
-      s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(e.W), h: IN(e.H), rotate: e.rot || 0, altText: e.alt, sizing: { type: 'crop', x: IN(e.cx), y: IN(e.cy), w: IN(e.w), h: IN(e.h) } });
+      s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(e.W), h: IN(e.H), rotate: e.rot || 0, altText: altOf(e), sizing: { type: 'crop', x: IN(e.cx), y: IN(e.cy), w: IN(e.w), h: IN(e.h) } });
       continue;
     }
     if (e.k === 'r') s.addShape(pptx.ShapeType.rect, { x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(e.h), fill: e.f ? { color: e.f } : { type: 'none' }, line: e.s ? { color: e.s, width: (e.sw || 1) * 0.5 } : { type: 'none' } });
@@ -264,41 +259,84 @@ function toPptx(pptx, els, name) {
       s.addShape(pptx.ShapeType.line, { x: IN(x), y: IN(y), w: IN(Math.abs(e.x2 - e.x1)), h: IN(Math.abs(e.y2 - e.y1)), flipV, line: { color: e.c, width: e.w * 0.5, dashType: e.dash ? 'dash' : 'solid' } });
     } else if (e.k === 'i' && e.cover) {
       const d = dims(e.file), k = Math.max(e.w / d.w, e.h / d.h), w = d.w * k, h = d.h * k;
-      s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(w), h: IN(h), sizing: { type: 'crop', x: IN((w - e.w) / 2), y: IN((h - e.h) / 2), w: IN(e.w), h: IN(e.h) } });
-    } else if (e.k === 'i') s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(e.h), rounding: !!e.round });
+      s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(w), h: IN(h), altText: altOf(e), sizing: { type: 'crop', x: IN((w - e.w) / 2), y: IN((h - e.h) / 2), w: IN(e.w), h: IN(e.h) } });
+    } else if (e.k === 'i') s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(e.h), altText: altOf(e), rounding: !!e.round });
     else if (e.k === 't') {
       const n = e.t.split('\n').length;
-      s.addText(e.t, { x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(n * e.s * e.lh / 100 + 4), fontFace: FONT[e.f].pptx, fontSize: e.s * 0.5, color: e.c, align: e.al === 'c' ? 'center' : e.al === 'r' ? 'right' : 'left', valign: 'top', margin: 0, lineSpacingMultiple: e.lh / 100 * 0.9, charSpacing: e.ls ? e.ls * 0.5 : undefined, fit: 'none', wrap: true });
+      // 줄은 미리 나눠 두었으므로, 글꼴이 바뀌어도 PowerPoint가 줄을 새로 바꾸지 않게 한다
+      s.addText(e.t, { x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(n * e.s * e.lh / 100 + 4), fontFace: FONT[e.f].pptx, fontSize: e.s * 0.5, color: e.c, align: e.al === 'c' ? 'center' : e.al === 'r' ? 'right' : 'left', valign: 'top', margin: 0, lineSpacingMultiple: e.lh / 100 * 0.9, charSpacing: e.ls ? e.ls * 0.5 : undefined, fit: 'none', wrap: !e.t.split('\n').every(l => wide(l, e.s) <= e.w + 2) });
     }
   }
 }
 
-// ── 실행 ────────────────────────────────────────────────────
-function build(SVG_OUT) {
-fs.mkdirSync(SVG_OUT, { recursive: true });
-const pptx = new PptxGenJS();
-pptx.layout = 'LAYOUT_WIDE';
-pptx.title = process.env.PPTX_TITLE || 'PELAGOS 3.0 스토리 기획서';
-const allText = [], layout = [];
-SLIDES.forEach((sl, i) => {
-  E = [];
-  CUR = sl.name;
-  sl.fn();
-  E.forEach(e => {
-    if (e.k !== 't') return;
-    e.f = e.s >= BIG ? 'B' : 'Md';
-    e.lh = e.s >= BIG ? LH_BIG : LH_SMALL; // 12/22 디렉터 지시: 줄 간격은 두 가지만
-    e.t = e.t.replace(/[–—]/g, '~'); // 경기천년제목에 없는 줄표는 물결표로
-    if (e.foot) e.t = e.t.replace(/\d+$/, String(i + 1));
+// ── 글자 폭 재기와 검사 ──────────────────────────────────────
+const GW = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '기록책 디자인', '글자폭.json'), 'utf8'));
+const wide = (t, s) => [...t].reduce((a, c) => a + (GW[s >= BIG ? 'B' : 'Md'][c] || 0.89), 0) * s;
+const SPARE = 1.05; // 맑은 고딕 같은 대체 글꼴이 조금 더 넓다
+// 폭 w에 맞춰 줄을 나눈다. 원래 있던 줄바꿈은 지우고, 줄 길이가 고르게 되는 자리를 찾는다
+function wrap(t, s, w) {
+  const W = t.replace(/\n/g, ' ').split(' '), cut = m => { const L = ['']; for (const q of W) { const n = L[L.length - 1] ? L[L.length - 1] + ' ' + q : q; if (wide(n, s) * SPARE <= m || !L[L.length - 1]) L[L.length - 1] = n; else L.push(q); } return L; };
+  const n = cut(w - 14).length; let m = w - 14; while (m > 80 && cut(m - 12).length === n && cut(m - 12).every(l => wide(l, s) * SPARE <= m - 12)) m -= 12;
+  return cut(m).join('\n');
+}
+// 줄바꿈은 그대로 두고, 폭 w에 들어가는 가장 큰 크기(짝수)를 찾는다
+function fit(t, s, w, min = 24) { while (s > min && Math.max(...t.split('\n').map(l => wide(l, s))) * SPARE > w - 12) s -= 2; return s; }
+// 눈으로 보기 전에 거르는 검사: 글끼리 겹침, 종이 밖, 상자보다 긴 글
+function check(name, i, els) {
+  const L = [], out = [];
+  els.filter(e => e.k === 't').forEach(e => e.t.split('\n').forEach((ln, k) => { if (!ln.trim()) return; const w = wide(ln, e.s), h = e.s * e.lh / 100, y = e.y + k * h, x = e.al === 'c' ? e.x + (e.w - w) / 2 : e.al === 'r' ? e.x + e.w - w : e.x; if (w > e.w - 8) out.push(`긴 글 ${Math.round(w)}/${Math.round(e.w)}: ${ln}`); L.push([x, y + h * 0.16, x + w, y + h * 0.5 + e.s * 0.42, ln, e]); }));
+  L.forEach((a, m) => { if (!a[5].page && (a[2] > 1722 || a[0] < 104 || a[3] > 1012 || a[1] < 56)) out.push(`종이 밖 ${a.slice(0, 4).map(Math.round)}: ${a[4]}`); L.slice(m + 1).forEach(b => { if (a[5] !== b[5] && a[0] < b[2] - 2 && a[2] > b[0] + 2 && a[1] < b[3] - 1 && a[3] > b[1] + 1) out.push(`글 겹침: ${a[4]} × ${b[4]}`); }); });
+  els.filter(e => e.k === 'p').forEach(e => { const ys = e.p.map(q => q[1]), xs = e.p.map(q => q[0]), a = Math.min(...ys), b = Math.max(...ys), l = Math.min(...xs), r = Math.max(...xs), y = (a + b) / 2; if (b - a < 16 && r - l > 100) L.forEach(q => { if (q[0] < r && q[2] > l && y > q[1] + 1 && y < q[3] - 1) out.push(`줄이 글을 지남: ${q[4]}`); }); });
+  if (out.length) console.log(`[${i + 1} ${name}]\n  ` + out.join('\n  '));
+}
+// 옛 좌표(본문 x 240~1824)로 짠 장을 새 책 틀 자리(x 112~1712)로 옮긴다. fix가 붙은 것은 이미 새 자리다
+function shift(els) {
+  const q = els.find(e => e.k === 'shift'); if (!q) return els;
+  const k = 1600 / 1584, X = x => 112 + (x - 240) * k, Y = y => y + q.dy;
+  els.forEach(e => {
+    if (e.fix || e.k === 'shift' || e.k === 'bg') return;
+    if (e.k === 'l') { e.x1 = X(e.x1); e.x2 = X(e.x2); e.y1 = Y(e.y1); e.y2 = Y(e.y2); }
+    else if (e.k === 'o' || e.k === 's4') { e.cx = X(e.cx); e.cy = Y(e.cy); }
+    else if (e.k === 'p') e.p = e.p.map(([a, b]) => [X(a), Y(b)]);
+    else if (e.k === 'tri') { e.x = X(e.x); e.y = Y(e.y); }
+    else if (e.k === 'i' && !e.cover || e.k === 'pic') { e.x = X(e.x) + e.w * (k - 1) / 2; e.y = Y(e.y); }
+    else { e.x = X(e.x); e.y = Y(e.y); e.w *= k; }
   });
-  fs.writeFileSync(path.join(SVG_OUT, `s${String(i).padStart(2, '0')}.svg`), toSVG(E));
-  toPptx(pptx, E, sl.name);
-  layout.push(E.filter(e => e.k === 't'));
-  allText.push(`## ${i} ${sl.name}\n` + E.filter(e => e.k === 't').map(e => e.t).join('\n'));
-});
-fs.writeFileSync(path.join(SVG_OUT, '글_배치.json'), JSON.stringify(layout)); // 폭_검사.py가 읽는다
-fs.writeFileSync(path.join(SVG_OUT, '전체_글.txt'), allText.join('\n\n'));
-pptx.writeFile({ fileName: PPTX_OUT }).then(f => console.log('장 수', SLIDES.length, '→', path.basename(f)));
+  return els.filter(e => e.k !== 'shift');
 }
 
-module.exports = { raw: e => E.push(e), dims, C, K, IMG, SLIDES, add, pg, span, rect, line, oval, poly, tri, text, img, cover, gauge, head, intent, foot, figure, stand, elderMark, smooth, curve, arc, whale, chain, drop, note, bell, dome, valve, book, sheet, stele, kid, ribs, fork, tag, cold, gate, arrow, pipe, face, build };
+// ── 실행 ────────────────────────────────────────────────────
+// 일부만 뽑아 볼 때: ONLY=3,5,7 (장 번호). 쪽번호와 목차는 전체 기준 그대로다
+function build(SVG_OUT, o = {}) {
+  const out = process.env.PPTX_OUT || o.out || PPTX_OUT, only = process.env.ONLY && process.env.ONLY.split(',').map(Number);
+  fs.mkdirSync(SVG_OUT, { recursive: true });
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE';
+  pptx.title = process.env.PPTX_TITLE || o.title || 'PELAGOS 3.0 스토리 기획서';
+  const allText = [], layout = [];
+  SLIDES.forEach((sl, i) => {
+    if (only && !only.includes(i + 1)) return;
+    E = [];
+    CUR = sl.name;
+    sl.fn();
+    E = shift(E);
+    if (o.pages && i) E.push({ k: 't', x: 1776, y: 990, t: String(i + 1), s: 32, c: C.sub, ls: 0, al: 'c', w: 124, page: true }); // 쪽번호는 색인표 아래
+    E.forEach(e => {
+      if (e.k !== 't') return;
+      e.s = Math.max(24, e.s); // 12/23: 가장 작은 글자는 12pt
+      e.f = e.s >= BIG ? 'B' : 'Md';
+      e.lh = e.s >= BIG ? LH_BIG : LH_SMALL; // 12/22 디렉터 지시: 줄 간격은 두 가지만
+      e.t = e.t.replace(/[–—]/g, '~'); // 경기천년제목에 없는 줄표는 물결표로
+    });
+    if (o.pages) check(sl.name, i, E);
+    if (process.env.SVG) fs.writeFileSync(path.join(SVG_OUT, `s${String(i).padStart(2, '0')}.svg`), toSVG(E));
+    toPptx(pptx, E, sl.name);
+    layout.push(E.filter(e => e.k === 't'));
+    allText.push(`## ${i + 1} ${sl.name}\n` + E.filter(e => e.k === 't').map(e => e.t).join('\n'));
+  });
+  fs.writeFileSync(path.join(SVG_OUT, '글_배치.json'), JSON.stringify(layout)); // 폭_검사.py가 읽는다
+  fs.writeFileSync(path.join(SVG_OUT, '전체_글.txt'), allText.join('\n\n'));
+  return pptx.writeFile({ fileName: out }).then(f => console.log('장 수', layout.length, '→', path.basename(f)));
+}
+
+module.exports = { raw: e => { E.push(e); return e; }, cur: () => CUR, count: () => E.length, since: n => E.slice(n), wide, wrap, fit, dims, C, K, IMG, SLIDES, add, pg, span, rect, line, oval, poly, tri, text, img, cover, figure, stand, elderMark, smooth, curve, arc, whale, chain, drop, note, bell, dome, valve, book, sheet, stele, kid, ribs, fork, tag, cold, gate, arrow, pipe, face, build };
