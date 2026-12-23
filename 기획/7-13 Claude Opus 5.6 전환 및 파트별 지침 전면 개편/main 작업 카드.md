@@ -34,7 +34,7 @@
 위 AGENTS.md 전체를 따르고, 아래 규칙을 더한다. 파트별 지침은 각 워크트리의 `CLAUDE.local.md`가 불러온다.
 
 ## 채팅 시작
-- 모든 Claude 파트는 Opus 5.6 · 높음(high)으로 시작한다: `/model claude-opus-5-6` → `/effort high` → `/status`
+- 모든 Claude 파트는 Opus 5.6 · 높음(high)으로 시작한다: `/model claude-opus-5-6` → `/effort high`
 - 첫 답에 모델 · 생각 깊이 · 읽은 지침서 이름을 한 줄로 적는다. 확인한 값만 적고, 다르면 일을 시작하지 말고 디렉터에게 알린다.
 - 파트 지침서가 읽히지 않았으면 `기획/7-13 Claude Opus 5.6 전환 및 파트별 지침 전면 개편/지침서/`에서 자기 파트 파일을 직접 읽는다.
 
@@ -134,7 +134,7 @@ CLAUDE.local.md
 [Phase 7-13] 디렉터 지시: 모든 Claude 파트는 Opus 5.6 · 높음(high)으로 새 채팅을 시작합니다.
 1) 지금 하던 일을 커밋하고, 남은 일은 커밋 메시지나 문서에 적어 주세요.
 2) main을 받아 주세요.
-3) 새 채팅을 열고 차례로 입력합니다: /model claude-opus-5-6  →  /effort high  →  /status
+3) 새 채팅을 열고 차례로 입력합니다: /model claude-opus-5-6  →  /effort high
 4) 첫 답으로 "모델 · 생각 깊이 · 읽은 지침서 이름"을 한 줄로 보내 주세요. 직접 확인한 값만 적습니다.
 지침서: 기획/7-13 Claude Opus 5.6 전환 및 파트별 지침 전면 개편/지침서/<자기 파트>_지침.md
 ```
