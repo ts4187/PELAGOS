@@ -243,6 +243,12 @@ function toPptx(pptx, els, name) {
   const s = pptx.addSlide();
   s.background = { color: C.paper };
   for (const e of els) {
+    // 기록책 디자인: 틀 그림을 장 바탕으로 깔고, 그림을 정한 자리만 잘라 넣는다 (자른 모양은 그림_모양_자르기.py가 입힌다)
+    if (e.k === 'bg') { s.background = { path: e.path }; continue; }
+    if (e.k === 'pic') {
+      s.addImage({ path: path.join(IMG, e.file), x: IN(e.x), y: IN(e.y), w: IN(e.W), h: IN(e.H), rotate: e.rot || 0, altText: e.alt, sizing: { type: 'crop', x: IN(e.cx), y: IN(e.cy), w: IN(e.w), h: IN(e.h) } });
+      continue;
+    }
     if (e.k === 'r') s.addShape(pptx.ShapeType.rect, { x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(e.h), fill: e.f ? { color: e.f } : { type: 'none' }, line: e.s ? { color: e.s, width: (e.sw || 1) * 0.5 } : { type: 'none' } });
     else if (e.k === 'o') s.addShape(pptx.ShapeType.ellipse, { x: IN(e.cx - e.r), y: IN(e.cy - e.r), w: IN(2 * e.r), h: IN(2 * e.r), fill: e.f ? { color: e.f } : { type: 'none' }, line: e.s ? { color: e.s, width: (e.sw || 1) * 0.5 } : { type: 'none' } });
     else if (e.k === 'tri') { const w = e.s * 0.84, h = e.s, cx = e.x - Math.cos(e.ang) * h / 2, cy = e.y - Math.sin(e.ang) * h / 2; s.addShape(pptx.ShapeType.triangle, { x: IN(cx - w / 2), y: IN(cy - h / 2), w: IN(w), h: IN(h), rotate: e.ang * 180 / Math.PI + 90, fill: { color: e.f }, line: { type: 'none' } }); }
@@ -272,7 +278,7 @@ function build(SVG_OUT) {
 fs.mkdirSync(SVG_OUT, { recursive: true });
 const pptx = new PptxGenJS();
 pptx.layout = 'LAYOUT_WIDE';
-pptx.title = 'PELAGOS 3.0 스토리 기획서';
+pptx.title = process.env.PPTX_TITLE || 'PELAGOS 3.0 스토리 기획서';
 const allText = [], layout = [];
 SLIDES.forEach((sl, i) => {
   E = [];
@@ -295,4 +301,4 @@ fs.writeFileSync(path.join(SVG_OUT, '전체_글.txt'), allText.join('\n\n'));
 pptx.writeFile({ fileName: PPTX_OUT }).then(f => console.log('장 수', SLIDES.length, '→', path.basename(f)));
 }
 
-module.exports = { C, K, IMG, SLIDES, add, pg, span, rect, line, oval, poly, tri, text, img, cover, gauge, head, intent, foot, figure, stand, elderMark, smooth, curve, arc, whale, chain, drop, note, bell, dome, valve, book, sheet, stele, kid, ribs, fork, tag, cold, gate, arrow, pipe, face, build };
+module.exports = { raw: e => E.push(e), dims, C, K, IMG, SLIDES, add, pg, span, rect, line, oval, poly, tri, text, img, cover, gauge, head, intent, foot, figure, stand, elderMark, smooth, curve, arc, whale, chain, drop, note, bell, dome, valve, book, sheet, stele, kid, ribs, fork, tag, cold, gate, arrow, pipe, face, build };
