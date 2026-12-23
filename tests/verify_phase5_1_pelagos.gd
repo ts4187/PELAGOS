@@ -8,6 +8,7 @@ extends SceneTree
 ## - Z04Room04Boss CoraliaBoss & Z08Room02Belfry NPC(마리나/코넬 호환) 대화 확인
 ## - BossCinematic.play_seal_vision() & shake_scale == 0.0 접근성 가드 확인
 
+const Z1 := preload("res://tests/verify_phase7_14_zone1_replay.gd")  # 7-14 첫 구역 배치·길 확인 도구
 const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
 var _failed: int = 0
 
@@ -124,12 +125,11 @@ func _run() -> void:
 	_check(hint_lbl != null and hint_lbl.text.contains("공명탄"), "MinimalHud controls hint updated to 공명탄: C/K")
 	_check(zone_title_lbl != null and zone_title_lbl.get_theme_constant("outline_size") >= 3, "AreaBanner ZoneTitle has crisp outline_size >= 3")
 	_check(hud != null and bool(hud.call("is_zone_banner_visible")) and not bool(player.get("input_locked")), "z01_01 triggers quiet AreaBanner while keeping player movement unlocked")
-	var chains_node := z01.get_node_or_null("GothicTiles/PlatformHangingChains")
-	var plat_spr := z01.get_node_or_null("GothicTiles/Tile_Platform1") as Sprite2D
-	_check(chains_node != null and plat_spr != null and plat_spr.scale == Vector2.ONE, "z01_01 platforms supported by PlatformHangingChains at scale=1.0")
-	var pogo_node := z01.get_node_or_null("PogoSpike1")
-	var pogo_spr := pogo_node.get_node_or_null("PogoSpikeSprite") as Sprite2D if pogo_node else null
-	_check(pogo_spr != null and pogo_spr.texture != null and pogo_spr.scale == Vector2.ONE, "z01_01 PogoSpike1 has PogoSpikeSprite at scale=1.0")
+	# 7-14: 쇠사슬 발판·PogoSpike1 노드 이름 대신, 새 지형의 모든 땅·돌과 가시가 눈에 보이게 그려졌는지 본다
+	var bare: Array[String] = Z1.undrawn_terrain(z01)
+	_check(bare.is_empty(), "z01_01 모든 땅·떠 있는 돌에 보이는 그림이 있음 (그림 없는 것: %s)" % ", ".join(bare))
+	var bare_spikes: Array[String] = Z1.undrawn_spikes(z01)
+	_check(not Z1.find_spikes(z01).is_empty() and bare_spikes.is_empty(), "z01_01 가시에 보이는 그림이 있음 (그림 없는 것: %s)" % ", ".join(bare_spikes))
 	z01.queue_free()
 	await process_frame
 

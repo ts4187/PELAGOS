@@ -9,6 +9,7 @@ extends SceneTree
 ## - MinimalHud 하단 힌트 벤치(E/↑) 및 M/Tab 표시
 ## - Player 2D 잉크셀 AnimatedSprite2D (0,-62) 및 숨긴 MirrorSprite 확인
 
+const Z1 := preload("res://tests/verify_phase7_14_zone1_replay.gd")  # 7-14 첫 구역 배치·길 확인 도구
 const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
 var _failed: int = 0
 
@@ -69,8 +70,9 @@ func _run() -> void:
 	var cam1 := z01_r1.get_node("Camera2D") as Camera2D
 	_check(cam1.zoom.is_equal_approx(PLAY_ZOOM), "Explore room Camera2D.zoom ~= Vector2(1.3, 1.3) (actual=%s)" % str(cam1.zoom))
 	_check(z01_r1.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in explore room")
-	var tiles1 := z01_r1.get_node_or_null("GothicTiles")
-	_check(tiles1 != null and tiles1.get_child_count() >= 1, "GothicTiles / ink-cel platforms instantiated in Z01Room01Plaza")
+	# 7-14: GothicTiles 자식 수 대신, 새 지형의 땅·돌마다 보이는 그림이 있는지 본다
+	var bare: Array[String] = Z1.undrawn_terrain(z01_r1)
+	_check(bare.is_empty(), "Z01Room01Plaza 모든 땅·떠 있는 돌에 보이는 그림이 있음 (그림 없는 것: %s)" % ", ".join(bare))
 	var hud_enter := z01_r1.get_node_or_null("MinimalHud")
 	var p_enter := z01_r1.get_node("Player") as CharacterBody2D
 	_check(hud_enter != null and bool(hud_enter.call("is_zone_banner_visible")) and not bool(p_enter.get("input_locked")), "Z01Room01Plaza shows Hollow Knight quiet AreaBanner without locking player input")

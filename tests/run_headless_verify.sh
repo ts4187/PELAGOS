@@ -47,3 +47,5 @@ fi
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase7_5_recheck.gd
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase7_6_pixel_purge.gd
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase7_12_zoom_framing.gd
+# 7-14: 봇이 수백 초를 놀아야 하므로 실제 시간을 기다리지 않고 1프레임=1/60초로 빠르게 돌린다
+"$BIN" --headless --audio-driver Dummy --fixed-fps 60 --path "$ROOT_DIR" --script res://tests/verify_phase7_14_zone1_replay.gd
