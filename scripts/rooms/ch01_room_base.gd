@@ -144,6 +144,11 @@ func _get_floor_y() -> float:
 	return float(room_height) - 135.0
 
 
+## 비석이 선 바닥 윗면 y. 방 안 높낮이가 있는 방(7-14)은 PELAGOS 방 스크립트가 따로 정한다.
+func _get_tablet_floor_y() -> float:
+	return _get_floor_y()
+
+
 func _setup_world_environment() -> void:
 	var pal: Dictionary = ChapterTheme.get_palette(chapter_number) if is_instance_valid(ChapterTheme) else {}
 	_world_env = WorldEnvironment.new()
@@ -792,10 +797,7 @@ func _setup_camera() -> void:
 	HitFeel.register_camera(camera)
 	camera.zoom = BASE_CAMERA_ZOOM
 	RoomManager.setup_camera_limits(camera, room_width, room_height)
-	var floor_y := _get_floor_y()
-	# 하단 한계가 화면 높이(720 / 배율)보다 작으면 카메라가 위로 밀려 방 위쪽 빈 공간이 드러나므로 최소 한 화면 높이를 보장한다
-	var view_h := int(ceilf(720.0 / BASE_CAMERA_ZOOM.y))
-	var bottom_lim := mini(room_height, maxi(int(floor_y + 44.0), view_h))
+	var bottom_lim := _get_camera_bottom_limit()
 	camera.limit_bottom = bottom_lim
 	if camera is PelagosCamera:
 		var pcam := camera as PelagosCamera
@@ -807,6 +809,13 @@ func _setup_camera() -> void:
 		var cx := clampf(player.global_position.x, half_w, maxf(half_w, float(room_width) - half_w))
 		var cy := clampf(player.global_position.y + 8.0, half_h, maxf(half_h, float(bottom_lim) - half_h))
 		camera.global_position = Vector2(cx, cy)
+
+
+## 카메라가 내려갈 수 있는 가장 낮은 y. 기본은 바닥 + 44px이다.
+func _get_camera_bottom_limit() -> int:
+	# 하단 한계가 화면 높이(720 / 배율)보다 작으면 카메라가 위로 밀려 방 위쪽 빈 공간이 드러나므로 최소 한 화면 높이를 보장한다
+	var view_h := int(ceilf(720.0 / BASE_CAMERA_ZOOM.y))
+	return mini(room_height, maxi(int(_get_floor_y() + 44.0), view_h))
 
 
 func _connect_room_triggers() -> void:
@@ -1151,7 +1160,7 @@ func _process(delta: float) -> void:
 
 	if _glass_tablet != null and is_instance_valid(player):
 		var dx := absf(player.global_position.x - _glass_tablet.position.x)
-		var dy := absf(player.global_position.y - _get_floor_y())
+		var dy := absf(player.global_position.y - _get_tablet_floor_y())
 		_near_tablet = dx <= 48.0 and dy <= 76.0
 		if _tablet_prompt:
 			_tablet_prompt.visible = false

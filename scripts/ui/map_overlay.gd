@@ -39,7 +39,7 @@ const PELAGOS_ROOM_LAYOUT := {
 	"z01_01": {"rect": Rect2(276, 180, 120, 40), "label": "1-1 광장", "chapter": 1, "exits": ["z00_02", "z01_02", "z01_04"]},
 	"z01_02": {"rect": Rect2(270, 232, 136, 46), "label": "1-2 ★봉인문", "chapter": 1, "final_door": true, "exits": ["z01_01", "z01_03", "z01_06", "z05_01", "z11_03", "z13_01"]},
 	"z01_03": {"rect": Rect2(120, 234, 124, 42), "label": "1-3 쉼터", "chapter": 1, "bench": true, "exits": ["z01_02", "z04_01"]},
-	"z01_04": {"rect": Rect2(420, 180, 120, 40), "label": "1-4 수문로", "chapter": 1, "exits": ["z01_01", "z01_05"]},
+	"z01_04": {"rect": Rect2(420, 180, 120, 40), "label": "1-4 수문로", "chapter": 1, "bench": true, "exits": ["z01_01", "z01_05"]},
 	"z01_05": {"rect": Rect2(564, 178, 134, 44), "label": "1-5 노틸라크", "chapter": 1, "boss": "z01_nautilarch", "exits": ["z01_04", "z01_06"]},
 	"z01_06": {"rect": Rect2(432, 234, 128, 42), "label": "1-6 숏컷로", "chapter": 1, "shortcut": "z01_06_to_hub", "exits": ["z01_05", "z01_02"]},
 
