@@ -53,7 +53,10 @@ func _execute_attack() -> void:
 			var base_dir := (target - origin).normalized()
 			if base_dir == Vector2.ZERO:
 				base_dir = Vector2.LEFT
-			var angles: Array[float] = [-0.36, -0.18, 0.0, 0.18, 0.36] if phase >= 2 else [-0.24, 0.0, 0.24]
+			# 삼항식(a if 조건 else b)으로 배열을 고르면 타입 없는 Array가 되어 Array[float]에 못 넣습니다. 그래서 if/else로 나눠 대입합니다.
+			var angles: Array[float] = [-0.24, 0.0, 0.24]
+			if phase >= 2:
+				angles = [-0.36, -0.18, 0.0, 0.18, 0.36]
 			for a_off in angles:
 				BulletPool.spawn(origin, base_dir.rotated(a_off) * 300.0, 1.0, 8.0, gold if absf(a_off) > 0.01 else coral, false)
 			PixelFxPlayer.spawn(get_parent(), "aurel_stained_shard", origin, 1.0, 0.34)
