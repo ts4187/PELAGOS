@@ -1376,7 +1376,7 @@ func _connect_room_triggers() -> void:
 						player.global_position = safe_spawn.global_position
 						player.velocity = Vector2.ZERO
 						if camera is PelagosCamera:
-							(camera as PelagosCamera).snap_to_target(player.global_position, float(player.facing))
+							(camera as PelagosCamera).snap_to_target(_get_camera_follow_target(), float(player.facing))
 		)
 
 

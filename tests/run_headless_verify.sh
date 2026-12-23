@@ -16,6 +16,18 @@ else
   exit 1
 fi
 
+# 실제 플레이 세이브 보호: 테스트는 save_slot_1.json·settings.json을 마음대로 쓰고 지우므로,
+# "가짜 집"(임시 폴더)을 만들어 그 안에서만 Godot을 돌리고 끝나면 통째로 치운다.
+# macOS Godot의 user://는 XDG_DATA_HOME을 무시하고 HOME만 따르므로 HOME까지 꼭 바꿔야 한다.
+# (위의 Godot 실행 파일 찾기는 진짜 HOME이 필요하므로 반드시 그 다음에 바꾼다.)
+TEST_HOME="$(mktemp -d "${TMPDIR:-/tmp}/pelagos_test_home.XXXXXX")"
+trap 'rm -rf "$TEST_HOME"' EXIT
+export HOME="$TEST_HOME"
+export XDG_DATA_HOME="$TEST_HOME/.local/share"
+export XDG_CONFIG_HOME="$TEST_HOME/.config"
+export XDG_CACHE_HOME="$TEST_HOME/.cache"
+mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+
 if [[ ! -d "$ROOT_DIR/.godot/imported" || ! -f "$ROOT_DIR/assets/fonts/GowunBatang-Regular.ttf.import" || ! -f "$ROOT_DIR/assets/inkcel/player/player_idle_4f.png.import" || ! -f "$ROOT_DIR/assets/inkcel/ui/title_pelagos_bg.png.import" || ! -f "$ROOT_DIR/assets/inkcel/backgrounds/z00_harbor_far.png.import" || ! -f "$ROOT_DIR/assets/inkcel/npcs/npc_orphe_idle_4f.png.import" || ! -f "$ROOT_DIR/assets/tiles/pogo_spike.png.import" ]]; then
   "$BIN" --headless --audio-driver Dummy --import --path "$ROOT_DIR" >/dev/null 2>&1 || true
 fi
@@ -34,3 +46,4 @@ fi
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase5_4_level_graph_and_metrics.gd
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase7_5_recheck.gd
 "$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase7_6_pixel_purge.gd
+"$BIN" --headless --audio-driver Dummy --path "$ROOT_DIR" --script res://tests/verify_phase7_12_zoom_framing.gd

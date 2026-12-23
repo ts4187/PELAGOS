@@ -139,6 +139,9 @@ func open_ending_altar() -> void:
 	if not has_ending_altar or gs == null or not bool(gs.call("is_boss_defeated", "z13_orkanos")):
 		return
 	ending_ui_open = true
+	# 선택창이 열리면 방이 get_tree().paused = true로 멈춘다.
+	# 이 노드만 멈춤 중에도 키를 받도록 ALWAYS로 바꾼다 (방·적·물리는 계속 멈춰 있음).
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	if _ending_panel:
 		_ending_panel.visible = true
 		_ending_panel.queue_redraw()
@@ -146,6 +149,8 @@ func open_ending_altar() -> void:
 
 func close_ending_altar() -> void:
 	ending_ui_open = false
+	# 선택창을 닫으면 다시 방과 함께 멈추고 움직이는 보통 상태로 돌린다.
+	process_mode = Node.PROCESS_MODE_INHERIT
 	if _ending_panel:
 		_ending_panel.visible = false
 
@@ -201,6 +206,18 @@ func try_interact() -> bool:
 			open_ending_altar()
 		return true
 	return false
+
+
+## 엔딩 선택창 키 입력 (1·2·3·Enter·ESC·Space).
+## 방 노드는 멈춤(paused) 중에 _unhandled_input을 못 받으므로, 선택창이 열린 동안은 이 노드가 직접 받는다.
+## 자식 노드가 부모(방)보다 먼저 입력을 받으므로, 여기서 처리한 키는 방까지 내려가지 않는다.
+func _unhandled_input(event: InputEvent) -> void:
+	if not ending_ui_open:
+		return
+	if handle_unhandled_key(event):
+		get_viewport().set_input_as_handled()
+		if is_instance_valid(_room) and _room.has_method("_sync_modal_pause"):
+			_room.call("_sync_modal_pause")
 
 
 func handle_unhandled_key(event: InputEvent) -> bool:

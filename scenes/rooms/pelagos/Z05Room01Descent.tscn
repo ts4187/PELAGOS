@@ -139,7 +139,7 @@ collision_mask = 0
 shape = SubResource("5")
 
 [node name="PogoSpike2" type="StaticBody2D" parent="." groups=["pogoable"]]
-position = Vector2(900, 562)
+position = Vector2(750, 562)
 collision_layer = 1
 collision_mask = 0
 

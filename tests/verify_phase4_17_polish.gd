@@ -3,12 +3,13 @@ extends SceneTree
 ## Phase 4-1.7 폴리싱 헤드리스 검증 (7-6 본편 기준):
 ## - 현행 2D 잉크셀 배경/타이틀 & 현존 타일 로드 확인
 ## - WebGL2 안전성: BackBufferCopy 0건, water_reflection.gdshader 내 hint_screen_texture 0건
-## - 본편 탐험방(Z01Room01Plaza) 및 보스방(Z01Room05Boss) zoom=1.0, AreaBanner 비차단
+## - 본편 탐험방(Z01Room01Plaza) 및 보스방(Z01Room05Boss) zoom=1.3, AreaBanner 비차단
 ## - TitleScreen 2D 잉크셀 title_pelagos_bg.png 사용
 ## - MapOverlay U+2726 미지원 글리프 0건
 ## - MinimalHud 하단 힌트 벤치(E/↑) 및 M/Tab 표시
 ## - Player 2D 잉크셀 AnimatedSprite2D (0,-62) 및 숨긴 MirrorSprite 확인
 
+const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
 var _failed: int = 0
 
 
@@ -58,7 +59,7 @@ func _run() -> void:
 	var water_src := FileAccess.get_file_as_string("res://scripts/rooms/water_reflection.gdshader")
 	_check(water_src != "" and not water_src.contains("hint_screen_texture"), "WebGL2 safety: water_reflection.gdshader does NOT use hint_screen_texture")
 
-	# 3. 본편 탐험방 (Z01Room01Plaza): zoom 1.0x, BackBufferCopy 0건, 타일·발판 배치, 조용한 AreaBanner
+	# 3. 본편 탐험방 (Z01Room01Plaza): zoom 1.3x, BackBufferCopy 0건, 타일·발판 배치, 조용한 AreaBanner
 	gs.call("start_new_journey", 3)
 	var z01_r1_scene := load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene
 	var z01_r1 := z01_r1_scene.instantiate()
@@ -66,7 +67,7 @@ func _run() -> void:
 	await process_frame
 
 	var cam1 := z01_r1.get_node("Camera2D") as Camera2D
-	_check(cam1.zoom == Vector2(1.0, 1.0), "Explore room Camera2D.zoom == Vector2(1.0, 1.0) (actual=%s)" % str(cam1.zoom))
+	_check(cam1.zoom.is_equal_approx(PLAY_ZOOM), "Explore room Camera2D.zoom ~= Vector2(1.3, 1.3) (actual=%s)" % str(cam1.zoom))
 	_check(z01_r1.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in explore room")
 	var tiles1 := z01_r1.get_node_or_null("GothicTiles")
 	_check(tiles1 != null and tiles1.get_child_count() >= 1, "GothicTiles / ink-cel platforms instantiated in Z01Room01Plaza")
@@ -90,13 +91,13 @@ func _run() -> void:
 	z01_r1.queue_free()
 	await process_frame
 
-	# 4. 본편 보스방 (Z01Room05Boss): zoom 1.0x, BackBufferCopy 0건
+	# 4. 본편 보스방 (Z01Room05Boss): zoom 1.3x, BackBufferCopy 0건
 	var z01_boss_scene := load("res://scenes/rooms/pelagos/Z01Room05Boss.tscn") as PackedScene
 	var z01_boss := z01_boss_scene.instantiate()
 	root.add_child(z01_boss)
 	await process_frame
 	var base_boss_zoom: Vector2 = z01_boss.get("BASE_CAMERA_ZOOM")
-	_check(base_boss_zoom == Vector2(1.0, 1.0), "Boss room BASE_CAMERA_ZOOM == Vector2(1.0, 1.0) (actual=%s)" % str(base_boss_zoom))
+	_check(base_boss_zoom.is_equal_approx(PLAY_ZOOM), "Boss room BASE_CAMERA_ZOOM ~= Vector2(1.3, 1.3) (actual=%s)" % str(base_boss_zoom))
 	_check(z01_boss.get_node_or_null("WaterBackBufferCopy") == null, "WebGL2 safety: zero BackBufferCopy in boss room")
 	z01_boss.queue_free()
 	await process_frame

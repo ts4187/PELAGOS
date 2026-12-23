@@ -2,12 +2,12 @@ extends Camera2D
 class_name PelagosCamera
 
 ## PELAGOS 프레임 독립 2D 잉크·셀 카메라 리그 (Phase 7-1 전환):
-## - 1280x720 네이티브 1.0x 기본 줌 (2D 잉크·셀 선화 선명도 유지)
+## - 1280x720 화면에 놀이 화면 1.3x 확대 (Phase 7-12, 보이는 넓이 약 985x554)
 ## - 지수 스무딩: alpha = 1.0 - exp(-FOLLOW_RATE * dt)
 ## - 박스 데드존 + 감속 수평 룩어헤드
 ## - 방 경계 클램프, 즉시 스냅(reset_smoothing), shake_scale=0% 완전 차단 가드
 
-const FIXED_ZOOM := Vector2(1.0, 1.0)
+const FIXED_ZOOM := Vector2(1.3, 1.3)
 const FOLLOW_RATE := 7.5
 const LOOK_AHEAD_DIST := 64.0
 const LOOK_AHEAD_RATE := 4.5

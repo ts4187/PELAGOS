@@ -104,7 +104,10 @@ func _execute_attack() -> void:
 			var base_dir := (target - origin).normalized()
 			if base_dir == Vector2.ZERO:
 				base_dir = Vector2.LEFT
-			var spread: Array[float] = [-0.30, -0.15, 0.0, 0.15, 0.30] if phase >= 2 else [-0.18, 0.0, 0.18]
+			# 삼항식(a if 조건 else b)으로 배열을 고르면 타입 없는 Array가 되어 Array[float]에 못 넣습니다. 그래서 if/else로 나눠 대입합니다.
+			var spread: Array[float] = [-0.18, 0.0, 0.18]
+			if phase >= 2:
+				spread = [-0.30, -0.15, 0.0, 0.15, 0.30]
 			for s in spread:
 				BulletPool.spawn(origin, base_dir.rotated(s) * 320.0, 1.0, 8.0, gold if s == 0.0 else cyan, false)
 			HitFeel.trigger_shake(3.8, 0.10)

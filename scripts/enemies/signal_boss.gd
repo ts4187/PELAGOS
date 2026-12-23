@@ -306,7 +306,10 @@ func _draw() -> void:
 	if _telegraph_timer > 0.0 and not is_defeated:
 		var p := 1.0 - (_telegraph_timer / maxf(0.01, _telegraph_duration))
 		if _telegraph_kind == "ecg" or _telegraph_kind == "dual_ecg":
-			var ys: Array[float] = [468.0] if _telegraph_kind == "ecg" else [350.0, 485.0]
+			# 삼항식(a if 조건 else b)으로 배열을 고르면 타입 없는 Array가 되어 Array[float]에 못 넣습니다. 그래서 if/else로 나눠 대입합니다.
+			var ys: Array[float] = [350.0, 485.0]
+			if _telegraph_kind == "ecg":
+				ys = [468.0]
 			for ty in ys:
 				var ly := ty - global_position.y
 				draw_rect(Rect2(-1200.0, ly, 2400.0, 96.0), Color(1.0, 0.180, 0.592, 0.12 + 0.32 * p))
