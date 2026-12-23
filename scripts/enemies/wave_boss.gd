@@ -1,7 +1,7 @@
 extends StaticBody2D
 
 ## Chapter 1 Vertical Slice Boss ("끝없이 밀려오는 물결") — 2-Phase Version.
-## Total HP 520 (Phase 1: 520..261, Phase 2: 260..0). All projectiles use BulletPool.
+## Total HP 1350 (Phase 1: 1350..676, Phase 2: 675..0). All projectiles use BulletPool.
 ## 7-14: 심해 방(z01_05)에서는 걷기·돌아서기·공격 5종을 자식 노드 NautilarchMoves가 맡습니다.
 ## 아래의 부채꼴·줄·조준·물마루 공격은 옛 시즌 1 방(ch01_05)에서만 씁니다.
 
@@ -11,17 +11,17 @@ signal boss_attack_fired(kind: String)
 
 const NautilarchMoves := preload("res://scripts/combat/nautilarch_moves.gd")
 
-const PHASE2_HP_THRESHOLD := 260.0
+const PHASE2_HP_THRESHOLD := 675.0
 ## 2페이즈로 바뀌는 순간 서로 다치지 않는 시간 (7-3 A-5: 노틸라크 1.2초)
 const PHASE_SHIFT_SHIELD_TIME := 1.2
 ## 옛 시즌 1 방(ch01_05)에서 쓰던 2페이즈 전환 멈춤 시간
 const LEGACY_PHASE_STAGGER_TIME := 0.50
 
-@export var max_hp: float = 520.0
+@export var max_hp: float = 1350.0
 @export var player_path: NodePath
 
 var boss_name: String = ""
-var hp: float = 520.0
+var hp: float = 1350.0
 var phase: int = 1
 var is_defeated: bool = false
 var cinematic_paused: bool = false:
