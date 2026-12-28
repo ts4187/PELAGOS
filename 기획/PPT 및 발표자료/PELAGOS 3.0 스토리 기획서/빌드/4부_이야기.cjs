@@ -9,7 +9,7 @@ module.exports = ({ step, person, section, ACT, DK, MARK }) => {
   add('부4', () => section(3, [['4막 한눈에', '한눈에'], ['1막 깨어남', '단계1'], ['2막 온실과 첫 봉인', '단계3'], ['3막 장부를 쥔 자들', '단계5'], ['4막 진실과 선택', '단계8'], ['믿은 것과 실제', '반전']], 'boss_pelagia.jpg', { size: 1010, py: 0 }));
   add('한눈에', () => {
     leaf(null, '줄거리 · 4막 10단계', '내려갈수록 장부의 거짓이 드러나고, 맨 아래에서 원로장을 만난다');
-    const N = [['0m', '등대 항구', '깨어난다', 'z00_harbor_far_band.jpg', 224], ['-150m', '유리 회랑', '노틸라크를\n풀어 준다', 'cut_nautilarch_f1.png', 268], ['-350m', '온실', '친절한 원로들,\n막아선 라이벌', 'banner_350_greenhouse.jpg', 326], ['-420m', '해파리 협곡', '카일이\n고백한다', 'boss_pelagia.jpg', 380], ['-580m', '단조소', '사슬 끊을\n도끼를 받는다', 'cut_bron.png', 444], ['-580m', '대성당', '아우렐이\n장부를 말한다', 'boss_aurel.jpg', 444], ['-850m', '영묘', '뼈의 구멍을\n본다', 'boss_nerea.jpg', 540], ['-1,200m', '해구 무덤', '실측 기록을\n찾는다 (선택)', 'emblem_chorus.png', 640], ['-1,200m', '심장문', '라이벌과\n결판을 낸다', 'cut_coralia.png', 640], ['-1,200m', '심장 성소', '원로장에게\n답한다', 'boss_orcanos.jpg', 640]];
+    const N = [['0m', '등대 항구', '깨어난다', 'z00_harbor_far_band.jpg', 224], ['-150m', '유리 회랑', '노틸라크를\n풀어 준다', 'cut_nautilarch_bust.png', 268], ['-350m', '온실', '친절한 원로들,\n막아선 라이벌', 'banner_350_greenhouse.jpg', 326], ['-420m', '해파리 협곡', '카일이\n고백한다', 'boss_pelagia.jpg', 380], ['-580m', '단조소', '사슬 끊을\n도끼를 받는다', 'cut_bron.png', 444], ['-580m', '대성당', '아우렐이\n장부를 말한다', 'boss_aurel.jpg', 444], ['-850m', '영묘', '뼈의 구멍을\n본다', 'boss_nerea.jpg', 540], ['-1,200m', '해구 무덤', '실측 기록을\n찾는다 (선택)', 'emblem_chorus.png', 640], ['-1,200m', '심장문', '라이벌과\n결판을 낸다', 'cut_coralia.png', 640], ['-1,200m', '심장 성소', '원로장에게\n답한다', 'boss_orcanos.jpg', 640]];
     const st = 160, w = 144, X = i => 120 + i * st;
     // 막마다 다른 바탕색 기둥
     let k = 0; [2, 2, 3, 3].forEach((c, a) => { const x = X(k) - 7; T.rect(x, 204, c * st - 3, 790, hi(ACT[a][1], 0.86)); text(x + 12, 944, ACT[a][0], { s: 32, c: ACT[a][1], w: c * st - 16 }); k += c; });
@@ -38,7 +38,7 @@ module.exports = ({ step, person, section, ACT, DK, MARK }) => {
     quote: ['"늙었다고 다 그 온실에 앉아 있는 건 아니야."'],
     rel: [['cut_pilgrim.png', '제0호', '첫 무기를\n건넨다'], ['cut_kyle.png', '카일', '원망하다\n화해한다'], ['share', '원로회', '같은 늙은 세대,\n다른 길', 1]],
     role: '원로회와 같은 세대이면서 아이에게 짐을 지우는 대신 도구를 쥐여 주는 어른이다.' }));
-  add('단계2', () => step({ n: 2, place: '균열된 유리 회랑', depth: '-150m', ac: C.a2, pic: 'z01_corridor_far_band.jpg', mid: 'z01_corridor_mid_band.png', who: [['cut_pilgrim.png', 660, 330], ['cut_nautilarch_f1.png', 1240, 380]],
+  add('단계2', () => step({ n: 2, place: '균열된 유리 회랑', depth: '-150m', ac: C.a2, pic: 'z01_corridor_far_band.jpg', mid: 'z01_corridor_mid_band.png', who: [['cut_pilgrim.png', 660, 330], ['cut_nautilarch_bust.png', 1240, 380]],
     title: '첫 적은 산 채로 수문이 된 피해자였다', quote: ['카일', '300년 전 일은 기억나지 않는다고 말한다'],
     beats: [['두사람', '지도 상인 코넬과\n동족 카일을 만난다'], ['수문개조', '사슬로 수문에 묶인\n노틸라크가 막아선다'], ['노틸해방', '빈 갑옷에서 작은\n앵무조개가 풀려난다']], know: '쓰러뜨린 적이\n피해자일 수 있다', memo: '얻는 것: 조류 대시\n아직 모르는 것: 카일의 거짓말' }));
   add('코넬', () => person({ depth: '-150m', ac: C.a2, file: 'cut_cornel.png', label: '2단계에서 만나는 사람 · 지도 상인', name: '코넬', sub: '무거운 바다에서 숨통을 틔우는 사람', species: '소라게족. 지도값은 소금 수정으로 받는다',
@@ -51,7 +51,7 @@ module.exports = ({ step, person, section, ACT, DK, MARK }) => {
     quote: ['"스승님 봉인 밸브, 내가 잠갔어."'],
     rel: [['boss_pelagia.jpg', '펠라기아', '자기 손으로\n가둔 스승', 1], ['cut_orphe.png', '오르페', '원망을 듣고\n화해한다'], ['cut_pilgrim.png', '제0호', '함께 버려진\n세대']],
     role: '그를 떠민 말도 부풀린 장부에서 나왔다. 속아서 저지른 잘못을 어떻게 갚는지 보여 준다.' }));
-  add('노틸라크', () => person({ depth: '-150m', ac: C.a2, boss: true, file: 'cut_nautilarch_f1.png', label: '2단계 보스 · 회랑의 관문', name: '노틸라크', sub: '산 채로 수문이 된 짐승', species: '앵무조개. 말하지 않는다',
+  add('노틸라크', () => person({ depth: '-150m', ac: C.a2, boss: true, file: 'nautilarch_anchor.jpg', flat: '638497', place: ['z01_corridor_far_band.jpg', 'z01_corridor_mid_band.png'], tag: '새 모습 시안', label: '2단계 보스 · 회랑의 관문', name: '노틸라크', sub: '산 채로 수문이 된 짐승', species: '앵무조개. 말하지 않는다',
     tiles: [['수문개조', '과거', '산 채로 회랑의\n수문으로 개조됐다'], ['노틸해방', '싸움의 끝', '빈 갑옷에서 작은\n앵무조개가 빠져나가고\n수문이 열린다'], ['대시', '남기는 것', '조류 대시.\n거센 물살을 뚫고\n지나간다']],
     rel: [['cut_pilgrim.png', '제0호', '첫 싸움, 첫 해방'], ['cut_cornel.png', '코넬', '막혔던 길이\n다시 열린다']],
     role: '이 이야기를 읽는 법을 처음 가르친다. 쓰러뜨린 상대가 누구였는지 돌아보게 한다.' }));
@@ -159,7 +159,7 @@ module.exports = ({ step, person, section, ACT, DK, MARK }) => {
     open(null);
     head('4부를 마치며 · 믿은 것과 실제', '믿고 있던 것이 일곱 번 뒤집힌다');
     text(420, 226, '처음엔 이렇게 믿는다', { s: 26, c: C.sub, w: 500 }); text(1130, 226, '실제로는', { s: 26, c: C.a3, w: 500 });
-    [['1막', 'cut_nautilarch_f1.png', '길을 막는 괴물이다', '산 채로 수문이 된 피해자다', '단계2', A1], ['2막', 'cut_kyle.png', '기억을 잃은 동족이다', '스승의 밸브를 잠그고 숨겼다', '단계4', A2], ['2막', 'cut_coralia.png', '길을 막는 적이다', '고래를 편히 보내려는 면역체다', '단계9', A2], ['3막', 'boss_aurel.jpg', '고래를 묶은 악당이다', '장부를 믿고 죄를 뒤집어썼다', '단계6', A3], ['3막', 'boss_nerea.jpg', '영묘의 고래들은 늙어 죽었다', '원로회가 짜내고 버렸다', '단계7', A3], ['4막', 'emblem_chorus.png', '72시간 안에 다른 길은 없었다', '있었다. 온실이 식는 길이었다', '단계8', A4], ['4막', 'share', '원로들은 친절한 어른이다', '5년만 따뜻하면 된다는 사람들이다', '단계10', A4]].forEach(([a, f, b, c, r, col], i) => {
+    [['1막', 'cut_nautilarch_bust.png', '길을 막는 괴물이다', '산 채로 수문이 된 피해자다', '단계2', A1], ['2막', 'cut_kyle.png', '기억을 잃은 동족이다', '스승의 밸브를 잠그고 숨겼다', '단계4', A2], ['2막', 'cut_coralia.png', '길을 막는 적이다', '고래를 편히 보내려는 면역체다', '단계9', A2], ['3막', 'boss_aurel.jpg', '고래를 묶은 악당이다', '장부를 믿고 고래를 묶고 죄를 뒤집어썼다', '단계6', A3], ['3막', 'boss_nerea.jpg', '영묘의 고래들은 늙어 죽었다', '원로회가 짜내고 버렸다', '단계7', A3], ['4막', 'emblem_chorus.png', '72시간 안에 다른 길은 없었다', '있었다. 온실이 식는 길이었다', '단계8', A4], ['4막', 'share', '원로들은 친절한 어른이다', '5년만 따뜻하면 된다는 사람들이다', '단계10', A4]].forEach(([a, f, b, c, r, col], i) => {
       const y = 268 + i * 88; T.rect(240, y, 1584, 80, i % 2 ? 'F1F5F3' : 'E4ECEA'); rect(240, y, 8, 80, col); text(262, y + 22, a, { s: 26, c: col, w: 70 }); face(f, 330, y + 4, 72);
       text(420, y + 18, b, { s: 32, c: C.sub, w: 580 }); arrow(1016, y + 40, 1106, y + 40, col, 8, 30); text(1130, y + 18, c, { s: 32, w: 580 }); text(1720, y + 22, pg(r) + '장', { s: 24, c: C.sub, w: 88, al: 'r' });
     });

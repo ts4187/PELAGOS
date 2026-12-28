@@ -43,6 +43,13 @@ function person(o) {
   if (o.file.startsWith('cut_')) { // 세레나는 원본 그림의 오른쪽 날개가 일자로 잘려 있어 액자에 붙인다
     const flush = o.file === 'cut_serena.png', H = Math.min(850, (flush ? 540 : 500) * d.h / d.w), W = H * d.w / d.h;
     scene(o.depth, P, [[o.file, flush ? PX + PW - W + 16 : PX + (PW - W) / 2, 1000 - H, H + 16, PX + PW]], { px: o.px ?? 0.4, w: 9, alt });
+  } else if (o.flat) { // 바탕이 한 가지 색인 시안: 위 칸에는 만나는 곳, 아래 칸에는 같은 색을 깔고 시안을 통째로 넣는다
+    const L = 420, R = 372, B0 = 988, H = 664, W = H * d.w / d.h, x = PX + (PW - W) / 2, y = B0 - 12 - H, t = L + 6;
+    o.place.forEach((f, i) => pic(f, [[PX, 116], [PX + PW, 116], [PX + PW, R], [PX, L]], { px: 0.5, py: 0.5, alt: i ? '' : '만나는 곳' }));
+    T.poly([[PX, L], [PX + PW, R], [PX + PW, B0], [PX, B0]], o.flat);
+    T.raw({ k: 'pic', file: o.file, x, y: t, w: W, h: B0 - 12 - t, W, H, cx: 0, cy: t - y, alt: '|' + alt + ' 시안' });
+    ink([[PX, L], [PX + PW, R]], 10, Q.ink, { t0: 0.9, t1: 0.8 }); frame(P, 9);
+    tag(134, 446, T.wide(o.tag, 26) + 44, 50, o.tag, 26);
   } else { cutPanel(o.file, P, { px: o.px ?? 0.5, w: 9, alt }); if (o.file.startsWith('emblem')) tag(134, 918, 330, 50, '상징 문양 (원화 제작 전)', 26); }
   if (o.boss) frame(P, 10, 5, Q.red);
   const X = 668, W = 1044, c = zc(o.depth);
@@ -71,7 +78,7 @@ add('표지', () => {
   text(222, 256, 'PELAGOS', { s: 118, w: 590 }); text(228, 402, '3.0', { s: 92, w: 300 });
   rule(228, 524, 550, 8);
   text(228, 552, '남은 온기는 5년.\n원로들은 그걸로\n충분하다고 했다.', { s: 48, w: 580 });
-  text(228, 762, '기획 · 디렉션  김택승', { s: 34, w: 560 });
+  text(228, 762, '기획 · 총괄  김택승', { s: 34, w: 560 });
   text(228, 818, '2026년 12월. 문서로 확정한 이야기이고\n게임에는 아직 없다', { s: 26, c: Q.sub, w: 580 });
   cutPanel('boss_orcanos.jpg', box(904, 150, 908, 780), { w: 9, alt: '사슬에 묶인 마지막 고래 오르카노스' });
 });
@@ -159,7 +166,7 @@ add('종족', () => {
   open(null);
   head('세계 · 종족', '모든 종족은 실제 심해 생물에서 왔다');
   const G = [['cut_pilgrim.png', '골각족', '가라앉은 고래에\n모여 사는 생물들', '제0호 · 카일 · 네레아 · 제17호'], ['boss_aurel.jpg', '유리해면족', '유리 성분으로 몸을\n엮고 아주 오래 산다', '아우렐 · 원로회 셋'], ['boss_pelagia.jpg', '홍해파리족', '늙으면 어린 몸으로\n되돌아간다', '펠라기아'], ['cut_orphe.png', '투구게족', '살아 있는 화석이라\n불린다', '오르페'], ['cut_cornel.png', '소라게족', '빈 껍데기를\n집으로 삼는다', '코넬'],
-    ['cut_bron.png', '비늘발고둥', '뜨거운 물구멍 곁에서\n쇳빛 비늘을 두른다', '브론'], ['cut_serena.png', '바다천사', '껍데기 없이 날개로\n헤엄치는 조개류', '세레나'], ['cut_nautilarch_f1.png', '앵무조개', '방으로 나뉜 껍데기로\n뜨고 가라앉는다', '노틸라크'], ['cut_coralia.png', '산호·진주 폴립', '작은 몸이 모여\n하나로 산다', '코랄리아'], ['boss_orcanos.jpg', '발광 고래', '죽으면 바다 밑\n생태계를 먹여 살린다', '오르카노스']];
+    ['cut_bron.png', '비늘발고둥', '뜨거운 물구멍 곁에서\n쇳빛 비늘을 두른다', '브론'], ['cut_serena.png', '바다천사', '껍데기 없이 날개로\n헤엄치는 조개류', '세레나'], ['cut_nautilarch_bust.png', '앵무조개', '방으로 나뉜 껍데기로\n뜨고 가라앉는다', '노틸라크'], ['cut_coralia.png', '산호·진주 폴립', '작은 몸이 모여\n하나로 산다', '코랄리아'], ['boss_orcanos.jpg', '발광 고래', '죽으면 바다 밑\n생태계를 먹여 살린다', '오르카노스']];
   G.forEach(([f, n, v, w], i) => {
     const x = 240 + (i % 5) * 321, y = 232 + Math.floor(i / 5) * 330;
     tile(f, x, y, 300, 166);
@@ -275,7 +282,7 @@ add('17명', () => {
   text(1326, 226, '원로회 셋 (악당, 싸우지 않음)', { s: 28, c: C.a3, w: 500 });
   [['share', '헥사 원로장', '(가칭) 몫을 정함'], ['ledger', '장부 원로', '숫자를 적음'], ['pipe', '배관 원로', '온기를 돌림']].forEach(([f, n, t], i) => { const x = 1326 + i * 172; face(f, x, 268, 150, true); text(x, 424, n, { s: 26, w: 172 }); text(x, 458, t, { s: 20, c: C.sub, w: 172 }); });
   text(240, 520, '싸우는 여덟 (보스 6, 히든 1, 최종전의 원념)', { s: 28, c: C.a3, w: 900 });
-  [['cut_nautilarch_f1.png', '노틸라크', '수문이 된 짐승'], ['cut_coralia.png', '코랄리아', '고래의 면역체'], ['boss_pelagia.jpg', '펠라기아', '봉인 1 자장가'], ['boss_aurel.jpg', '아우렐', '봉인 2 찬가'], ['emblem_17.png', '제17호', '히든. 옛 전우'], ['boss_nerea.jpg', '네레아', '봉인 3 만가'], ['boss_orcanos.jpg', '오르카노스', '마지막 고래'], ['emblem_chorus.png', '침묵의 합창', '잠수부대의 원념']].forEach(([f, n, t], i) => cell(240 + i * 201, 564, 176, f, n, t, true, n));
+  [['cut_nautilarch_bust.png', '노틸라크', '수문이 된 짐승'], ['cut_coralia.png', '코랄리아', '고래의 면역체'], ['boss_pelagia.jpg', '펠라기아', '봉인 1 자장가'], ['boss_aurel.jpg', '아우렐', '봉인 2 찬가'], ['emblem_17.png', '제17호', '히든. 옛 전우'], ['boss_nerea.jpg', '네레아', '봉인 3 만가'], ['boss_orcanos.jpg', '오르카노스', '마지막 고래'], ['emblem_chorus.png', '침묵의 합창', '잠수부대의 원념']].forEach(([f, n, t], i) => cell(240 + i * 201, 564, 176, f, n, t, true, n));
   text(240, 836, '숫자는 소개하는 장. ' + MARK + '. 제17호와 침묵의 합창도 상징 문양', { s: 20, c: C.sub, w: 1584 });
   intent('쓰러뜨리는 여덟은 대부분 피해자고, 악당 셋은 칼을 들지 않는다. 누구와 싸우고 누구에게 답해야 하는지를 갈라 놓았다.');
 });

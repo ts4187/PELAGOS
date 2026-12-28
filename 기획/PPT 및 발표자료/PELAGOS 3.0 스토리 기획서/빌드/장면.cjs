@@ -38,7 +38,7 @@ def('지도', (u, q, b) => { rect(...q(-140, -76), 190 * u, 150 * u, 'D8CDB4'); 
 def('밸브', (u, q, b) => { valve(...q(62, -4), 70 * u); who('cut_kyle.png', ...q(-150, -88), 130 * u, 200 * u); });
 def('거짓말', (u, q, b) => { who('cut_kyle.png', ...q(-120, -88), 130 * u, 200 * u); bell(...q(82, 12), 78 * u, '7C7566'); pipe([q(80, -22), q(70, 4), q(88, 16), q(78, 38)], '15191E', 4); });
 def('발전기', (u, q, b) => { floor(b, u); rect(...q(20, -10), 116 * u, 98 * u, '4A5560', { s: K.L, sw: 3 }); oval(...q(78, 38), 32 * u, null, { s: K.G, sw: 6 }); oval(...q(78, 38), 10 * u, K.G); drop(...q(78, -48), 20 * u); who('cut_kyle.png', ...q(-140, -84), 126 * u, 172 * u); });
-def('수문개조', (u, q, b) => { floor(b, u); gate(...q(66, 88), 120 * u, 160 * u); who('cut_nautilarch_f1.png', ...q(-130, -88), 170 * u, 176 * u); chain(...q(-20, -30), ...q(110, -80), K.G, 9 * u); });
+def('수문개조', (u, q, b) => { floor(b, u); gate(...q(82, 88), 120 * u, 172 * u); who('cut_nautilarch_bust.png', ...q(-150, -84), 196 * u, 199 * u); chain(...q(-74, 96), ...q(128, -66), K.G, 9 * u); });
 pic('노틸해방', 'bl_nau_end_4.jpg'); pic('조류대시', 'ability_current_dash.png');
 S['대시'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('ability_current_dash.png', x, y - 0, w, h); };
 S['활공'] = (x, y, w = 324, h = 230) => { rect(x, y, w, h, C.stage); img('ability_jelly_glide.png', x, y, w, h); };
