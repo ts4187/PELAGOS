@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Z1 := preload("res://tests/verify_phase7_14_zone1_replay.gd")  # 7-14 첫 구역 배치·보스 확인 도구
+
 ## Phase 3 메트로배니아 코어 헤드리스 검증:
 ## P1/P2 수정, 부적 6종·슬롯 상한, 3슬롯 세이브·레거시 마이그레이션,
 ## MapOverlay, BenchOverlay 3탭, 8챕터 ChapterTheme, 본편 보스방 탄막·접근성 검증.
@@ -70,7 +72,8 @@ func _test_p1_modal_pause_and_p2_visuals(game_state: Node) -> void:
 	var bbc := room.get_node_or_null("WaterBackBufferCopy")
 	var water := room.get_node_or_null("WaterReflection")
 	var ink_floor := room.get_node_or_null("GothicTiles/InkFloorCover")
-	_assert_true(bbc == null and (ink_floor != null or (water != null and water.z_index == -1)), "P2-1: WebGL2-safe floor/water without BackBufferCopy")
+	# 7-14: 새 지형은 InkFloorCover를 쓰지 않으므로, 땅마다 보이는 그림이 있으면 통과
+	_assert_true(bbc == null and (ink_floor != null or (water != null and water.z_index == -1) or Z1.undrawn_terrain(room).is_empty()), "P2-1: WebGL2-safe floor/water without BackBufferCopy")
 
 	# P2-2: Multi-layer Parallax (ParallaxBackground 또는 7-5 3층 Parallax2D 모두 통과)
 	var pbg := room.get_node_or_null("ParallaxBackground")

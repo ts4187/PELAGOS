@@ -3,6 +3,7 @@ extends SceneTree
 ## Headless verification for Phase 4-1.6 (Gothic Pixel Renewal, 1.75x Close-Up Camera,
 ## 3-Layer Paperdoll, 5 Weapons, Gothic Enemies/Bosses, 4-Bus AudioManager & 25 SFX, 4-1.5C QA fixes).
 
+const Z1 := preload("res://tests/verify_phase7_14_zone1_replay.gd")  # 7-14 첫 구역 배치·길 확인 도구
 const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
 var _failures: Array[String] = []
 
@@ -50,8 +51,9 @@ func _run_suite() -> void:
 	_check(cam1.zoom.is_equal_approx(base_z1) and cam1.zoom.is_equal_approx(PLAY_ZOOM), "2D ink-cel Camera2D.zoom matches BASE_CAMERA_ZOOM ~= Vector2(1.3, 1.3) (actual=%s)" % str(cam1.zoom))
 	var we1 := z01_r1.get("_world_env") as WorldEnvironment
 	_check(we1 != null and we1.environment.glow_intensity <= 0.35, "Deep-sea exploration glow_intensity <= 0.35 (actual=%.2f)" % (we1.environment.glow_intensity if we1 else -1.0))
-	var tiles1 := z01_r1.get_node_or_null("GothicTiles")
-	_check(tiles1 != null and tiles1.get_child_count() >= 1, "GothicTiles / ink-cel platforms placed in Z01Room01Plaza")
+	# 7-14: GothicTiles 자식 수 대신, 새 지형의 땅·돌마다 보이는 그림이 있는지 본다
+	var bare: Array[String] = Z1.undrawn_terrain(z01_r1)
+	_check(bare.is_empty(), "Z01Room01Plaza 모든 땅·떠 있는 돌에 보이는 그림이 있음 (그림 없는 것: %s)" % ", ".join(bare))
 	z01_r1.queue_free()
 	await process_frame
 

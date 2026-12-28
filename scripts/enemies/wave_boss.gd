@@ -1,23 +1,27 @@
 extends StaticBody2D
 
 ## Chapter 1 Vertical Slice Boss ("끝없이 밀려오는 물결") — 2-Phase Version.
-## Total HP 520 (Phase 1: 520..261, Phase 2: 260..0). All projectiles use BulletPool.
+## Total HP 1350 (Phase 1: 1350..676, Phase 2: 675..0). All projectiles use BulletPool.
+## 7-14: 심해 방(z01_05)에서는 걷기·돌아서기·공격 5종을 자식 노드 NautilarchMoves가 맡습니다.
+## 아래의 부채꼴·줄·조준·물마루 공격은 옛 시즌 1 방(ch01_05)에서만 씁니다.
 
 signal phase_changed(new_phase: int)
 signal boss_defeated(defeat_position: Vector2)
 signal boss_attack_fired(kind: String)
 
-const PHASE2_HP_THRESHOLD := 260.0
+const NautilarchMoves := preload("res://scripts/combat/nautilarch_moves.gd")
+
+const PHASE2_HP_THRESHOLD := 675.0
 ## 2페이즈로 바뀌는 순간 서로 다치지 않는 시간 (7-3 A-5: 노틸라크 1.2초)
 const PHASE_SHIFT_SHIELD_TIME := 1.2
 ## 옛 시즌 1 방(ch01_05)에서 쓰던 2페이즈 전환 멈춤 시간
 const LEGACY_PHASE_STAGGER_TIME := 0.50
 
-@export var max_hp: float = 520.0
+@export var max_hp: float = 1350.0
 @export var player_path: NodePath
 
 var boss_name: String = ""
-var hp: float = 520.0
+var hp: float = 1350.0
 var phase: int = 1
 var is_defeated: bool = false
 var cinematic_paused: bool = false:
@@ -55,6 +59,11 @@ const ATTACK_SFX := {
 	"dual_lane": "dash_wave",
 	"aim": "lantern_shot",
 	"crest": "land_heavy",
+	"anchor_throw": "wpn_great_swing",
+	"anchor_slam": "wpn_hammer_slam",
+	"lens_bubbles": "lantern_shot",
+	"chain_sweep": "wpn_great_swing",
+	"sluice_surge": "dash_wave",
 }
 
 var _pattern_index: int = 0
@@ -77,6 +86,10 @@ var _boss_sprite: Sprite2D = null
 var _juice: AnimationJuice = AnimationJuice.new()
 var _layer_before_intro: int = 0
 var _phase_shield_timer: float = 0.0
+## 심해 방에서만 있음 (옛 시즌 1 방은 null)
+var _moves: NautilarchMoves = null
+## 심해 방의 예고 시계. _telegraph_timer·_telegraph_kind는 이 값을 따라갑니다.
+var _telegraph_clock: BossTelegraph = null
 
 
 func _is_pelagos_context() -> bool:
@@ -125,6 +138,17 @@ func _ready() -> void:
 	mirror.z_index = -2
 	mirror.z_as_relative = false
 	_boss_sprite.add_child(mirror)
+
+	if _is_pelagos_context():
+		# 좌우로 돌아서므로 몸 판정을 원점 가운데에 둡니다. (크기 180x260은 그대로)
+		for path in ["CollisionShape2D", "BodyContact/CollisionShape2D"]:
+			var body_shape := get_node_or_null(path) as CollisionShape2D
+			if body_shape:
+				body_shape.position.x = 0.0
+		_moves = NautilarchMoves.new()
+		add_child(_moves)
+		_moves.setup(self)
+		_telegraph_clock = _moves.telegraph
 
 	GameState.boss_phase_changed.emit(1)
 	GameState.boss_stats_changed.emit(boss_name, hp, max_hp, true)
@@ -176,6 +200,7 @@ func _physics_process(delta: float) -> void:
 		var col := _resolve_anim_col(row)
 		var reg := Rect2(col * NAUTILARCH_FRAME_SIZE, row * NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE, NAUTILARCH_FRAME_SIZE)
 		_boss_sprite.region_rect = reg
+		_boss_sprite.flip_h = _facing() > 0   # 지금 그림은 왼쪽을 봄
 		var bob_y := _juice.sample_float_bob(_anim_time, 3.0, 2.2)
 		var recoil_x := _juice.get_recoil_px()
 		var base_pos := BOSS_BASE_OFFSET + Vector2(recoil_x, bob_y)
@@ -198,6 +223,7 @@ func _physics_process(delta: float) -> void:
 		if mirror:
 			mirror.visible = not is_defeated
 			mirror.region_rect = reg
+			mirror.flip_h = _boss_sprite.flip_h
 			mirror.position.x = roundf(sin(_anim_time * 4.5) * 1.0)
 			mirror.scale = Vector2(_boss_sprite.scale.x, -0.65 * _boss_sprite.scale.y)
 
@@ -207,6 +233,14 @@ func _physics_process(delta: float) -> void:
 
 	if _phase_stagger_timer > 0.0:
 		_phase_stagger_timer -= delta
+		queue_redraw()
+		return
+
+	if _moves != null:
+		_moves.step(delta)
+		_telegraph_timer = maxf(0.0, _telegraph_clock.get_total_time() - _telegraph_clock.get_elapsed()) if _telegraph_clock.is_active() else 0.0
+		_telegraph_duration = _telegraph_clock.get_total_time()
+		_telegraph_kind = _telegraph_clock.attack_id if _telegraph_clock.is_active() else ""
 		queue_redraw()
 		return
 
@@ -229,7 +263,28 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+func _facing() -> int:
+	return _moves.facing if _moves != null else -1
+
+
+## NautilarchMoves가 공격이 나가는 순간 부릅니다. (공격 그림·찌그러짐·소리·신호)
+func on_move_fired(kind: String) -> void:
+	_attack_anim_timer = ATTACK_ANIM_DURATION
+	_juice.trigger_squash(1.18, 0.84, 14.0)
+	_announce_attack(kind)
+
+
+## 사슬 휘두르기의 두 번째(높은) 휘두르기
+func on_move_followup() -> void:
+	_attack_anim_timer = ATTACK_ANIM_DURATION
+	GothicEnemyVisual.play_sfx("wpn_great_swing", 0.05, -2.0)
+
+
+## 심해 방: 0 닻 던지기, 1 닻 내려찍기, 2 렌즈 물방울, 3 사슬 휘두르기, 4 수문 해일 (3·4는 2페이즈만)
 func pick_next_pattern(rng_roll: int = -1) -> int:
+	if _moves != null:
+		_last_pattern_id = _moves.pick(rng_roll)
+		return _last_pattern_id
 	var roll := rng_roll if rng_roll >= 1 and rng_roll <= 100 else randi_range(1, 100)
 	var chosen := 0
 	if phase == 1:
@@ -404,9 +459,11 @@ func _set_intro_hit_guard(active: bool) -> void:
 
 
 ## 보스 몸이 공격 판정을 가진 동안인지 (7-3 A-4 몸 충돌 규칙에서 씀).
-## 지금 노틸라크는 탄을 쏘는 동작(공격 그림 0.42초)만 공격으로 봅니다. C단계 새 공격 5종에서 판정 시간을 다시 맞춥니다.
+## 심해 방에서는 새 공격 5종의 판정이 살아 있는 동안만, 옛 방에서는 공격 그림 0.42초 동안입니다.
 func is_attacking() -> bool:
-	return not is_defeated and not cinematic_paused and _phase_shield_timer <= 0.0 and _attack_anim_timer > 0.0
+	if is_defeated or cinematic_paused or _phase_shield_timer > 0.0:
+		return false
+	return _moves.is_damaging() if _moves != null else _attack_anim_timer > 0.0
 
 
 ## 2페이즈 전환 무적 중인지 (서로 다치지 않음)
@@ -447,6 +504,8 @@ func _enter_phase_2() -> void:
 		_phase_stagger_timer = PHASE_SHIFT_SHIELD_TIME
 		_attack_anim_timer = 0.0
 		_followup_fan_timer = 0.0
+		if _moves != null:
+			_moves.cancel()
 	else:
 		# 옛 시즌 1 방(ch01_05 "끝없이 밀려오는 물결")은 아카이브 동작 그대로 둡니다. (짧은 멈춤 0.5초, 무적 없음)
 		_phase_stagger_timer = LEGACY_PHASE_STAGGER_TIME
@@ -470,6 +529,9 @@ func _on_defeated() -> void:
 	_telegraph_timer = 0.0
 	_telegraph_kind = ""
 	_followup_fan_timer = 0.0
+	if _moves != null:
+		_moves.cancel(false)
+		_moves.visible = false
 	BulletPool.clear_active()
 	HitFeel.trigger_boss_defeat()
 	GameState.mark_boss_defeated("z01_nautilarch" if _is_pelagos_context() else "ch_01_wave")
@@ -484,9 +546,10 @@ func _on_defeated() -> void:
 
 func _spawn_hit_vfx(is_heavy: bool) -> void:
 	var count := 10 if is_heavy else 5
+	var front_x := 45.0 * float(_facing())
 	for i in range(count):
-		_spawn_shard(Vector2(-45, randf_range(-35, 35)), 210.0 if is_heavy else 150.0)
-	_spawn_ripple(Vector2(-45, 0), 110.0 if is_heavy else 70.0)
+		_spawn_shard(Vector2(front_x, randf_range(-35, 35)), 210.0 if is_heavy else 150.0)
+	_spawn_ripple(Vector2(front_x, 0), 110.0 if is_heavy else 70.0)
 
 
 func _spawn_ripple(local_pos: Vector2, max_r: float) -> void:

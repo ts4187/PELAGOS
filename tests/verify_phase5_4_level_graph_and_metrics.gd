@@ -2,6 +2,7 @@ extends SceneTree
 
 const PELAGOS_CAMERA_SCRIPT := preload("res://scripts/core/pelagos_camera.gd")
 const PELAGOS_LATE_SCRIPT := preload("res://scripts/rooms/pelagos_late_features.gd")
+const Z1 := preload("res://tests/verify_phase7_14_zone1_replay.gd")  # 7-14 첫 구역 배치·길 확인 도구
 const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
 
 ## Headless verification suite for PELAGOS Phase 5-4:
@@ -156,10 +157,21 @@ func _test_all_32_rooms_and_build_graph() -> Dictionary:
 		var has_door := bool(inst.get("has_final_seal_door")) if inst.get("has_final_seal_door") != null else false
 
 		var vertical_ok := true
-		if b_target != "":
+		if rid in Z1.ZONE1_ROOMS:
+			# 7-14: 첫 구역 8개 방은 노드 이름 대신 실제 구멍과 오르는 길로 확인한다 (나머지 24개 방은 그대로)
+			await physics_frame
+			var why := ""
+			if b_target != "":
+				why = Z1.bottom_exit_problem(inst, float(inst.get("room_width")))
+			if why == "" and t_target != "":
+				why = Z1.top_exit_problem(inst, float(inst.get("room_height")), not rid in Z1.ONE_WAY_DOWN_ROOMS)
+			vertical_ok = why == ""
+			if why != "":
+				printerr("[FAIL] Room %s %s" % [rid, why])
+		elif b_target != "":
 			var floor_r := inst.get_node_or_null("FloorRight")
 			vertical_ok = vertical_ok and (floor_r != null) and (inst.get_node_or_null("BottomExit") != null)
-		if t_target != "":
+		if t_target != "" and not rid in Z1.ZONE1_ROOMS:
 			vertical_ok = vertical_ok and (inst.get_node_or_null("PlatformClimb1") != null) and (inst.get_node_or_null("TopExit") != null)
 
 		_check(cam_ok and no_legacy and vertical_ok, "Room %s valid (1.3x PelagosCamera, 0 legacy props, open vertical shafts)" % rid)

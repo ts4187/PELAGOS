@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Z1 := preload("res://tests/verify_phase7_14_zone1_replay.gd")  # 7-14 첫 구역 배치·보스 확인 도구
+
 ## Phase 7-12 보스방 1.3배 확대 프레이밍 헤드리스 검증:
 ## 보스방 6곳 각각 입장 직후(physics_frame 2프레임)에 대해
 ## 1) Camera2D.zoom이 PLAY_ZOOM(1.3, 1.3)인지 확인
@@ -35,6 +37,28 @@ func _check(cond: bool, label: String) -> void:
 	else:
 		_failed += 1
 		print("[FAIL] %s" % label)
+
+
+## 7-14: 노틸라크가 오가는 범위의 양 끝에서도 싸우는 거리(중심 200px)의 주인공과 함께 보이는지.
+## 범위(1페이즈 480~1100, 2페이즈 320~1100)는 플레이 관문에서 디렉터가 확인할 값이라, 바뀌면 여기 숫자만 고친다.
+## 가장 먼 벽 쪽 주인공은 화면 폭(985px)보다 멀 수 있어 합격 판정 없이 값만 적는다.
+func _check_nautilarch_range_ends(room: Node, cam: Camera2D, boss: Node2D, player: Node2D) -> void:
+	var half_w := 640.0 / cam.zoom.x
+	for bx: float in [320.0, 480.0, 1100.0]:
+		for px: float in [bx - 200.0, bx + 200.0, 30.0, 1250.0]:
+			if px < 11.0 or px > 1269.0:
+				continue
+			boss.global_position.x = bx
+			player.global_position.x = px
+			cam.call("snap_to_target", room.call("_get_camera_follow_target"), 1.0 if bx > px else -1.0)
+			var left := cam.global_position.x - half_w
+			var right := cam.global_position.x + half_w
+			var both := minf(bx - BOSS_HALF_WIDTH, px - PLAYER_HALF_WIDTH) >= maxf(0.0, left) - 0.5 and maxf(bx + BOSS_HALF_WIDTH, px + PLAYER_HALF_WIDTH) <= right + 0.5
+			var text := "Z01Room05Boss: 보스 x=%.0f, 주인공 x=%.0f 함께 보임 [%.0f, %.0f]" % [bx, px, left, right]
+			if absf(px - bx) <= 201.0:
+				_check(both, text)
+			else:
+				print("[INFO] %s → %s" % [text, "예" if both else "아니오"])
 
 
 func _run_all() -> void:
@@ -102,6 +126,9 @@ func _run_all() -> void:
 			_check(player_in_view, "%s: 주인공 x±30 [%.1f, %.1f] 화면 안 [%.1f, %.1f]" % [
 				room_name, player_x - PLAYER_HALF_WIDTH, player_x + PLAYER_HALF_WIDTH, view_left, view_right
 			])
+
+			if boss_node_name == "WaveBoss":
+				_check_nautilarch_range_ends(room, cam, boss, player)
 
 		var bp := root.get_node_or_null("BulletPool")
 		if bp:

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Z1 := preload("res://tests/verify_phase7_14_zone1_replay.gd")  # 7-14 첫 구역 배치·보스 확인 도구
+
 ## Headless verification suite for Phase 5-2c (Animation Juice & Hard-Pixel VFX):
 ## 1) AnimationJuice triggers (jump/land/dash/attack/recoil) snap back to Vector2.ONE & 0.0 within 0.6s
 ## 2) Player jump/land/dash/attack squash & lean activate, mirror syncs, Hand_R jump-attack VFX aligns, and rests at Vector2.ONE
@@ -177,21 +179,23 @@ func _test_nautilarch_living_motion_and_zero_stagger() -> void:
 	_check(absf(spr.position.y - (-10.0)) <= 3.0, "Nautilarch idle hydro bob stays smoothly within +/-3px")
 
 	# Damage during telegraph -> 0% stagger + 0.09s white_flash + visual recoil
-	boss._telegraph_kind = "lane"
-	boss._telegraph_duration = 0.85
-	boss._telegraph_timer = 0.50
-	boss._telegraph_ys.assign([520.0])
-	var tg_before: float = boss._telegraph_timer
+	# 7-14: 옛 공격 이름을 억지로 넣지 않고, 예고가 저절로 시작될 때까지 돌린 뒤 때린다 (기준 값은 그대로)
+	Z1.skip_boss_intro(room)
+	var kind: String = Z1.step_to_telegraph(boss)
+	_check(kind != "", "Nautilarch starts a telegraph on its own (%s)" % kind)
+	var tg_before: float = Z1.telegraph_clock(boss)
 	boss.apply_damage(15.0, false)
 	var bjuice := boss.call("get_animation_juice") as AnimationJuice
-	_check(is_equal_approx(boss._telegraph_timer, tg_before), "Nautilarch keeps 0% hitstun (telegraph timer uninterrupted)")
+	_check(is_equal_approx(Z1.telegraph_clock(boss), tg_before) and Z1.telegraph_kind(boss) == kind, "Nautilarch keeps 0% hitstun (telegraph timer uninterrupted)")
 	_check(is_equal_approx(boss._hit_flash_timer, 0.09), "Nautilarch triggers 0.09s 1-pass white_flash")
 	_check(bjuice != null and absf(bjuice.recoil_offset_x) >= 1.5, "Nautilarch triggers visual micro-recoil without stagger")
 
 	# Anchor slam triggers squash (1.18, 0.84) and restores to Vector2.ONE
-	boss._telegraph_timer = 0.0
-	boss.call("_execute_telegraphed_attack")
-	boss._physics_process(0.016)
+	# 7-14: 찌르는 공격에는 찌그러짐이 없을 수 있으므로, 20초 싸우는 동안 나온 공격 중에서 찾는다
+	for _i in range(1200):
+		boss._physics_process(1.0 / 60.0)
+		if spr.scale.x > 1.05 and spr.scale.y < 0.95:
+			break
 	_check(spr.scale.x > 1.05 and spr.scale.y < 0.95, "Nautilarch slam triggers impact squash (1.18x0.84)")
 	for _i in range(45):
 		boss._physics_process(1.0 / 60.0)
@@ -225,9 +229,18 @@ func _test_shake_scale_zero_accessibility() -> void:
 	# Trigger jump/land, melee, heavy hit, and boss slam shakes
 	hf.call("trigger_shake", 8.5, 0.25, Vector2(-6.0, 4.0))
 	if boss:
-		boss._telegraph_kind = "dual_lane"
-		boss._telegraph_ys.assign([500.0, 380.0])
-		boss.call("_execute_telegraphed_attack")
+		# 7-14: 2페이즈로 바꾼 뒤 12초 동안 나오는 모든 공격에서 카메라가 움직이지 않는지 매 프레임 본다
+		Z1.skip_boss_intro(room)
+		boss.apply_damage(float(boss.max_hp) * 0.5 + 1.0, true)
+		_check(int(boss.phase) == 2, "WaveBoss is in Phase 2 before the shake check (hp=%.0f)" % float(boss.hp))
+		var fired: Array[String] = []
+		boss.connect("boss_attack_fired", func(k: String) -> void: fired.append(k))
+		var worst := 0.0
+		for _i in range(720):
+			boss._physics_process(1.0 / 60.0)
+			hf._process(1.0 / 60.0)
+			worst = maxf(worst, cam.offset.length())
+		_check(fired.size() >= 3 and worst == 0.0, "Accessibility: shake_scale == 0.0 keeps Camera2D.offset at zero through %d boss attacks (worst=%.2f)" % [fired.size(), worst])
 		boss.apply_damage(20.0, true)
 	if player:
 		player.call("_start_melee", Vector2.RIGHT, true)

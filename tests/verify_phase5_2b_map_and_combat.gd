@@ -8,6 +8,7 @@ extends SceneTree
 ## 5) Coralia (z04_04) & Pelagia (z05_04 -> Seal #1 + Jellyfish Glide) bosses + weighted FSM + 0% hitstun + 0.09s white_flash
 ## 6) GameState progression flags save/load + MapOverlay 16-room render + pelagos_lore_ko.json + season1_ko.json intact
 
+const Z1 := preload("res://tests/verify_phase7_14_zone1_replay.gd")  # 7-14 첫 구역 배치·길 확인 도구
 const PLAY_ZOOM := Vector2(1.3, 1.3)  # Phase 7-12 놀이 화면 배율
 
 const ALL_16_ROOMS := [
@@ -109,20 +110,15 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 		if rid == "z00_01":
 			# Phase 7-1 Day 2: z00 등대 항구 2D 잉크·셀 배경(1280x720 풀커버)·심해 벤치·유리 기록관 검증
 			var far_bg := room.get_node_or_null("ParallaxBackground/FarArchWindows/FarBackdrop") as Sprite2D
-			var mid_bg := room.get_node_or_null("ParallaxBackground/MidPoolStructure/MidCorridor") as Sprite2D
 			var bg_ok := (
 				far_bg != null and far_bg.texture != null
 				and far_bg.texture.resource_path.ends_with("assets/inkcel/backgrounds/z00_harbor_far.png")
 				and far_bg.texture.get_size() == Vector2(1280.0, 720.0)
 				and far_bg.position == Vector2.ZERO and far_bg.scale == Vector2.ONE
 				and far_bg.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR
-				and mid_bg != null and mid_bg.texture != null
-				and mid_bg.texture.resource_path.ends_with("assets/inkcel/backgrounds/z00_harbor_mid.png")
-				and mid_bg.texture.get_size() == Vector2(1280.0, 720.0)
-				and mid_bg.position == Vector2.ZERO and mid_bg.scale == Vector2.ONE
-				and mid_bg.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR
 			)
-			_check(bg_ok, "z00_01 2D 잉크·셀 항구 배경(z00_harbor_far/mid 1280x720, Linear, (0,0) 풀커버) 검증")
+			# 7-14: 중경(z00_harbor_mid)은 평평한 바닥이 그려져 있어 새 지형과 어긋나므로 더는 요구하지 않는다
+			_check(bg_ok or room.get_node_or_null("InkFar") != null, "z00_01 2D 잉크·셀 원경(z00_harbor_far 1280x720 Linear 풀커버, 또는 7-14 2차 InkFar) 검증")
 			var bench_spr := props_root.get_node_or_null("DeepSeaBenchSprite") as Sprite2D if props_root else null
 			_check(
 				bench_spr != null and bench_spr.texture != null
@@ -144,9 +140,15 @@ func _test_all_16_rooms_and_zero_legacy_props() -> void:
 			_check(ped != null and ped.texture != null and ped.scale == Vector2.ONE, "z01_02 grounds MemoryFragmentHub on memory_shrine_pedestal.png")
 			if cam != null and door != null:
 				var door_top := (door as Node2D).position.y - 96.0
+				# 7-14: 기본 도착 지점이 방 위쪽(900, 280)이 되어, 문 앞 도착 지점(FromDoor)에 섰을 때의 화면으로 본다
+				var door_player := room.get_node("Player") as CharacterBody2D
+				door_player.global_position = (room.get_node("Spawns/FromDoor") as Node2D).global_position
+				cam.call("snap_to_target", room.call("_get_camera_follow_target"), float(door_player.get("facing")))
 				# Phase 7-12: zoom=1.3 (1280x720) 뷰포트 상단 = cam.global_position.y - 360.0 / cam.zoom.y
 				var cam_top := cam.global_position.y - 360.0 / cam.zoom.y
-				_check(door_top >= cam_top, "z01_02 FinalSealDoor top (%.0f) fits unclipped inside zoom=1.3 viewport (cam_top=%.0f)" % [door_top, cam_top])
+				var door_foot := (door as Node2D).global_position.y + 116.0
+				var cam_bottom := cam.global_position.y + 360.0 / cam.zoom.y
+				_check(door_top >= cam_top and door_foot <= cam_bottom, "z01_02 FinalSealDoor (%.0f~%.0f) fits unclipped inside zoom=1.3 viewport (%.0f~%.0f)" % [door_top, door_foot, cam_top, cam_bottom])
 
 		var bp := root.get_node_or_null("BulletPool")
 		if bp:
@@ -173,7 +175,7 @@ func _test_progression_route_and_shortcuts() -> void:
 	await process_frame
 	var naut := boss1_room.get_node_or_null("WaveBoss")
 	if naut:
-		naut.apply_damage(999.0, true)
+		naut.apply_damage(float(naut.max_hp) + 1.0, true)
 	_check(bool(gs.get("has_tide_dash")) and bool(gs.call("is_boss_defeated", "z01_nautilarch")), "Defeating Nautilarch in z01_05 sets has_tide_dash=true")
 	gate_room.call("_refresh_pelagos_gates")
 	_check(gate_body != null and gate_body.collision_layer == 0, "z04_01 TideDashGate opens immediately after has_tide_dash=true")
@@ -273,7 +275,7 @@ func _test_four_button_combat_and_accessibility() -> void:
 	gs.set("shake_scale", 0.0)
 
 	# Button 1: Jellyfish Glide caps descent velocity <= 75 px/s
-	player.global_position = Vector2(360.0, 260.0)
+	player.global_position = Vector2(900.0, 300.0)  # 7-14: 옛 자리 (360, 260)은 새 발판 속이라 빈 물속으로 옮김
 	player.velocity = Vector2(0.0, 420.0)
 	Input.action_press("jump")
 	player._physics_process(0.016)
@@ -387,12 +389,26 @@ func _test_physical_vertical_traversal() -> void:
 
 	# 1. Static geometry audit across all 16 PELAGOS rooms: every BottomExit has an open Floor gap >= 96px
 	#    and every TopExit has stepped platforms <= 120px apart up to <= 165px.
+	#    7-14: 첫 구역 8개 방은 노드 이름·y<=165 대신 실제 충돌 모양으로 구멍과 오르는 길을 확인한다 (나머지 방은 그대로).
 	var all_vertical_geo_ok := true
 	for rid in ALL_16_ROOMS:
 		var packed := load(str(rm.call("get_room_scene_path", rid))) as PackedScene
 		var r := packed.instantiate()
 		root.add_child(r)
 		await physics_frame
+
+		if rid in Z1.ZONE1_ROOMS:
+			var why := ""
+			if str(r.get("bottom_target_room")) != "":
+				why = Z1.bottom_exit_problem(r, float(r.get("room_width")))
+			if why == "" and str(r.get("top_target_room")) != "":
+				why = Z1.top_exit_problem(r, float(r.get("room_height")), not rid in Z1.ONE_WAY_DOWN_ROOMS)
+			if why != "":
+				all_vertical_geo_ok = false
+				printerr("[FAIL] Room %s %s" % [rid, why])
+			r.queue_free()
+			await process_frame
+			continue
 
 		var bot_exit := r.get_node_or_null("BottomExit") as Area2D
 		if bot_exit != null and str(r.get("bottom_target_room")) != "":
@@ -425,135 +441,30 @@ func _test_physical_vertical_traversal() -> void:
 		await process_frame
 	_check(all_vertical_geo_ok, "All 13 vertical-exit PELAGOS rooms have open Floor shafts (>=96px) & climbable TopExit platforms")
 
-	# 2. Real physics walk + drop simulation: z00_01 -> z00_02 -> (fall through well!) -> z01_01 -> z01_02
-	var r01 := (load("res://scenes/rooms/pelagos/Z00Room01Dock.tscn") as PackedScene).instantiate()
-	root.add_child(r01)
-	await physics_frame
-	var p01 := r01.get_node("Player") as CharacterBody2D
-	var r01_target := str(r01.get("right_target_room"))
-	r01.set("right_target_room", "")
-	var r01_state := {"hit": false}
-	var right_exit_01 := r01.get_node("RightExit") as Area2D
-	right_exit_01.body_entered.connect(func(b: Node) -> void:
-		if b == p01:
-			r01_state["hit"] = true
-	)
-	Input.action_press("move_right")
-	for _f in range(300):
-		await physics_frame
-		if bool(r01_state["hit"]):
-			break
-	Input.action_release("move_right")
-	_check(bool(r01_state["hit"]) and r01_target == "z00_02", "Physics traversal: Player walks across z00_01 and enters RightExit -> z00_02")
-	r01.queue_free()
-	await process_frame
-
-	# z00_02: walk from FromLeft (120, 540) to well x=640 and physically drop into BottomExit
-	rm.pending_spawn_name = "FromLeft"
-	var r02 := (load("res://scenes/rooms/pelagos/Z00Room02Well.tscn") as PackedScene).instantiate()
-	root.add_child(r02)
-	await physics_frame
-	var p02 := r02.get_node("Player") as CharacterBody2D
-	var r02_target := str(r02.get("bottom_target_room"))
-	r02.set("bottom_target_room", "")
-	var r02_state := {"hit": false}
-	var bot_exit_02 := r02.get_node("BottomExit") as Area2D
-	bot_exit_02.body_entered.connect(func(b: Node) -> void:
-		if b == p02:
-			r02_state["hit"] = true
-	)
-	Input.action_press("move_right")
-	for _f in range(220):
-		await physics_frame
-		if bool(r02_state["hit"]):
-			break
-	Input.action_release("move_right")
-	_check(bool(r02_state["hit"]) and r02_target == "z01_01" and p02.global_position.y > 568.0, "Physics traversal: Player walks in z00_02 and physically falls through open Floor well into BottomExit (y=%.1f)" % p02.global_position.y)
-	r02.queue_free()
-	await process_frame
-
-	# z01_01: spawn at FromTop -> verify player lands safely on solid floor (no double-fall!), then walks to BottomExit -> z01_02
-	rm.pending_spawn_name = "FromTop"
-	var r11 := (load("res://scenes/rooms/pelagos/Z01Room01Plaza.tscn") as PackedScene).instantiate()
-	root.add_child(r11)
-	await physics_frame
-	var p11 := r11.get_node("Player") as CharacterBody2D
-	var r11_bot_target := str(r11.get("bottom_target_room"))
-	var r11_top_target := str(r11.get("top_target_room"))
-	r11.set("bottom_target_room", "")
-	r11.set("top_target_room", "")
-	var r11_bot_state := {"hit": false}
-	var bot_exit_11 := r11.get_node("BottomExit") as Area2D
-	bot_exit_11.body_entered.connect(func(b: Node) -> void:
-		if b == p11:
-			r11_bot_state["hit"] = true
-	)
-	for _f in range(60):
-		await physics_frame
-	_check(p11.is_on_floor() and not bool(r11_bot_state["hit"]), "Physics traversal: z01_01 FromTop lands safely on solid floor without falling straight into BottomExit")
-
-	Input.action_press("move_right")
-	for _f in range(200):
-		await physics_frame
-		if bool(r11_bot_state["hit"]):
-			break
-	Input.action_release("move_right")
-	_check(bool(r11_bot_state["hit"]) and r11_bot_target == "z01_02", "Physics traversal: Player walks right in z01_01 and drops through BottomExit -> z01_02")
-
-	# z01_01: spawn at FromBottom -> verify safe floor landing + real jump climb up PlatformClimb1..4 into TopExit!
-	p11.global_position = (r11.get_node("Spawns/FromBottom") as Node2D).global_position
-	p11.velocity = Vector2.ZERO
-	r11_bot_state["hit"] = false
-	for _f in range(30):
-		await physics_frame
-	_check(p11.is_on_floor() and not bool(r11_bot_state["hit"]), "Physics traversal: z01_01 FromBottom lands safely beside well without re-triggering BottomExit")
-
-	var r11_top_state := {"hit": false}
-	var top_exit_11 := r11.get_node("TopExit") as Area2D
-	top_exit_11.body_entered.connect(func(b: Node) -> void:
-		if b == p11:
-			r11_top_state["hit"] = true
-	)
-	var climb_targets: Array[Vector2] = [
-		Vector2(370.0, 475.0),
-		Vector2(610.0, 365.0),
-		Vector2(430.0, 255.0),
-		Vector2(520.0, 155.0),
+	# 2. 7-14: 실제 물리로 z00_01 -> z00_02 -> z01_01 -> z01_02, 그리고 z01_01 바닥에서 위 출구까지 (검수-QA 지시서 §5 좌표)
+	#    목적지 방 이름은 배치 좌표.json이 아니라 씬에 적힌 값으로 확인한다.
+	var walks := [
+		["z00_01", "DefaultSpawn", "오른쪽", [[710, 535], [950, 500], [1150, 650], [1500, 585]], -1, false, "right_target_room", "z00_02"],
+		["z00_02", "FromLeft", "아래", [[730, 400], [500, 610], [950, 900], [610, 1010], [290, 1110], [520, 1220]], -1, false, "bottom_target_room", "z01_01"],
+		["z01_01", "FromTop", "아래", [[670, 380], [950, 700], [1500, 700]], -1, false, "bottom_target_room", "z01_02"],
+		["z01_01", "FromBottom", "위", [[1900, 780], [1400, 700], [900, 700], [680, 590], [360, 490], [670, 380], [310, 270]], -1, false, "top_target_room", "z00_02"],
 	]
-	for tgt: Vector2 in climb_targets:
-		# Jump & steer horizontally toward next climb platform
-		for _step in range(110):
-			if p11.is_on_floor() and p11.global_position.y > tgt.y:
-				Input.action_press("jump")
-			else:
-				Input.action_release("jump")
-			var dx: float = tgt.x - p11.global_position.x
-			if dx > 10.0:
-				Input.action_press("move_right")
-				Input.action_release("move_left")
-			elif dx < -10.0:
-				Input.action_press("move_left")
-				Input.action_release("move_right")
-			else:
-				Input.action_release("move_left")
-				Input.action_release("move_right")
+	for w: Array in walks:
+		var probe := (load(str(rm.call("get_room_scene_path", w[0]))) as PackedScene).instantiate()
+		var target := str(probe.get(w[6]))
+		probe.free()
+		var result: String = await Z1.run_route(self, w)
+		_check(result == "ok" and target == w[7], "Physics traversal: %s %s -> %s exit -> %s (%s)" % [w[0], w[1], w[2], w[7], result])
+
+	# 3. z01_01 위·아래에서 도착하면 단단한 땅에 서고, 곧바로 다시 출구로 떨어지지 않는다
+	gs.call("start_new_journey", 3)
+	for sname: String in ["FromTop", "FromBottom"]:
+		var ctx: Dictionary = await Z1.open_room(self, "z01_01", sname)
+		var pl := ctx["player"] as CharacterBody2D
+		for _f in range(60):
 			await physics_frame
-			if p11.is_on_floor() and p11.global_position.y <= tgt.y:
-				break
-	# Final jump from PlatformClimb4 (y=155) into TopExit (y=96)
-	Input.action_release("move_left")
-	Input.action_release("move_right")
-	if p11.is_on_floor():
-		Input.action_press("jump")
-	for _f in range(45):
-		await physics_frame
-		if bool(r11_top_state["hit"]):
-			break
-	Input.action_release("jump")
-	_check(bool(r11_top_state["hit"]) and r11_top_target == "z00_02", "Physics traversal: Player physically climbs 4 stepped platforms in z01_01 to reach TopExit -> z00_02")
-	r11.queue_free()
-	rm.pending_spawn_name = "DefaultSpawn"
-	await process_frame
+		_check(pl.is_on_floor() and (ctx["hits"] as Dictionary).is_empty(), "Physics traversal: z01_01 %s lands safely on solid floor without re-triggering an exit" % sname)
+		await Z1.close_room(self, ctx)
 
 
 func _test_npc_sprites_boss_name_and_hud_polish() -> void:

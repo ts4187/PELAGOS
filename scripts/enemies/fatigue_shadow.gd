@@ -1,22 +1,38 @@
 extends CharacterBody2D
 
 ## Chapter 1 Enemy 1: "피로의 그림자" (Fatigue Shadow)
-## 지상 돌진형 근접 적: 체력 48, 순찰 95px/s, 260px 안에서 감지 → 0.60초 예고 → 220px/s로 0.35초 돌진.
+## 쫓아와 돌진하는 근접 적 (7-14 §5-1): 체력 48.
+## 순찰 95px/s → 가로 360·세로 140 안에서 알아봄 → 150px/s로 추격 → 170px 안에서 0.60초 예고
+## → 420px/s로 189px 돌진 → 0.60초 빈틈. 520px 밖에서 1.5초가 지나면 놓치고 시작점 순찰로 돌아갑니다.
+
+const GroundProbe := preload("res://scripts/combat/ground_probe.gd")
 
 const MAX_HP := 48.0
 const PATROL_SPEED := 95.0
-const RUSH_SPEED := 220.0
-const DETECT_RANGE := 260.0
-const TELEGRAPH_TIME := 0.60  # 공격 예고 최소 기준 0.6초
-const RUSH_TIME := 0.35
-const RECOVER_TIME := 0.45
+const CHASE_SPEED := 150.0
+const RUSH_SPEED := 420.0
+const RUSH_TIME := 0.45
+const RUSH_DISTANCE := RUSH_SPEED * RUSH_TIME   # 189px
+const DETECT_RANGE := 360.0
+const DETECT_HEIGHT := 140.0
+const ATTACK_RANGE := 170.0
+const ATTACK_HEIGHT := 60.0    # 발 높이 차이가 이보다 크면 돌진이 닿지 않으므로 예고하지 않음
+const LOSE_RANGE := 520.0
+const LOSE_TIME := 1.5
+const TELEGRAPH_TIME := 0.60
+const GLINT_LEAD := 0.30       # 공격 0.3초 전 반짝임 소리 (공통 규칙)
+const RECOVER_TIME := 0.60
+const ROOM_GRACE := 1.0        # 방에 들어온 직후에는 공격을 시작하지 않음
 const GRAVITY := 1480.0
 const ENERGY_REWARD := 10.0
-# 낭떠러지 검사: 몸 중심에서 진행 방향으로 22px 앞(몸 반폭 14px + 여유 8px), 발밑 4px 위에서 아래로 28px까지 바닥을 찾습니다.
-const LEDGE_PROBE_AHEAD := 22.0
-const LEDGE_PROBE_DEPTH := 28.0
+const LEDGE_FRONT := 22.0      # 몸 반폭 14px + 여유 8px
+const CONTACT_HALF := 15.0     # ContactArea 폭 30의 절반
+const PLAYER_HALF := 11.0      # 주인공 몸 폭 22의 절반
+const PLAYER_FEET := 18.0      # 주인공 원점에서 발바닥까지
+const TURN_DEADZONE := 12.0    # 주인공이 바로 위·아래에 있을 때 좌우로 떨지 않게 함
+const GLINT_OFFSET := Vector2(14.0, -28.0)
 
-enum State { PATROL, TELEGRAPH, RUSH, RECOVER }
+enum State { PATROL, CHASE, TELEGRAPH, RUSH, RECOVER }
 
 @export var patrol_span: float = 140.0
 @export var chapter_index: int = 1
@@ -30,6 +46,11 @@ var _origin_x: float = 0.0
 var _hit_flash: float = 0.0
 var _stun_timer: float = 0.0
 var _telegraph_glint_played: bool = false
+var _age: float = 0.0
+var _lost_timer: float = 0.0
+var _rush_reach: float = 0.0       # 이번 돌진이 실제로 갈 거리 (낭떠러지·벽 앞에서는 189보다 짧음)
+var _rush_left: float = 0.0
+var _rush_has_hit: bool = false
 var _anim_time: float = 0.0
 var _afterimages: Array[Vector2] = []
 var _afterimage_timer: float = 0.0
@@ -63,6 +84,7 @@ func is_stunned() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
+	_age += delta
 	_hit_flash = maxf(0.0, _hit_flash - delta)
 	_stun_timer = maxf(0.0, _stun_timer - delta)
 	_juice.step(delta)
@@ -81,7 +103,7 @@ func _physics_process(delta: float) -> void:
 	if _stun_timer > 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 		# 경직 중 밀려나다 낭떠러지로 미끄러지지 않게 멈춥니다.
-		if is_on_floor() and absf(velocity.x) > 0.0 and not _has_floor_ahead(1 if velocity.x > 0.0 else -1):
+		if is_on_floor() and absf(velocity.x) > 0.0 and not GroundProbe.has_floor_at(self, 1 if velocity.x > 0.0 else -1, LEDGE_FRONT):
 			velocity.x = 0.0
 		move_and_slide()
 		GothicEnemyVisual.update_sprite(_gothic_sprite, 80, 4, int(_anim_time * 6.0), _dir < 0, _hit_flash > 0.0, true, false)
@@ -89,45 +111,37 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var player := _find_player()
+	if player != null and player.is_dead:
+		player = null
 
 	match _state:
 		State.PATROL:
 			velocity.x = _dir * PATROL_SPEED
 			if absf(global_position.x - _origin_x) >= patrol_span:
 				_dir = -1 if global_position.x > _origin_x else 1
-			if player != null and not player.is_dead:
-				var dx := player.global_position.x - global_position.x
-				var dy := absf(player.global_position.y - global_position.y)
-				# 돌진할 길(주인공까지 또는 돌진 거리까지)에 낭떠러지가 있으면 예고를 시작하지 않습니다(우물 끝 예고 반복 방지).
-				var toward := 1 if dx >= 0.0 else -1
-				if absf(dx) <= DETECT_RANGE and dy <= 90.0 and (not is_on_floor() or _rush_path_has_floor(toward, absf(dx))):
-					_dir = toward
-					_state = State.TELEGRAPH
-					_state_timer = TELEGRAPH_TIME
-					_telegraph_glint_played = false
-					velocity.x = 0.0
+			if player != null and _can_notice(player):
+				_state = State.CHASE
+				_lost_timer = 0.0
+		State.CHASE:
+			_step_chase(player, delta)
 		State.TELEGRAPH:
 			velocity.x = 0.0
 			_state_timer -= delta
-			if not _telegraph_glint_played and _state_timer <= 0.16:
+			if not _telegraph_glint_played and _state_timer <= GLINT_LEAD:
 				_telegraph_glint_played = true
 				GothicEnemyVisual.play_sfx("enemy_telegraph_flash", 0.05, -2.0)
 			if _state_timer <= 0.0:
 				_state = State.RUSH
-				_state_timer = RUSH_TIME
-				velocity.x = _dir * RUSH_SPEED
+				_rush_left = _rush_reach
+				_rush_has_hit = false
+				_step_rush(delta)
 		State.RUSH:
-			velocity.x = _dir * RUSH_SPEED
-			_state_timer -= delta
-			if _state_timer <= 0.0 or is_on_wall():
-				_state = State.RECOVER
-				_state_timer = RECOVER_TIME
-				velocity.x = 0.0
+			_step_rush(delta)
 		State.RECOVER:
 			velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 			_state_timer -= delta
 			if _state_timer <= 0.0:
-				_state = State.PATROL
+				_state = State.CHASE if player != null else State.PATROL
 
 	_guard_ledge()
 	move_and_slide()
@@ -141,26 +155,85 @@ func _physics_process(delta: float) -> void:
 		if _afterimages.size() > 3:
 			_afterimages.pop_back()
 
-	var row := 1 if _state == State.PATROL else (2 if _state == State.TELEGRAPH else (3 if _state == State.RUSH else 0))
+	var row := 1 if _state == State.PATROL or _state == State.CHASE else (2 if _state == State.TELEGRAPH else (3 if _state == State.RUSH else 0))
 	var windup_p := (1.0 - (_state_timer / TELEGRAPH_TIME)) if _state == State.TELEGRAPH else 0.0
 	GothicEnemyVisual.update_sprite(_gothic_sprite, 80, row, int(_anim_time * 8.0), _dir < 0, _hit_flash > 0.0, false, false, _anim_time)
 	GothicEnemyVisual.apply_juice_to_sprite(_gothic_sprite, Vector2(0.0, -32.0), _juice, windup_p, _anim_time)
 	queue_redraw()
 
 
+## 가로 360, 세로 140 안이면 알아봅니다.
+func _can_notice(player: CharacterBody2D) -> bool:
+	var d := player.global_position - global_position
+	return absf(d.x) <= DETECT_RANGE and absf(d.y) <= DETECT_HEIGHT
+
+
+func _step_chase(player: CharacterBody2D, delta: float) -> void:
+	if player == null:
+		_state = State.PATROL
+		velocity.x = 0.0
+		return
+	_lost_timer = _lost_timer + delta if global_position.distance_to(player.global_position) > LOSE_RANGE else 0.0
+	if _lost_timer >= LOSE_TIME:
+		_state = State.PATROL   # 순찰은 시작점에서 멀면 시작점 쪽으로 걸어갑니다.
+		return
+	var dx := player.global_position.x - global_position.x
+	if absf(dx) > TURN_DEADZONE:
+		_dir = 1 if dx > 0.0 else -1
+	velocity.x = _dir * CHASE_SPEED if absf(dx) > TURN_DEADZONE else 0.0
+	if not is_on_floor() or absf(dx) > ATTACK_RANGE:
+		return
+	if _age < ROOM_GRACE:
+		velocity.x = 0.0   # 입장 직후에는 공격 거리에서 멈춰 기다립니다. (몸으로 밀고 들어와 다치게 하지 않음)
+		return
+	if absf(player.global_position.y + PLAYER_FEET - global_position.y) > ATTACK_HEIGHT:
+		return
+	# 낭떠러지나 벽 때문에 주인공에게 닿지 못하면 예고하지 않습니다. (우물 끝에서 예고만 반복되는 것 방지)
+	var reach := GroundProbe.clear_distance(self, _dir, RUSH_DISTANCE, LEDGE_FRONT)
+	if reach + CONTACT_HALF + PLAYER_HALF < absf(dx):
+		return
+	_rush_reach = reach
+	_state = State.TELEGRAPH
+	_state_timer = TELEGRAPH_TIME
+	_telegraph_glint_played = false
+	velocity.x = 0.0
+
+
+## 예고 때 잰 거리만큼만 달립니다. 그래서 점선 길이와 실제 돌진 거리가 같습니다.
+func _step_rush(delta: float) -> void:
+	# 이미 겹친 채로 돌진하면 body_entered가 다시 오지 않으므로 직접 확인합니다. (한 번 돌진에 한 번만)
+	if not _rush_has_hit:
+		for body in contact_area.get_overlapping_bodies():
+			if body.has_method("apply_player_damage") and bool(body.apply_player_damage(1)):
+				_rush_has_hit = true
+	if _rush_left <= 0.01 or is_on_wall():
+		_state = State.RECOVER
+		_state_timer = RECOVER_TIME
+		velocity.x = 0.0
+		return
+	var step := minf(RUSH_SPEED * delta, _rush_left)
+	_rush_left -= step
+	velocity.x = _dir * step / delta
+
+
+## 예고 점선이 끝나는 곳까지의 거리 (몸 가운데 기준, 자동 검사용)
+func get_telegraph_reach() -> float:
+	return GLINT_OFFSET.x + _rush_reach
+
+
 ## 바닥 위에서 움직일 때 진행 방향 앞에 바닥이 없으면(우물·낭떠러지) 떨어지지 않게 막습니다.
-## 순찰: 방향을 돌립니다. 돌진: 그 자리에서 멈추고 회복 자세로 넘어갑니다. 그 밖: 가로 속도만 0으로 만듭니다.
+## 순찰: 방향을 돌립니다. 돌진: 그 자리에서 멈추고 빈틈으로 넘어갑니다. 추격과 그 밖: 가로 속도만 0으로 만듭니다.
 func _guard_ledge() -> void:
 	if not is_on_floor() or absf(velocity.x) <= 0.0:
 		return
 	var move_dir := 1 if velocity.x > 0.0 else -1
-	if _has_floor_ahead(move_dir):
+	if GroundProbe.has_floor_at(self, move_dir, LEDGE_FRONT):
 		return
 	match _state:
 		State.PATROL:
 			_dir = -move_dir
 			velocity.x = _dir * PATROL_SPEED
-			if not _has_floor_ahead(_dir):
+			if not GroundProbe.has_floor_at(self, _dir, LEDGE_FRONT):
 				velocity.x = 0.0
 		State.RUSH:
 			_state = State.RECOVER
@@ -168,32 +241,6 @@ func _guard_ledge() -> void:
 			velocity.x = 0.0
 		_:
 			velocity.x = 0.0
-
-
-## 진행 방향(dir_x: -1 또는 1) 바로 앞 발밑에 밟을 바닥이 있는지 광선으로 확인합니다.
-func _has_floor_ahead(dir_x: int) -> bool:
-	var space := get_world_2d().direct_space_state
-	var from := global_position + Vector2(float(dir_x) * LEDGE_PROBE_AHEAD, -4.0)
-	var to := from + Vector2(0.0, LEDGE_PROBE_DEPTH)
-	var query := PhysicsRayQueryParameters2D.create(from, to, collision_mask, [get_rid()])
-	return not space.intersect_ray(query).is_empty()
-
-
-## 돌진 방향으로 min(돌진 거리, 주인공까지 거리)만큼 16px 간격으로 발밑 바닥이 끊기지 않았는지 확인합니다.
-func _rush_path_has_floor(dir_x: int, dist_to_player: float) -> bool:
-	var reach := minf(RUSH_SPEED * RUSH_TIME, dist_to_player)
-	var space := get_world_2d().direct_space_state
-	var d := 0.0
-	while true:
-		var x := global_position.x + float(dir_x) * (minf(d, reach) + LEDGE_PROBE_AHEAD)
-		var from := Vector2(x, global_position.y - 4.0)
-		var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0.0, LEDGE_PROBE_DEPTH), collision_mask, [get_rid()])
-		if space.intersect_ray(query).is_empty():
-			return false
-		if d >= reach:
-			break
-		d += 16.0
-	return true
 
 
 func _find_player() -> CharacterBody2D:
@@ -257,7 +304,7 @@ func _draw() -> void:
 		# 4-stage enhanced telegraph (vibration + glint + converging charge dots + dotted range line)
 		if _state == State.TELEGRAPH:
 			var p := 1.0 - (_state_timer / TELEGRAPH_TIME)
-			GothicEnemyVisual.draw_windup_telegraph(self, Vector2(float(_dir) * 14.0, -28.0), Vector2(float(_dir), 0.0), 110.0, p, _anim_time)
+			GothicEnemyVisual.draw_windup_telegraph(self, Vector2(float(_dir) * GLINT_OFFSET.x, GLINT_OFFSET.y), Vector2(float(_dir), 0.0), _rush_reach, p, _anim_time)
 		if _stun_timer > 0.0:
 			draw_arc(Vector2(0.0, -48.0), 10.0, 0.0, TAU, 16, Color(0.96, 0.80, 0.42, 0.85), 1.6, true)
 

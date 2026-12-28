@@ -151,24 +151,31 @@ static func draw_windup_telegraph(canvas: Node2D, glint_pos: Vector2, aim_dir: V
 		canvas.draw_rect(Rect2(roundf(pt.x) - 1.0, roundf(pt.y) - 1.0, 2.0, 2.0), dot_col)
 
 	# Stage 4: Dotted pixel range telegraph line + perpendicular end boundary marker
-	if range_px > 8.0:
-		var dash_step := 12.0
-		var dash_len := 6.0
-		var dist := 6.0
-		var line_col := Color(1.0, 1.0, 1.0, 0.85) if p >= 0.65 else Color(1.0, 0.894, 0.659, 0.65)
-		while dist < range_px:
-			var p0 := glint_pos + dir * dist
-			var p1 := glint_pos + dir * minf(range_px, dist + dash_len)
-			canvas.draw_line(p0, p1, line_col, 1.5, false)
-			dist += dash_step
-		var end_pt := glint_pos + dir * range_px
-		var perp := Vector2(-dir.y, dir.x) * 6.0
-		canvas.draw_line(end_pt - perp, end_pt + perp, Color.WHITE if p >= 0.65 else Color("FFE4A8"), 2.0, false)
+	draw_range_line(canvas, glint_pos, dir, range_px, p)
 
 	# Stage 2: 4-way cross glint when progress > 0.30
 	if p > 0.30:
 		var gp := (p - 0.30) / 0.70
 		draw_cross_glint(canvas, glint_pos, gp, Color("FFE4A8"))
+
+
+## 공격이 닿는 거리를 보여 주는 점선 + 끝 표시. range_px는 실제 공격 거리와 같은 값을 넘겨야 합니다.
+static func draw_range_line(canvas: Node2D, from: Vector2, dir: Vector2, range_px: float, progress: float) -> void:
+	if range_px <= 8.0:
+		return
+	var p := clampf(progress, 0.0, 1.0)
+	var dash_step := 12.0
+	var dash_len := 6.0
+	var dist := 6.0
+	var line_col := Color(1.0, 1.0, 1.0, 0.85) if p >= 0.65 else Color(1.0, 0.894, 0.659, 0.65)
+	while dist < range_px:
+		var p0 := from + dir * dist
+		var p1 := from + dir * minf(range_px, dist + dash_len)
+		canvas.draw_line(p0, p1, line_col, 1.5, false)
+		dist += dash_step
+	var end_pt := from + dir * range_px
+	var perp := Vector2(-dir.y, dir.x) * 6.0
+	canvas.draw_line(end_pt - perp, end_pt + perp, Color.WHITE if p >= 0.65 else Color("FFE4A8"), 2.0, false)
 
 
 static func draw_pogo_chevron_signifier(canvas: Node2D, pos: Vector2, anim_time: float, player_airborne: bool) -> void:

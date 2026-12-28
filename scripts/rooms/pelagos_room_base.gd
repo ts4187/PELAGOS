@@ -13,6 +13,8 @@ extends "res://scripts/rooms/ch01_room_base.gd"
 ## - Boss wiring for Nautilarch (z01_05), Coralia (z04_04), and Pelagia ✦1st Seal (z05_04)
 
 const BENCH_MENU_SCENE := preload("res://scenes/ui/BenchMenu.tscn")
+const SAFE_GROUND_TRACKER := preload("res://scripts/rooms/safe_ground_tracker.gd")
+# 아래 출구 구멍의 기본 반폭. 방마다 다르면 bottom_well_width로 정한다
 const WELL_HALF_WIDTH := 56.0
 
 # "ink"는 2D 잉크·셀 시트 경로. "ink"가 있는 NPC는 잉크셀만 쓰고 도트로 돌아가지 않는다 (7-6 D-1).
@@ -80,6 +82,10 @@ const INKCEL_LEDGE_H := 44.0
 # 우물 뒤쪽에 남겨 두는 돌바닥 폭. 우물 프레임 기둥이 이 위에 선다
 const INKCEL_WELL_BACK_LIP := 12.0
 const NPC_TALK_RANGE := 68.0
+# === 7-14 1차 회색 지형판 임시 색 (2차에서 그림으로 바꾼다) ===
+const BLOCKOUT_GROUND := Color("6F8791")
+const BLOCKOUT_LEDGE := Color("3E8E8A")
+const BLOCKOUT_BACK := Color("1D4653")
 
 const FORBIDDEN_LEGACY_PROPS := [
 	"ecg_monitor",
@@ -124,6 +130,22 @@ const FORBIDDEN_LEGACY_PROPS := [
 @export var truth_mural_x: float = 640.0
 @export var has_ending_altar: bool = false
 @export var ending_altar_x: float = 1140.0
+@export_group("방 안 높낮이 (7-14)")
+## 아래 값은 모두 바닥 윗면 y(px). -1이면 쓰지 않는다: main_floor_y는 "방 높이 - 135", 물건들은 main_floor_y를 따른다.
+@export var main_floor_y: float = -1.0
+@export var tablet_floor_y: float = -1.0
+@export var npc_floor_y: float = -1.0
+@export var second_npc_floor_y: float = -1.0
+@export var glass_archive_floor_y: float = -1.0
+@export var bench_floor_y: float = -1.0
+@export var fragment_floor_y: float = -1.0
+@export var final_seal_door_floor_y: float = -1.0
+## 카메라 아래 한계 y(px). 0이면 예전 규칙(바닥 + 44)을 쓴다.
+@export var camera_bottom_y: int = 0
+## 아래 출구 구멍의 폭(px). 잠긴 문(BottomShaftGate)도 이 폭으로 막는다.
+@export var bottom_well_width: float = WELL_HALF_WIDTH * 2.0
+## 켜면 땅·발판·배경을 단색 임시 도형으로 그린다 (1차 회색 지형판).
+@export var gray_blockout: bool = false
 
 var _bench_menu: CanvasLayer = null
 var _late_features: PelagosLateFeatures = null
@@ -137,6 +159,7 @@ var _npcs: Array[Dictionary] = []
 var _active_npc: Dictionary = {}
 var _npc_panel: Control = null
 var _npc_talk_open: bool = false
+var _safe_ground: Node = null
 
 
 func _ready() -> void:
@@ -149,8 +172,56 @@ func _ready() -> void:
 			GameState.zone_banner_requested.emit(str(zinfo.get("name", "PELAGOS")), str(zinfo.get("depth_subtitle", "")))
 	_setup_pelagos_interactables()
 	_refresh_pelagos_gates()
+	_setup_spike_fields()
 	# super._ready()에서 _setup_gothic_props()·_setup_boss_room_if_needed()가 끝난 뒤 제단 상태를 맞춘다.
 	_apply_boss_reward_altar_gate()
+
+
+func _get_floor_y() -> float:
+	return main_floor_y if main_floor_y >= 0.0 else super._get_floor_y()
+
+
+## 물건별 바닥 높이. 따로 정하지 않은 물건(-1)은 방의 기본 바닥에 선다.
+func _prop_floor_y(own_floor_y: float) -> float:
+	return own_floor_y if own_floor_y >= 0.0 else _get_floor_y()
+
+
+func _get_tablet_floor_y() -> float:
+	return _prop_floor_y(tablet_floor_y)
+
+
+func _get_camera_bottom_limit() -> int:
+	return mini(room_height, camera_bottom_y) if camera_bottom_y > 0 else super._get_camera_bottom_limit()
+
+
+func _get_well_half_width() -> float:
+	return bottom_well_width * 0.5
+
+
+## 7-14: 방에 가시밭(SpikeField)이 있으면 안전한 땅을 기억하는 노드를 붙인다. 가시밭이 없는 방은 아무것도 하지 않는다.
+func _setup_spike_fields() -> void:
+	var spikes: Array[Node] = []
+	for child in get_children():
+		if child.is_in_group("spike_field"):
+			spikes.append(child)
+	if spikes.is_empty():
+		return
+	_safe_ground = SAFE_GROUND_TRACKER.new()
+	_safe_ground.name = "SafeGroundTracker"
+	add_child(_safe_ground)
+	_safe_ground.call("setup", self, player, spikes)
+
+
+func snap_camera_to_player() -> void:
+	if camera is PelagosCamera:
+		(camera as PelagosCamera).snap_to_target(_get_camera_follow_target(), float(player.facing))
+
+
+func _sync_modal_pause() -> void:
+	super._sync_modal_pause()
+	# 가시에서 막 돌아온 0.3초 동안은 창을 여닫아도 조작 잠금을 유지한다
+	if _safe_ground != null and bool(_safe_ground.call("is_locked")) and is_instance_valid(player):
+		player.input_locked = true
 
 
 ## 7-2: z04_04 쌍단검 제단은 코랄리아 1차전을 이긴 뒤에만 나타난다.
@@ -285,7 +356,7 @@ func _setup_parallax_layers() -> void:
 	sky_rect.name = "UpperAbyssRect"
 	sky_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sky_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sky_rect.color = _get_zone_abyss_color()
+	sky_rect.color = BLOCKOUT_BACK if gray_blockout else _get_zone_abyss_color()
 	sky_layer.add_child(sky_rect)
 	add_child(sky_layer)
 
@@ -400,6 +471,14 @@ func _setup_inkcel_zone_layers() -> void:
 		{"layer": "FarArchWindows", "sprite": "FarBackdrop", "path": paths[0], "motion": Vector2(0.18, 0.0), "z": -25},
 		{"layer": "MidPoolStructure", "sprite": "MidCorridor", "path": paths[1], "motion": Vector2.ONE, "z": -15},
 	]
+	if gray_blockout:
+		# 회색 지형판: 중경 그림에는 평평한 바닥이 그려져 있어 새 지형과 어긋나므로 먼 배경만 쓴다
+		specs.resize(1)
+		# 넓은 방(2880px)에서 그림 한 장(1280px)이 모자라 이음새가 보이지 않도록, 남는 폭만큼만 움직이게 속도를 줄인다
+		var view_w := INKCEL_VIEW.x / PelagosCamera.FIXED_ZOOM.x
+		var travel := maxf(1.0, float(room_width) - view_w)
+		var spare := INKCEL_VIEW.x - view_w - 10.0  # 10px은 화면 흔들림 여유
+		specs[0]["motion"] = Vector2(minf(0.18, spare / travel), 0.0)
 	for spec in specs:
 		var layer := ParallaxLayer.new()
 		layer.name = str(spec["layer"])
@@ -505,6 +584,9 @@ func _setup_gothic_tiles() -> void:
 		_gothic_tiles_root.name = "GothicTiles"
 		add_child(_gothic_tiles_root)
 		return
+	if gray_blockout:
+		_setup_blockout_tiles()
+		return
 	if _is_inkcel_zone():
 		# 구 픽셀 바닥·앞쪽 아치는 만들지 않는다. 발판은 중경 그림의 돌로, 승강 우물은 구멍으로 그린다
 		_gothic_tiles_root = Node2D.new()
@@ -528,8 +610,8 @@ func _setup_gothic_tiles() -> void:
 	if well_x < 0.0 or _gothic_tiles_root == null:
 		return
 	var floor_y := _get_floor_y()
-	var left_w := maxf(0.0, well_x - WELL_HALF_WIDTH)
-	var right_start := well_x + WELL_HALF_WIDTH
+	var left_w := maxf(0.0, well_x - _get_well_half_width())
+	var right_start := well_x + _get_well_half_width()
 	var right_w := maxf(0.0, float(room_width) - right_start)
 
 	var left_floor := _gothic_tiles_root.get_node_or_null("GothicStoneFloor") as Sprite2D
@@ -554,6 +636,29 @@ func _setup_gothic_tiles() -> void:
 	well_vis.draw.connect(_draw_well_shaft_visual.bind(well_vis, well_x, floor_y))
 	_gothic_tiles_root.add_child(well_vis)
 	well_vis.queue_redraw()
+
+
+## 7-14 1차 회색 지형판: 충돌 네모(Floor·Ground·Platform)를 그 크기 그대로 단색으로 칠한다.
+## 아래에서 뚫고 올라가는 발판(one_way_collision)만 청록색이다.
+func _setup_blockout_tiles() -> void:
+	_gothic_tiles_root = Node2D.new()
+	_gothic_tiles_root.name = "GothicTiles"
+	add_child(_gothic_tiles_root)
+	for child in get_children():
+		var body := child as StaticBody2D
+		if body == null or not (body.name.begins_with("Floor") or body.name.begins_with("Ground") or body.name.begins_with("Platform")):
+			continue
+		var cs := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		if cs == null or not (cs.shape is RectangleShape2D):
+			continue
+		var sz := (cs.shape as RectangleShape2D).size
+		var tile := ColorRect.new()
+		tile.name = "Tile_%s" % body.name
+		tile.color = BLOCKOUT_LEDGE if cs.one_way_collision else BLOCKOUT_GROUND
+		tile.position = body.position + cs.position - sz * 0.5
+		tile.size = sz
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_gothic_tiles_root.add_child(tile)
 
 
 ## 구 픽셀 적·보스·NPC의 물그림자(z=-2)가 돌바닥에 비치지 않도록, 중경 그림의 바닥 부분만 같은 자리(z=-1)에 한 겹 더 깐다.
@@ -622,8 +727,8 @@ func _draw_inkcel_chains(node: Node2D, ledges: Array[Rect2]) -> void:
 ## 중경 그림의 돌바닥 위에 승강 우물 구멍을 덮어 그린다. 안쪽 벽은 같은 그림의 벽돌을 어둡게 재사용한다.
 func _draw_inkcel_well(node: Node2D, well_x: float, floor_y: float) -> void:
 	var ink := Color("040608")
-	var lx := well_x - WELL_HALF_WIDTH
-	var rx := well_x + WELL_HALF_WIDTH
+	var lx := well_x - _get_well_half_width()
+	var rx := well_x + _get_well_half_width()
 	var top := floor_y + INKCEL_WELL_BACK_LIP
 	var bottom := float(room_height) + 8.0
 	var deep := Color("02070C")
@@ -658,10 +763,10 @@ func _draw_well_shaft_visual(node: Node2D, well_x: float, floor_y: float) -> voi
 	var stone := Color("1B3B48")
 	var rim := Color("2E9A9E")
 	var cyan := Color("54E8D0")
-	var lx := well_x - WELL_HALF_WIDTH
-	var rx := well_x + WELL_HALF_WIDTH
+	var lx := well_x - _get_well_half_width()
+	var rx := well_x + _get_well_half_width()
 	# Dark vertical abyss opening cutting through floor & water
-	node.draw_rect(Rect2(lx, floor_y - 2.0, WELL_HALF_WIDTH * 2.0, 142.0), Color(0.016, 0.035, 0.055, 0.96))
+	node.draw_rect(Rect2(lx, floor_y - 2.0, _get_well_half_width() * 2.0, 142.0), Color(0.016, 0.035, 0.055, 0.96))
 	# Stone/iron well curbs on left and right rims
 	node.draw_rect(Rect2(lx - 10.0, floor_y - 6.0, 12.0, 72.0), ink)
 	node.draw_rect(Rect2(lx - 9.0, floor_y - 5.0, 10.0, 70.0), stone)
@@ -687,8 +792,8 @@ func _setup_water_reflection() -> void:
 	if well_x < 0.0:
 		return
 	var floor_y := _get_floor_y()
-	var left_w := maxf(0.0, well_x - WELL_HALF_WIDTH)
-	var right_start := well_x + WELL_HALF_WIDTH
+	var left_w := maxf(0.0, well_x - _get_well_half_width())
+	var right_start := well_x + _get_well_half_width()
 	var right_w := maxf(0.0, float(room_width) - right_start)
 
 	var w_bg := get_node_or_null("WaterBackdrop") as ColorRect
@@ -784,25 +889,25 @@ func _setup_gothic_props() -> void:
 			ped_idx += 1
 			ped.texture = ped_tex
 			ped.scale = Vector2.ONE
-			ped.position = Vector2(frag.position.x, floor_y - 20.0)
+			ped.position = Vector2(frag.position.x, _prop_floor_y(fragment_floor_y) - 20.0)
 			ped.z_index = 2
 			_gothic_props_root.add_child(ped)
 			# 7-2: 보스 보상 제단이 받침대도 함께 숨길 수 있도록 연결해 둔다.
 			frag.set_meta("pedestal", ped)
 
 	if glass_archive_x >= 0.0 and _is_inkcel_zone():
-		_add_inkcel_sprite(_gothic_props_root, "HarborGlassArchive", INKCEL_ARCHIVE, Vector2(glass_archive_x, floor_y - INKCEL_ARCHIVE_FOOT), 2)
+		_add_inkcel_sprite(_gothic_props_root, "HarborGlassArchive", INKCEL_ARCHIVE, Vector2(glass_archive_x, _prop_floor_y(glass_archive_floor_y) - INKCEL_ARCHIVE_FOOT), 2)
 
 	# 심해 벤치는 모든 구역에서 잉크셀 그림 하나만 쓴다 (7-6 U2, 도트 예비 없음).
 	var bench_area := get_node_or_null("BenchArea") as Area2D
 	if bench_area != null:
 		if not ResourceLoader.exists(INKCEL_BENCH):
 			push_error("PELAGOS: 잉크셀 벤치 그림이 없습니다: %s" % INKCEL_BENCH)
-		_add_inkcel_sprite(_gothic_props_root, "DeepSeaBenchSprite", INKCEL_BENCH, Vector2(bench_area.position.x, floor_y - INKCEL_BENCH_FOOT), 2)
+		_add_inkcel_sprite(_gothic_props_root, "DeepSeaBenchSprite", INKCEL_BENCH, Vector2(bench_area.position.x, _prop_floor_y(bench_floor_y) - INKCEL_BENCH_FOOT), 2)
 
 	# ★ Final Seal Door (z01_02 hub, 잉크셀 224x240, 바닥 윗면에 접지)
 	if has_final_seal_door:
-		_setup_final_seal_door(floor_y)
+		_setup_final_seal_door(_prop_floor_y(final_seal_door_floor_y))
 
 
 func _setup_final_seal_door(floor_y: float) -> void:
@@ -850,7 +955,7 @@ func _draw_inkcel_seal_glyphs(node: Node2D) -> void:
 func _setup_glass_tablet() -> void:
 	if tablet_id == "":
 		return
-	var floor_y := _get_floor_y()
+	var floor_y := _get_tablet_floor_y()
 	var root_node := Node2D.new()
 	root_node.name = "GlassTablet"
 	root_node.position = Vector2(tablet_x, floor_y - INKCEL_TABLET_FOOT)
@@ -962,7 +1067,7 @@ func _setup_pelagos_interactables() -> void:
 		sgate.collision_mask = 0
 		var scs := CollisionShape2D.new()
 		var srect := RectangleShape2D.new()
-		srect.size = Vector2(WELL_HALF_WIDTH * 2.0, 14.0)
+		srect.size = Vector2(_get_well_half_width() * 2.0, 14.0)
 		scs.shape = srect
 		sgate.add_child(scs)
 		sgate.draw.connect((_draw_inkcel_shaft_gate if _is_inkcel_zone() else _draw_bottom_shaft_gate).bind(sgate))
@@ -973,9 +1078,9 @@ func _setup_pelagos_interactables() -> void:
 
 	# 3) NPC Encounter (Blender P0 Sprite2D + *_pivot.json Ground_Center alignment)
 	if npc_id != "":
-		_setup_pelagos_npc(npc_id, npc_x, floor_y)
+		_setup_pelagos_npc(npc_id, npc_x, _prop_floor_y(npc_floor_y))
 	if second_npc_id != "":
-		_setup_pelagos_npc(second_npc_id, second_npc_x, floor_y)
+		_setup_pelagos_npc(second_npc_id, second_npc_x, _prop_floor_y(second_npc_floor_y))
 	if not _npcs.is_empty():
 		_setup_npc_panel()
 
@@ -997,7 +1102,8 @@ func _setup_pelagos_interactables() -> void:
 		_late_features.has_ending_altar = has_ending_altar
 		_late_features.ending_altar_x = ending_altar_x
 		add_child(_late_features)
-		_late_features.setup(self, player, floor_y)
+		# 봉인문이 있는 방은 봉인문이 선 바닥을 기준으로 삼는다 (따로 정하지 않으면 방의 기본 바닥)
+		_late_features.setup(self, player, _prop_floor_y(final_seal_door_floor_y) if has_final_seal_door else floor_y)
 
 
 func get_late_features() -> PelagosLateFeatures:
@@ -1145,7 +1251,7 @@ func _draw_dash_gate(node: Node2D) -> void:
 func _draw_inkcel_shaft_gate(node: Node2D) -> void:
 	var ink := Color("040608")
 	var brass := Color("A87A3C")
-	var r := Rect2(-WELL_HALF_WIDTH, -7.0, WELL_HALF_WIDTH * 2.0, 26.0)
+	var r := Rect2(-_get_well_half_width(), -7.0, _get_well_half_width() * 2.0, 26.0)
 	node.draw_rect(r, Color(0.02, 0.05, 0.07, 0.85))
 	for i in range(1, 8):
 		var gx := r.position.x + r.size.x * float(i) / 8.0
@@ -1159,11 +1265,11 @@ func _draw_inkcel_shaft_gate(node: Node2D) -> void:
 
 
 func _draw_bottom_shaft_gate(node: Node2D) -> void:
-	node.draw_rect(Rect2(-WELL_HALF_WIDTH, -7.0, WELL_HALF_WIDTH * 2.0, 14.0), Color("040608"))
-	node.draw_rect(Rect2(-WELL_HALF_WIDTH + 2.0, -5.0, WELL_HALF_WIDTH * 2.0 - 4.0, 10.0), Color("1B3B48"))
-	for gx in range(int(-WELL_HALF_WIDTH + 8.0), int(WELL_HALF_WIDTH - 4.0), 16):
+	node.draw_rect(Rect2(-_get_well_half_width(), -7.0, _get_well_half_width() * 2.0, 14.0), Color("040608"))
+	node.draw_rect(Rect2(-_get_well_half_width() + 2.0, -5.0, _get_well_half_width() * 2.0 - 4.0, 10.0), Color("1B3B48"))
+	for gx in range(int(-_get_well_half_width() + 8.0), int(_get_well_half_width() - 4.0), 16):
 		node.draw_rect(Rect2(float(gx), -5.0, 4.0, 10.0), Color("2E9A9E"))
-	node.draw_rect(Rect2(-WELL_HALF_WIDTH, -7.0, WELL_HALF_WIDTH * 2.0, 2.0), Color("54E8D0"))
+	node.draw_rect(Rect2(-_get_well_half_width(), -7.0, _get_well_half_width() * 2.0, 2.0), Color("54E8D0"))
 
 
 func _on_npc_panel_draw(panel: Control) -> void:
@@ -1191,8 +1297,9 @@ func _update_npcs() -> void:
 		for key in ["sprite", "mirror"]:
 			if entry[key] != null:
 				(entry[key] as Sprite2D).region_rect = reg
-		var dx := absf(player.global_position.x - (entry["node"] as Node2D).position.x)
-		if dx <= nearest_dx and absf(player.global_position.y - _get_floor_y()) <= 64.0:
+		var npc_pos := (entry["node"] as Node2D).position  # 노드 원점 = 발밑 바닥 윗면
+		var dx := absf(player.global_position.x - npc_pos.x)
+		if dx <= nearest_dx and absf(player.global_position.y - npc_pos.y) <= 64.0:
 			nearest = entry
 			nearest_dx = dx
 	if str(nearest.get("id", "")) != str(_active_npc.get("id", "")):
