@@ -23,7 +23,8 @@ const FONT = {
   B: { pptx: 'GyeonggiTitle Bold', svg: 'GyeonggiTitle', w: 700 },
   Md: { pptx: 'GyeonggiTitle Medium', svg: 'GyeonggiTitle', w: 500 },
 };
-const BIG = 30; // 이 크기(px) 이상이면 Bold
+let BIG = 30, MIN = 24; // BIG px 이상이면 Bold, MIN px보다 작은 글자는 없다
+const config = o => { if (o.big) BIG = o.big; if (o.min) MIN = o.min; };
 const LH_BIG = 120, LH_SMALL = 140; // 줄 간격(%): 큰 글씨 1.2배, 작은 글씨 1.4배
 if (process.env.FONT_TEST) Object.values(FONT).forEach(f => { f.pptx = process.env.FONT_TEST; });
 
@@ -56,8 +57,9 @@ const poly = (p, f, o = {}) => E.push({ k: 'p', p, f, ...o });
 const tri = (x, y, ang, s = 18, f = C.ink) => E.push({ k: 'tri', x, y, ang, s, f });
 // 글: o = {f:'GB'|'R'|'M', s:px, c, lh:%, ls:px, al:'l'|'c'|'r', w}
 function text(x, y, t, o = {}) {
-  const s = Math.max(24, o.s || 24), e = { k: 't', x, y, t, f: 'Md', s, c: o.c || C.ink, lh: s >= BIG ? LH_BIG : LH_SMALL, ls: o.ls || 0, al: o.al || 'l', w: o.w || 900 };
+  const s = Math.max(MIN, o.s || MIN), e = { k: 't', x, y, t, f: 'Md', bf: o.f, out: o.out, s, c: o.c || C.ink, lh: s >= BIG ? LH_BIG : LH_SMALL, ls: o.ls || 0, al: o.al || 'l', w: o.w || 900 };
   if (o.fix) e.fix = true;
+  if (o.page) e.page = true;
   E.push(e);
   return y + t.split('\n').length * s * e.lh / 100; // 다음 줄 y
 }
@@ -264,14 +266,14 @@ function toPptx(pptx, els, name) {
     else if (e.k === 't') {
       const n = e.t.split('\n').length;
       // 줄은 미리 나눠 두었으므로, 글꼴이 바뀌어도 PowerPoint가 줄을 새로 바꾸지 않게 한다
-      s.addText(e.t, { x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(n * e.s * e.lh / 100 + 4), fontFace: FONT[e.f].pptx, fontSize: e.s * 0.5, color: e.c, align: e.al === 'c' ? 'center' : e.al === 'r' ? 'right' : 'left', valign: 'top', margin: 0, lineSpacingMultiple: e.lh / 100 * 0.9, charSpacing: e.ls ? e.ls * 0.5 : undefined, fit: 'none', wrap: !e.t.split('\n').every(l => wide(l, e.s) <= e.w + 2) });
+      s.addText(e.t, { x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(n * e.s * e.lh / 100 + 4), fontFace: FONT[e.f].pptx, fontSize: e.s * 0.5, color: e.c, align: e.al === 'c' ? 'center' : e.al === 'r' ? 'right' : 'left', valign: 'top', margin: 0, lineSpacingMultiple: e.lh / 100 * 0.9, charSpacing: e.ls ? e.ls * 0.5 : undefined, fit: 'none', wrap: !e.t.split('\n').every(l => wide(l, e.s, e.f) <= e.w + 2), ...(e.out ? { outline: { color: e.out[0], size: e.out[1] } } : {}) });
     }
   }
 }
 
 // ── 글자 폭 재기와 검사 ──────────────────────────────────────
 const GW = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '기록책 디자인', '글자폭.json'), 'utf8'));
-const wide = (t, s) => [...t].reduce((a, c) => a + (GW[s >= BIG ? 'B' : 'Md'][c] || 0.89), 0) * s;
+const wide = (t, s, f) => [...t].reduce((a, c) => a + (GW[f || (s >= BIG ? 'B' : 'Md')][c] || 0.89), 0) * s;
 const SPARE = 1.05; // 맑은 고딕 같은 대체 글꼴이 조금 더 넓다
 // 폭 w에 맞춰 줄을 나눈다. 원래 있던 줄바꿈은 지우고, 줄 길이가 고르게 되는 자리를 찾는다
 function wrap(t, s, w) {
@@ -280,12 +282,12 @@ function wrap(t, s, w) {
   return cut(m).join('\n');
 }
 // 줄바꿈은 그대로 두고, 폭 w에 들어가는 가장 큰 크기(짝수)를 찾는다
-function fit(t, s, w, min = 24) { while (s > min && Math.max(...t.split('\n').map(l => wide(l, s))) * SPARE > w - 12) s -= 2; return s; }
+function fit(t, s, w, min = MIN) { while (s > min && Math.max(...t.split('\n').map(l => wide(l, s))) * SPARE > w - 12) s -= 2; return s; }
 // 눈으로 보기 전에 거르는 검사: 글끼리 겹침, 종이 밖, 상자보다 긴 글
 function check(name, i, els) {
   const L = [], out = [];
-  els.filter(e => e.k === 't').forEach(e => e.t.split('\n').forEach((ln, k) => { if (!ln.trim()) return; const w = wide(ln, e.s), h = e.s * e.lh / 100, y = e.y + k * h, x = e.al === 'c' ? e.x + (e.w - w) / 2 : e.al === 'r' ? e.x + e.w - w : e.x; if (w > e.w - 8) out.push(`긴 글 ${Math.round(w)}/${Math.round(e.w)}: ${ln}`); L.push([x, y + h * 0.16, x + w, y + h * 0.5 + e.s * 0.42, ln, e]); }));
-  L.forEach((a, m) => { if (!a[5].page && (a[2] > 1722 || a[0] < 104 || a[3] > 1012 || a[1] < 56)) out.push(`종이 밖 ${a.slice(0, 4).map(Math.round)}: ${a[4]}`); L.slice(m + 1).forEach(b => { if (a[5] !== b[5] && a[0] < b[2] - 2 && a[2] > b[0] + 2 && a[1] < b[3] - 1 && a[3] > b[1] + 1) out.push(`글 겹침: ${a[4]} × ${b[4]}`); }); });
+  els.filter(e => e.k === 't').forEach(e => e.t.split('\n').forEach((ln, k) => { if (!ln.trim()) return; const w = wide(ln, e.s, e.f), h = e.s * e.lh / 100, y = e.y + k * h, x = e.al === 'c' ? e.x + (e.w - w) / 2 : e.al === 'r' ? e.x + e.w - w : e.x; if (w > e.w - 8) out.push(`긴 글 ${Math.round(w)}/${Math.round(e.w)}: ${ln}`); L.push([x, y + h * 0.16, x + w, y + h * 0.5 + e.s * 0.42, ln, e]); }));
+  L.forEach((a, m) => { if (!a[5].page && (a[2] > 1722 || a[0] < 104 || a[3] > 1012 || a[1] < 56)) out.push(`종이 밖 ${a.slice(0, 4).map(Math.round)}: ${a[4]}`); L.slice(m + 1).forEach(b => { if (a[5] !== b[5] && !(a[5].page && b[5].page) && a[0] < b[2] - 2 && a[2] > b[0] + 2 && a[1] < b[3] - 1 && a[3] > b[1] + 1) out.push(`글 겹침: ${a[4]} × ${b[4]}`); }); });
   els.filter(e => e.k === 'p').forEach(e => { const ys = e.p.map(q => q[1]), xs = e.p.map(q => q[0]), a = Math.min(...ys), b = Math.max(...ys), l = Math.min(...xs), r = Math.max(...xs), y = (a + b) / 2; if (b - a < 16 && r - l > 100) L.forEach(q => { if (q[0] < r && q[2] > l && y > q[1] + 1 && y < q[3] - 1) out.push(`줄이 글을 지남: ${q[4]}`); }); });
   if (out.length) console.log(`[${i + 1} ${name}]\n  ` + out.join('\n  '));
 }
@@ -320,11 +322,12 @@ function build(SVG_OUT, o = {}) {
     CUR = sl.name;
     sl.fn();
     E = shift(E);
-    if (o.pages && i) E.push({ k: 't', x: 1776, y: 990, t: String(i + 1), s: 32, c: C.sub, ls: 0, al: 'c', w: 124, page: true }); // 쪽번호는 색인표 아래
+    const no = o.num ? o.num(sl.name) : i + 1;
+    if (o.pages && i && no) E.push({ k: 't', x: 1776, y: o.num ? 984 : 990, t: String(no), s: o.num ? 36 : 32, c: C.sub, ls: 0, al: 'c', w: 124, page: true }); // 쪽번호는 색인표 아래
     E.forEach(e => {
       if (e.k !== 't') return;
-      e.s = Math.max(24, e.s); // 12/23: 가장 작은 글자는 12pt
-      e.f = e.s >= BIG ? 'B' : 'Md';
+      e.s = Math.max(MIN, e.s);
+      e.f = e.bf || (e.s >= BIG ? 'B' : 'Md');
       e.lh = e.s >= BIG ? LH_BIG : LH_SMALL; // 12/22 디렉터 지시: 줄 간격은 두 가지만
       e.t = e.t.replace(/[–—]/g, '~'); // 경기천년제목에 없는 줄표는 물결표로
     });
@@ -339,4 +342,4 @@ function build(SVG_OUT, o = {}) {
   return pptx.writeFile({ fileName: out }).then(f => console.log('장 수', layout.length, '→', path.basename(f)));
 }
 
-module.exports = { raw: e => { E.push(e); return e; }, cur: () => CUR, count: () => E.length, since: n => E.slice(n), wide, wrap, fit, dims, C, K, IMG, SLIDES, add, pg, span, rect, line, oval, poly, tri, text, img, cover, figure, stand, elderMark, smooth, curve, arc, whale, chain, drop, note, bell, dome, valve, book, sheet, stele, kid, ribs, fork, tag, cold, gate, arrow, pipe, face, build };
+module.exports = { config, raw: e => { E.push(e); return e; }, cur: () => CUR, count: () => E.length, since: n => E.slice(n), wide, wrap, fit, dims, C, K, IMG, SLIDES, add, pg, span, rect, line, oval, poly, tri, text, img, cover, figure, stand, elderMark, smooth, curve, arc, whale, chain, drop, note, bell, dome, valve, book, sheet, stele, kid, ribs, fork, tag, cold, gate, arrow, pipe, face, build };

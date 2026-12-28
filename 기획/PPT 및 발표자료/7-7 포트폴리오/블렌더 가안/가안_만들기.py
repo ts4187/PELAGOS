@@ -653,9 +653,9 @@ def bl_spell_slam_dirge():
 
 # ── 이동 능력: 막힌 길 → 열린 길 ───────────────────────────
 def tunnel_wall():
-    box((4.2, 0.4, FLOOR + 4.6), (7.0, 1.6, 7.4), toon('6E3B3A'), outline=0.04)   # 산호 벽(틈 위)
+    box((4.2, 0.4, FLOOR + 6.2), (7.0, 1.6, 7.4), toon('6E3B3A'), outline=0.04)   # 산호 벽(틈 위)
     for k in range(9):
-        sphere((0.9 + k * 0.75, -0.5, FLOOR + 1.0 + (k % 2) * 0.18), (0.32, 0.2, 0.3), toon(CORAL), outline=0.03)
+        sphere((0.9 + k * 0.75, -0.5, FLOOR + 2.6 + (k % 2) * 0.18), (0.32, 0.2, 0.3), toon(CORAL), outline=0.03)
 
 
 @scene
@@ -663,7 +663,7 @@ def bl_move_dash_before():
     """조류 대시 전: 낮은 틈에서 물살이 뿜어 나와 걸어서는 밀려난다."""
     reset(scale=14)
     tunnel_wall()
-    for dz in (0.3, 0.6, 0.9):
+    for dz in (0.45, 0.95, 1.45, 1.95):
         seg((0.6, FLOOR + dz), (-1.6, FLOOR + dz), 0.05, flat('9FD8E0'))
         tri((-1.75, FLOOR + dz), 0.3, math.pi, flat('9FD8E0'), y=-1.4)
     p = pilgrim(-3.2, face=1)
@@ -675,10 +675,10 @@ def bl_move_dash_before():
 def bl_move_dash_after():
     reset(scale=14)
     tunnel_wall()
-    pilgrim(1.4, s=0.55, pose='dash')
-    for dz in (0.25, 0.5, 0.75):
-        seg((-3.6, FLOOR + dz), (0.6, FLOOR + dz), 0.06, flat(TEAL, 1.2))
-    ghost(-2.4, s=0.55); ghost(-1.3, s=0.55)
+    pilgrim(1.7, s=0.8, pose='dash')
+    for dz in (0.4, 0.85, 1.3):
+        seg((-3.9, FLOOR + dz), (0.5, FLOOR + dz), 0.06, flat(TEAL, 1.2))
+    ghost(-2.6, s=0.8); ghost(-1.0, s=0.8)
     render('bl_move_dash_after')
 
 
@@ -711,7 +711,7 @@ def rib_ledge():
     reset(scale=14)
     rock(1.0, 9, FLOOR + 3.6, col='3A4752')
     for k in range(3):  # 고래 갈비뼈 아치
-        arc((3.2 + k * 1.6, FLOOR + 3.6), 1.3, 0.1, math.pi - 0.1, 0.22, toon('D9D2C0'))
+        arc((5.0 + k * 1.6, FLOOR + 3.6), 1.3, 0.1, math.pi - 0.1, 0.22, toon('D9D2C0'))
 
 
 @scene
@@ -849,8 +849,11 @@ def pil(x, z=FLOOR, ang=0.0, face=1, pose='stand', s=1.0, glow=False):
     return p, hand
 
 
-def note(c, r=0.26, ring_r=None, col=GOLD, ring_col='FFFFFF', y=-1.3):
-    """음표탄: 금빛 알맹이 + (있으면) 흰 고리. 받아칠 수 있는 유일한 탄."""
+NOTE = 'F7FBFA'; NOTE_RING = '7FD6E8'  # 게임 코드(bullet.gd)의 음표 색
+
+
+def note(c, r=0.26, ring_r=None, col=NOTE, ring_col=NOTE_RING, y=-1.3):
+    """음표탄: 순백 알맹이 + (있으면) 옥색 고리. 받아친 뒤에는 col에 금빛을 준다. 받아칠 수 있는 유일한 탄."""
     sphere((c[0], y, c[1]), (r * 1.15, r * 0.4, r * 0.85), flat(col, 1.2), outline=0.03)
     sphere((c[0] - r * 0.3, y - 0.12, c[1] + r * 0.25), (r * 0.3, 0.05, r * 0.22), flat('FFFFFF'), 0)
     if ring_r: ring(c, ring_r, 0.045, flat(ring_col), y=y + 0.05)
@@ -1386,8 +1389,8 @@ def bl_pel_note_2():
     q = pelagia(QX, FLOOR + 1.8, pose='orb')
     c = (-0.4, FLOOR + 1.5)
     note(c)
-    ring(c, 0.9, 0.05, flat(GOLD, 1.2))
-    dots(q['orb'], (c[0] + 1.0, c[1]), 8, 0.05, flat(GOLD))
+    ring(c, 0.9, 0.05, flat(NOTE_RING, 1.2))
+    dots(q['orb'], (c[0] + 1.0, c[1]), 8, 0.05, flat('C9DDE2'))
     counter(3, x0=-1.2)
     pil(PX)
     render('bl_pel_note_2')
